@@ -2,80 +2,112 @@ import 'package:flutter/material.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
+
+// Currency formatter for Rupiah
+final currencyFormatter = NumberFormat.currency(
+  locale: 'id_ID',
+  symbol: 'Rp ',
+  decimalDigits: 0,
+);
+
+// Dropdown options for status
+final List<CustomTableDropDownModel> statusOptions = [
+  CustomTableDropDownModel(label: "paid"),
+  CustomTableDropDownModel(label: "unpaid"),
+  CustomTableDropDownModel(label: "dp"),
+];
 
 late ColumnWidgetModel columnWidgetModel;
-  
-  ColumnWidgetModel getColumnList(){
-    List<ColumnHeaderModel> columnList = [
 
-      ColumnHeaderModel(
-          id: 1,
-          slug: "title",
-          label: "Title",
-          orderNumber: 1,
-          columnType: RowFieldWidgetType.textWidget,
-          fixedWidth: 30
-      ),
-      ColumnHeaderModel(
-          id: 1,
-          slug: "budget",
-          label: "Budget",
-          orderNumber: 2,
-          columnType: RowFieldWidgetType.currency,
-          fixedWidth: 20
-      ),
-      ColumnHeaderModel(
-          id: 1,
-          slug: "description",
-          label: "Description",
-          orderNumber: 3,
-          columnType: RowFieldWidgetType.textWidget,
-          fixedWidth: 40
-      ),
-      ColumnHeaderModel(
-          id: 1,
-          slug: "status",
-          label: "Status",
-          orderNumber: 4,
-          columnType: RowFieldWidgetType.textWidget,
-          fixedWidth: 10
-      ),
-      ColumnHeaderModel(
-          id: 1,
-          slug: "attachment",
-          label: "Attachment",
-          orderNumber: 5,
-          columnType: RowFieldWidgetType.customWidget,
-          fixedWidth: 10
-      ),
-      ColumnHeaderModel(
-          id: 1,
-          slug: "action",
-          label: "Action",
-          orderNumber: 6,
-          columnType: RowFieldWidgetType.customWidget,
-          fixedWidth: 10
-          
-      )
-    ];
-    return ColumnWidgetModel(
-        columnsList: columnList,
-        backgroundColor: Color(0xffFF95B5),
-        headerBorder: false
-      
-    );
-    
+// Function to define table columns
+ColumnWidgetModel getColumnList() {
+  List<ColumnHeaderModel> columnList = [
+    ColumnHeaderModel(
+      id: 1,
+      slug: "title",
+      label: "Title",
+      orderNumber: 1,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 30,
+    ),
+    ColumnHeaderModel(
+      id: 2,
+      slug: "amount",
+      label: "Amount",
+      orderNumber: 2,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 20,
+    ),
+    ColumnHeaderModel(
+      id: 3,
+      slug: "description",
+      label: "Description",
+      orderNumber: 3,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 40,
+    ),
+    ColumnHeaderModel(
+      id: 4,
+      slug: "status",
+      label: "Status",
+      orderNumber: 4,
+      columnType: RowFieldWidgetType.dropdown,
+      fixedWidth: 20,
+    ),
+    ColumnHeaderModel(
+      id: 5,
+      slug: "attachment",
+      label: "Attachment",
+      orderNumber: 5,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 10,
+    ),
+    ColumnHeaderModel(
+      id: 6,
+      slug: "action",
+      label: "Action",
+      orderNumber: 6,
+      columnType: RowFieldWidgetType.customWidget,
+      fixedWidth: 10,
+    ),
+  ];
+
+  return ColumnWidgetModel(
+    columnsList: columnList,
+    backgroundColor: const Color(0xffFF95B5),
+    headerBorder: false,
+  );
+}
+
+// Function to update the status in the database
+Future<void> updateStatus(String id, String newStatus) async {
+  try {
+    final response = await Supabase.instance.client
+        .from('budgets')
+        .update({'status': newStatus})
+        .eq('id', id);
+
+    if (response.error != null) {
+      throw Exception('Failed to update status: ${response.error!.message}');
+    }
+  } catch (e) {
+    print('Error updating status: $e');
+    throw Exception('Failed to update status');
   }
-  Future <List<RowWidgetModel>> fetchData() async{
-    final data = await Supabase.instance.client
+}
+
+// Function to fetch data from the database
+Future<List<RowWidgetModel>> fetchData() async {
+  final response = await Supabase.instance.client
       .from('budgets')
-      .select('name, amount, description, status, attachment_url');
+      .select('id, title, amount, description, status, attachment');
 
-    List<RowWidgetModel> rows = [];
+  List<RowWidgetModel> rows = [];
 
-    for(var item in data){
-      rows.add(
-        RowWidgetModel(
+  for (var item in response) {
+    rows.add(
+      RowWidgetModel(
         rowFieldList: [
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[0],
@@ -83,7 +115,8 @@ late ColumnWidgetModel columnWidgetModel;
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
-            value: item['budget']?.toString() ?? '',
+            value: currencyFormatter.format(item['amount'] ?? 0),
+            
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
@@ -91,18 +124,25 @@ late ColumnWidgetModel columnWidgetModel;
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[3],
-            value: item['status'] ?? '',
-            onEditTextValueChange: (v, r) {
-              // optionally do something
+            value: statusOptions.firstWhere(
+              (status) => status.label == (item['status'] ?? 'Unpaid'),
+              orElse: () => statusOptions[1], // Default to 'Unpaid'
+            ),
+            dropDownOptionsList: statusOptions,
+            onDropDownValueChange: (newValue, rowFieldModel) async {
+              if (newValue != null) {
+                try {
+                  await updateStatus(item['id'], newValue.label);
+                  rowFieldModel.value = newValue; // Update the field value locally
+                } catch (e) {
+                  print('Error updating status: $e');
+                }
+              }
             },
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[4],
-            value: null,
-            dropDownOptionsList: [
-              CustomTableDropDownModel(label: "Active"),
-              CustomTableDropDownModel(label: "Inactive"),
-            ],
+            value: item['attachment'] ?? '',
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
@@ -110,7 +150,8 @@ late ColumnWidgetModel columnWidgetModel;
           ),
         ],
       ),
-      );
-    }
-    return rows;
+    );
+   print('Rendered amount: ${currencyFormatter.format(item['amount'] ?? 0)}');
   }
+  return rows;
+}

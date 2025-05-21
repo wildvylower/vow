@@ -5,6 +5,8 @@ import 'package:vow_web/Screen/progress.dart';
 import 'package:vow_web/Screen/guestBook.dart';
 
 class Sidebar extends StatefulWidget {
+  const Sidebar({super.key});
+
   @override
   _SidebarState createState() => _SidebarState();
 }
@@ -22,7 +24,7 @@ class _SidebarState extends State<Sidebar> {
 
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Dashboard', 'index': 0},
-    {'title': 'Budget', 'index': 1},
+    {'title': 'Budget & Documents', 'index': 1},
     {'title': 'Progress', 'index': 2},
     {'title': 'Guest Book', 'index': 3},
   ];

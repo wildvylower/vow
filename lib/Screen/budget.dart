@@ -28,15 +28,16 @@ class _BudgetState extends State<Budget> {
   @override
   void initState() {
     super.initState();
+    columnWidgetModel = getColumnList();
     cols = getColumnList();
     _loadInitialData();
   }
 
   Future<void> _loadInitialData() async {
     try {
-      final data = await fetchData();
+      final response = await fetchData();
       setState(() {
-        rows = data;
+        rows = response;
       });
     } catch (e) {
       print('Error loading data: $e');
@@ -46,6 +47,7 @@ class _BudgetState extends State<Budget> {
   TextEditingController titleController = TextEditingController();
   TextEditingController budgetController = TextEditingController();
   TextEditingController descController = TextEditingController();
+  TextEditingController attachmentController = TextEditingController();
 
   void PopupDialog(BuildContext context) {
     showDialog(
@@ -113,6 +115,16 @@ class _BudgetState extends State<Budget> {
                     ),
                   ),
                 ),
+                SizedBox(height: 16),
+                TextFormField(
+                  controller: attachmentController,
+                  decoration: InputDecoration(
+                    labelText: 'Attachment',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
                 SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -129,7 +141,7 @@ class _BudgetState extends State<Budget> {
 
                           if (titleController.text.isEmpty ||
                               budgetController.text.isEmpty ||
-                              descController.text.isEmpty) {
+                              descController.text.isEmpty || attachmentController.text.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('Please fill all fields'))
                             );
@@ -137,9 +149,9 @@ class _BudgetState extends State<Budget> {
                           }
 
                           final title = titleController.text;
-                          final budget = int.tryParse(budgetController.text);
+                          final amount = int.tryParse(budgetController.text);
 
-                          if (budget == null) {
+                          if (amount == null) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text('Budget must be a number'))
                             );
@@ -147,17 +159,20 @@ class _BudgetState extends State<Budget> {
                           }
 
                           final description = descController.text;
+                          final attachment = attachmentController.text;
                           final supabase = Supabase.instance.client;
 
                           await supabase.from('budgets').insert({
-                            'name': title,
-                            'amount': budget,
+                            'title': title,
+                            'amount': amount,
                             'description': description,
+                            'attachment': attachment
                           });
 
                           titleController.clear();
                           budgetController.clear();
                           descController.clear();
+                          attachmentController.clear();
 
                           Navigator.pop(context);
 
@@ -200,7 +215,7 @@ class _BudgetState extends State<Budget> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: Container(
+        child: SizedBox(
           width: double.infinity,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 20, top: 20, right: 20),
@@ -293,8 +308,8 @@ class _BudgetState extends State<Budget> {
                               offset: const Offset(0, -10),
                               scrollbarTheme: ScrollbarThemeData(
                                 radius: const Radius.circular(40),
-                                thickness: MaterialStateProperty.all<double>(6),
-                                thumbVisibility: MaterialStateProperty.all<bool>(true),
+                                thickness: WidgetStateProperty.all<double>(6),
+                                thumbVisibility: WidgetStateProperty.all<bool>(true),
                               ),
                             ),
                             menuItemStyleData: const MenuItemStyleData(
@@ -307,7 +322,7 @@ class _BudgetState extends State<Budget> {
                     ),
                     SizedBox(height: 20),
                     Expanded(
-                      child: Container(
+                      child: SizedBox(
                         width: double.infinity,
                         child: FlutterDataTable(
                           columnModel: cols,

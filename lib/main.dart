@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:vow_web/Screen/budget.dart'; // Update path to include Screen folder
-import 'package:vow_web/Screen/dashboard.dart'; 
+// Update path to include Screen folder
 import 'package:vow_web/models/sidebar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

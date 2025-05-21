@@ -13,7 +13,7 @@ class Guestbook extends StatefulWidget {
   Widget build(BuildContext context) {
      return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(child: Container(
+      body: SafeArea(child: SizedBox(
         width: double.infinity,
         child: Padding(padding: const EdgeInsets.all(20),
         child: Row(

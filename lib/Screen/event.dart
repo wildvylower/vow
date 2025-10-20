@@ -2,13 +2,13 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 
 
-class Guestbook extends StatefulWidget {
-  const Guestbook({super.key});
+class Event extends StatefulWidget {
+  const Event({super.key});
 
 @override
-  State<Guestbook> createState() => _GuestbookState();
+  State<Event> createState() => _EventState();
 }
- class _GuestbookState extends State<Guestbook> {
+ class _EventState extends State<Event> {
   @override
   Widget build(BuildContext context) {
      return Scaffold(
@@ -34,7 +34,7 @@ class Guestbook extends StatefulWidget {
                   foregroundColor: WidgetStateProperty.all<Color>(Color(0xff645F5F)),
                 ),
                 onPressed: () { },
-                child: Text('guestbook'),
+                child: Text('Event'),
               )
               ]
             )

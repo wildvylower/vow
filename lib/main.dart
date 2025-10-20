@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 // Update path to include Screen folder
 import 'package:vow_web/models/sidebar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,14 @@ class MyApp extends StatelessWidget {
   
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: (context, child) => ResponsiveBreakpoints.builder(
+        child: child!,
+        breakpoints: [
+          const Breakpoint(start: 0, end: 450, name: MOBILE),
+          const Breakpoint(start: 451, end: 800, name: TABLET),
+          const Breakpoint(start: 801, end: 1920, name: DESKTOP),
+        ],
+      ),
       title: 'Flutter Demo',
       theme: ThemeData(
         primarySwatch: Colors.blue,

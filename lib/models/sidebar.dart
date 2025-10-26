@@ -41,15 +41,17 @@ class _SidebarState extends State<Sidebar> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
+      body: 
+      Stack(
         children: [
+          //content
           Padding(padding: EdgeInsets.only(
             left:50
           ),
-          child: Positioned.fill(
+          child: Positioned(
             child: screens[active_index],),
           ),
-          
+          //layar gelap kalo sidebar open
           if (menuIsOpen)
           AnimatedOpacity(
           duration: const Duration(milliseconds: 300),
@@ -65,6 +67,8 @@ class _SidebarState extends State<Sidebar> {
             ),
           ),
         ),
+        //sidebar
+        
           GestureDetector(
             onTap: (){
               setState((){
@@ -72,24 +76,25 @@ class _SidebarState extends State<Sidebar> {
               });
             },
             child:
-            ColoredBox(
-              color: Color(0xffF799BB),
-            
-              child: AnimatedPositioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
+          
+            //kontainer besar sidebar yg warna pink
+              AnimatedContainer(
                 duration: Durations.medium4,
                 curve: Curves.fastOutSlowIn,
-                child: SizedBox(
-                  width: menuIsOpen ? (ResponsiveBreakpoints.of(context).isMobile ? 200 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 100 : 210) 
-                          : (ResponsiveBreakpoints.of(context).isMobile ? 60 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 40 : 50
+                child: 
+                SizedBox(
+                  width: menuIsOpen ? ResponsiveBreakpoints.of(context).isMobile ? 150 : 200 
+                          : (ResponsiveBreakpoints.of(context).isMobile ? 60 : 50
                 ),
+                child : ColoredBox(
+                  color:  Color(0xffF799BB),
                 child : menuIsOpen ? SafeArea(child: 
-              
-                Column(
+                Container(
+                  color : Color(0xffF799BB),
+                  child: SizedBox(
+                    height: double.infinity,
+                    child: SingleChildScrollView(
+                        child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                   SizedBox(height: 20),
@@ -113,11 +118,11 @@ class _SidebarState extends State<Sidebar> {
                       }
                       );
                     },
+                    //container utk warna item yg di klik
                     child: Container(
                       padding: EdgeInsets.symmetric(vertical: 10, horizontal: 15),
                       
-                      width: ResponsiveBreakpoints.of(context).isMobile ? 150 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 70 : 180,
+                      width: ResponsiveBreakpoints.of(context).isMobile ? 150 : 180,
                       decoration: BoxDecoration(
                         color: isActive ? Color(0xffFFAFCC) : Colors.transparent,
                         borderRadius: BorderRadius.only(
@@ -148,9 +153,23 @@ class _SidebarState extends State<Sidebar> {
                   );
 
                  }) .toList()
-                ],)) : SafeArea(child: 
+                ],)),
+
+                        )
+                      ,
+                    ),
                 
-                Column(
+                )
+                
+                  
+                  
+                 : SafeArea(child: 
+                 Container(
+                  color : Color(0xffF799BB),
+                  child: SizedBox.expand(
+                    child: SingleChildScrollView(
+                      child: 
+                 Column(
                   children: [
                     SizedBox(height: 20),
                     Padding(
@@ -191,16 +210,22 @@ class _SidebarState extends State<Sidebar> {
                       
                   ]
                 )
+                    ),
+                  ),
+                 )
                 )
                 )
             ),
           ),
-          ),
-           
-          
+          )
         ],
       
-      ),
-    );
+          ),
+        
+          );
+        
+      
+      
+  
   }
 }

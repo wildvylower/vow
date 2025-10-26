@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:vow_web/models/header.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:bulleted_list/bulleted_list.dart';
 
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
@@ -22,216 +23,509 @@ class _DashboardState extends State<Dashboard> {
           children: [
             const Header(),
             const SizedBox(height: 20),
-            Padding(
-              padding: ResponsiveBreakpoints.of(context).isMobile
-                  ? const EdgeInsets.symmetric(horizontal: 20)
-                  : ResponsiveBreakpoints.of(context).isTablet
-                      ? const EdgeInsets.symmetric(horizontal: 70)
-                      : const EdgeInsets.symmetric(horizontal: 90),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AutoSizeText(
-                    "Dashboard",
-                    style: GoogleFonts.montserrat(
-                      textStyle: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black,
+            //konten dashboard
+            Expanded(
+              child: Padding(
+                padding: ResponsiveBreakpoints.of(context).isMobile
+                    ? const EdgeInsets.symmetric(horizontal: 20)
+                    : ResponsiveBreakpoints.of(context).isTablet
+                        ? const EdgeInsets.symmetric(horizontal: 70)
+                        : const EdgeInsets.symmetric(horizontal: 90),
+                child: Column( //layout dashboard disusun ke bawah
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AutoSizeText(
+                      "Dashboard",
+                      style: GoogleFonts.montserrat(
+                        textStyle: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black,
+                        ),
                       ),
+                      maxLines: 1,
+                      minFontSize: 14,
+                      maxFontSize: 32,
                     ),
-                    maxLines: 1,
-                    minFontSize: 14,
-                    maxFontSize: 32,
-                  ),
-                  AutoSizeText(
-                    "Welcome back, Sumbul!",
-                    style: GoogleFonts.montserrat(
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black,
+                    AutoSizeText(
+                      "Welcome back, Sumbul!",
+                      style: GoogleFonts.montserrat(
+                        textStyle: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black,
+                        ),
                       ),
+                      maxLines: 1,
+                      minFontSize: 10,
+                      maxFontSize: 18,
                     ),
-                    maxLines: 1,
-                    minFontSize: 10,
-                    maxFontSize: 18,
-                  ),
-                  const SizedBox(height: 30),
-                  Row(
-                    children: [
-                      Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                                  height: ResponsiveBreakpoints.of(context).isMobile ? 100 :
-                                           ResponsiveBreakpoints.of(context).isTablet ? 150 : 150,
-                                  width: ResponsiveBreakpoints.of(context).isMobile ? 250 :
-                                           ResponsiveBreakpoints.of(context).isTablet ? 600 : 800,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 1,
-                                        child: Container(
-                                        decoration: BoxDecoration(
-                                          color: Color(0xff917492),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Column(
-                                         crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            AutoSizeText('99',
-                                              style: GoogleFonts.montserrat(
-                                                textStyle: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              maxLines: 1,
-                                              minFontSize: 14,
-                                              maxFontSize: 32,
-                                            ),
-                                            ],
-                                        ),
-                                      ),
-                                      ),
-                                      Expanded(
-                                        flex: 2,
-                                        child: Container(
-                                          margin: EdgeInsets.only(left: 10),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: Color(0xffA0A0A0),
-                                              width: 1,
-                                            ),
-                                          ),
-                                          child: Column(
-                                           crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 10),
+                    //bagian kotak"
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final mobileContainerWidth = ResponsiveBreakpoints.of(context).isMobile
+                              ? constraints.maxWidth - 40 // Account for padding
+                              : null;
+
+                          return SingleChildScrollView(
+                            child: Column( 
+                              children: [
+                                ResponsiveRowColumn(
+                                  rowMainAxisAlignment:
+                                      MainAxisAlignment.start,
+                                  columnMainAxisAlignment: MainAxisAlignment.start,
+                                  columnSpacing: 10,
+                                  rowSpacing: 10,
+                                  layout: ResponsiveBreakpoints.of(context).isMobile
+                                      ? ResponsiveRowColumnType.COLUMN
+                                      : ResponsiveRowColumnType.ROW,
+                                  children: [
+                                   //sebelah kiri
+                                    ResponsiveRowColumnItem(
+                                      rowFlex: 3,
+                                      child: Column(
+                                        children: [
+                                          // sebelah kiri dibagi lagi, kalo bukan mobile bentukan row, kalo mobile kebawah biasa
+                                          ResponsiveRowColumn(
+                                            rowMainAxisAlignment:
+                                                MainAxisAlignment.start, 
+                                            rowCrossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            columnSpacing: 5,
+                                            rowSpacing: 10,
+                                            layout: ResponsiveBreakpoints.of(context)
+                                                    .isMobile
+                                                ? ResponsiveRowColumnType.COLUMN
+                                                : ResponsiveRowColumnType.ROW,
                                             children: [
-                                              AutoSizeText('Follow up tamu undangan',
-                                                style: GoogleFonts.montserrat(
-                                                  textStyle: const TextStyle(
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: Colors.black,
+                                              //atas 1
+                                              ResponsiveRowColumnItem(
+                                                rowFlex: 1,
+                                                child: Container(
+                                                  margin: ResponsiveBreakpoints.of(context).isMobile 
+                                                      ? EdgeInsets.only(bottom: 10)
+                                                      : EdgeInsets.only(right: 2),
+                                                  padding: const EdgeInsets.all(20),
+                                                  width: ResponsiveBreakpoints.of(context).isMobile
+                                                      ? mobileContainerWidth
+                                                      : (constraints.maxWidth * 0.3),
+                                                  height:
+                                                      150,
+                                                  decoration: BoxDecoration(
+                                                    color: Color(0xff917492),
+                                                    borderRadius:
+                                                        BorderRadius.circular(10),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                    children: [
+                                                      Image.asset(
+                                                        'images/task.png',
+                                                        width: 30,
+                                                        height: 30,
+                                                        color: Colors.white,
+                                                      ),
+                                                      AutoSizeText(
+                                                        '99',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 36,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 16,
+                                                        maxFontSize: 36,
+                                                      ),
+                                                      AutoSizeText(
+                                                        "Project's Tasks",
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 16,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 10,
+                                                        maxFontSize: 20,
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
-                                                maxLines: 1,
-                                                minFontSize: 14,
-                                                maxFontSize: 32,
+                                              ),
+                                              //atas 2
+                                              ResponsiveRowColumnItem(
+                                                rowFlex: ResponsiveBreakpoints.of(context).isMobile ? 1 : 2,  // Adjust flex based on screen size
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(20),
+                                                  margin: ResponsiveBreakpoints.of(context).isMobile 
+                                                      ? EdgeInsets.only(bottom: 10)
+                                                      : EdgeInsets.only(right: 2),
+                                                  width: ResponsiveBreakpoints.of(context).isMobile
+                                                      ? mobileContainerWidth
+                                                      : (constraints.maxWidth * 0.68),
+                                                  height:150,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius:
+                                                        BorderRadius.circular(10),
+                                                    border: Border.all(
+                                                      color: Color(0xffA0A0A0),
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                    children: [
+                                                      AutoSizeText(
+                                                        'book venue',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 16,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: Colors.black,
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 10,
+                                                        maxFontSize: 20,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
                                               ),
                                             ],
-                                      )
+                                          ),
+                                          const SizedBox(height: 5),
+                                          // tengah 1
+                                          ResponsiveRowColumn(
+                                            rowMainAxisAlignment:
+                                                MainAxisAlignment.start,
+                                            rowCrossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            columnSpacing: 5,
+                                            rowSpacing: 10,
+                                            layout: ResponsiveBreakpoints.of(context)
+                                                    .isMobile
+                                                ? ResponsiveRowColumnType.COLUMN
+                                                : ResponsiveRowColumnType.ROW,
+                                            children: [
+                                              ResponsiveRowColumnItem(
+                                                rowFlex: 1,
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(20),
+                                                  margin: ResponsiveBreakpoints.of(context).isMobile 
+                                                      ? EdgeInsets.only(bottom: 10)
+                                                      : EdgeInsets.only(right: 2),
+                                                  width: ResponsiveBreakpoints.of(context).isMobile
+                                                      ? mobileContainerWidth
+                                                      : (constraints.maxWidth * 0.24), // (~33% of 75%)
+                                                  height: 150,
+                                                  decoration: BoxDecoration(
+                                                    color: Color(0xffDB6978),
+                                                    borderRadius:
+                                                        BorderRadius.circular(10),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                    children: [
+                                                      AutoSizeText(
+                                                        '!',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 30,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Color(0xffA40000),
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 28,
+                                                        maxFontSize: 32,
+                                                      ),
+                                                      AutoSizeText(
+                                                        '99',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 32,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 16,
+                                                        maxFontSize: 34,
+                                                      ),
+                                                       AutoSizeText(
+                                                        "Deadline Overdue",
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 2,
+                                                        minFontSize: 10,
+                                                        maxFontSize: 16,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                              //tengah 2
+                                              ResponsiveRowColumnItem(
+                                                rowFlex: 1,
+                                                child: Container(
+                                                  margin: ResponsiveBreakpoints.of(context).isMobile 
+                                                      ? EdgeInsets.only(bottom: 10)
+                                                      : EdgeInsets.only(right: 2),
+                                                  padding: EdgeInsets.all(20), 
+                                                  width: ResponsiveBreakpoints.of(context).isMobile 
+                                                      ? mobileContainerWidth
+                                                      : (constraints.maxWidth * 0.24), // (~33% of 75%)
+                                                  height: 150,
+                                                  decoration: BoxDecoration(
+                                                    color: Color(0xffAF9FC1),
+                                                    borderRadius:
+                                                        BorderRadius.circular(10),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                    children: [
+                                                      Image.asset(
+                                                        'images/calendar.png',
+                                                        width: 30,
+                                                        height: 30,
+                                                        color: Colors.white,
+                                                      ),
+                                                      AutoSizeText(
+                                                        '99',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 32,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 16,
+                                                        maxFontSize: 34,
+                                                      ),
+                                                      AutoSizeText(
+                                                        "D-Day",
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 2,
+                                                        minFontSize: 10,
+                                                        maxFontSize: 16,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                              //tengah 3
+                                              ResponsiveRowColumnItem(
+                                                rowFlex: 1,
+                                                child: Container(
+                                                 margin: EdgeInsets.only(bottom: ResponsiveBreakpoints.of(context).isMobile ? 10 : 0),
+                                                  padding: EdgeInsets.all(20),
+                                                  width: ResponsiveBreakpoints.of(context).isMobile 
+                                                      ? mobileContainerWidth
+                                                      : (constraints.maxWidth * 0.24), // (~33% of 75%)
+                                                  height: 150,
+                                                  decoration: BoxDecoration(
+                                                    color: Color(0xffE673B2),
+                                                    borderRadius:
+                                                        BorderRadius.circular(10),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                        mainAxisAlignment: MainAxisAlignment.center,
+                                                    children: [
+                                                      AutoSizeText(
+                                                        'Go To Project Details',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 24,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: Colors.white,
+                                                          ),
+                                                        ),
+                                                        maxLines: 3,
+                                                        minFontSize: 10,
+                                                        maxFontSize: 28,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ) ,
+                                          const SizedBox(height: 5),
+                                         ResponsiveRowColumn(
+                                            rowMainAxisAlignment:
+                                                MainAxisAlignment.start,
+                                            rowCrossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            columnSpacing: 5,
+                                            rowSpacing: 20,
+                                            layout: ResponsiveBreakpoints.of(context)
+                                                    .isMobile
+                                                ? ResponsiveRowColumnType.COLUMN
+                                                : ResponsiveRowColumnType.ROW,
+                                            children: [
+                                              // bawah full width
+                                              ResponsiveRowColumnItem(
+                                                rowFlex: 1,
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(20),
+                                                  margin: EdgeInsets.only(bottom: ResponsiveBreakpoints.of(context).isMobile ? 10 : 0),
+                                                  width: ResponsiveBreakpoints.of(context).isMobile
+                                                      ? mobileContainerWidth
+                                                      : (constraints.maxWidth * 0.95), // full width of left section
+                                                  height: 150,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white,
+                                                    borderRadius:
+                                                        BorderRadius.circular(10),
+                                                    border: Border.all(
+                                                      color: Color(0xffA0A0A0),
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                    children: [
+                                                      AutoSizeText(
+                                                        'Project Timeline',
+                                                        style: GoogleFonts.montserrat(
+                                                          textStyle: const TextStyle(
+                                                            fontSize: 16,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                            color: Colors.black,
+                                                          ),
+                                                        ),
+                                                        maxLines: 1,
+                                                        minFontSize: 10,
+                                                        maxFontSize: 20,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    // Kanan 
+                                    ResponsiveRowColumnItem(
+                                      rowFlex: 1,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(20),
+                                        width: ResponsiveBreakpoints.of(context).isMobile
+                                            ? mobileContainerWidth
+                                            : (constraints.maxWidth * 0.23), // 25% of total width
+                                        height: ResponsiveBreakpoints.of(context).isMobile ? 420 : 460, // Match left section height
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: Color(0xffA0A0A0),
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            AutoSizeText(
+                                              'Latest Activity',
+                                              style: GoogleFonts.montserrat(
+                                                textStyle: const TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                              maxLines: 1,
+                                              minFontSize: 10,
+                                              maxFontSize: 20,
+                                            ),
+                                            Divider(
+                                              color: Colors.grey,
+                                              thickness: 1,
+                                            ),
+                                            Expanded(
+                                              child: SingleChildScrollView(
+                                                child:
+                                            BulletedList(
+                                              
+                                              bullet: Icon(
+                                                Icons.circle,
+                                                size: 8,
+                                                color: Colors.black,
+                                              ),
+                                              listItems: [
+                                                'Completed task "Design Homepage"',
+                                                'Added new member to Project Alpha',
+                                                'Updated deadline for Project Beta',
+                                                'Commented on task "Fix Bug #123"',
+                                              ],
+                                              style: GoogleFonts.montserrat(
+                                                textStyle: const TextStyle(
+                                                  fontSize: 16,
+                                                  color: Colors.black,
+                                                ),
+                                              ),
+                                      
+                                            ),
+                                              ),
+                                            )
+                                          ],
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                                 Container(
-                                  height: ResponsiveBreakpoints.of(context).isMobile ? 100 :
-                                           ResponsiveBreakpoints.of(context).isTablet ? 120 : 120,
-                                  width: ResponsiveBreakpoints.of(context).isMobile ? 250 :
-                                           ResponsiveBreakpoints.of(context).isTablet ? 600 : 800,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Container(
-                                        margin: EdgeInsets.only(top: 10),
-                                        decoration: BoxDecoration(
-                                          color: Color(0xffDB6978),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Column(
-                                         crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            AutoSizeText('150',
-                                              style: GoogleFonts.montserrat(
-                                                textStyle: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              maxLines: 1,
-                                              minFontSize: 14,
-                                              maxFontSize: 32,
-                                            ),
-                                            ],
-                                        ),
-                                      ),
-                                      ),
-                                      SizedBox(width: 20),
-                                      Expanded(
-                                        child: Container(
-                                        margin: EdgeInsets.only(top: 10),
-                                        decoration: BoxDecoration(
-                                          color: Color(0xffAF9FC1),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Column(
-                                         crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            AutoSizeText('150',
-                                              style: GoogleFonts.montserrat(
-                                                textStyle: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              maxLines: 1,
-                                              minFontSize: 14,
-                                              maxFontSize: 32,
-                                            ),
-                                            ],
-                                        ),
-                                      ),
-                                      ),
-                                      SizedBox(width: 20),
-                                      Expanded(
-                                        child: Container(
-                                        margin: EdgeInsets.only(top: 10),
-                                        decoration: BoxDecoration(
-                                          color: Color(0xffE673B2),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Column(
-                                         crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            AutoSizeText('150',
-                                              style: GoogleFonts.montserrat(
-                                                textStyle: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              maxLines: 1,
-                                              minFontSize: 14,
-                                              maxFontSize: 32,
-                                            ),
-                                            ],
-                                        ),
-                                      ),
-                                      ),
-                                    ],
-                                  ),
-                                 )
                               ],
-                            )
-                          ],
-                        ),
-                    ],
-                      )
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-                    ],
-                  ),
-            
-            )
+          ],
+        ),
+      ),
     );
-    
   }
 }

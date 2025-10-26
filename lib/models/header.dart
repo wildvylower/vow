@@ -17,7 +17,8 @@ String? dropdownValue;
 
 @override
   Widget build(BuildContext context) {
-    return Container(
+    return 
+    Container(
         width: double.infinity,
         height: 80, 
         
@@ -35,9 +36,17 @@ String? dropdownValue;
         child: Padding(padding: ResponsiveBreakpoints.of(context).isMobile
                   ? const EdgeInsets.symmetric(horizontal: 20)
                   : ResponsiveBreakpoints.of(context).isTablet
-                      ? const EdgeInsets.symmetric(horizontal: 70)
-                      : const EdgeInsets.symmetric(horizontal: 90),
-        child: Row(
+                      ? const EdgeInsets.symmetric(horizontal: 40)
+                      : const EdgeInsets.symmetric(horizontal: 60),
+        child : LayoutBuilder(
+                        builder: (context, constraints) {
+                           constraints.maxWidth;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child : ConstrainedBox(constraints: BoxConstraints(
+            minWidth: constraints.maxWidth,),
+          
+          child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -100,14 +109,10 @@ String? dropdownValue;
               ),
             ),
            ),
-           Spacer(),
-           Image.asset('images/Bell.png', width: 28, height: 28),
-           SizedBox(width: 20),
-           
-            ],
-            if(ResponsiveBreakpoints.of(context).isMobile)...[
-            Spacer(),],
 
+            ],
+SizedBox(width: ResponsiveBreakpoints.of(context).isMobile ? 100 :
+                           ResponsiveBreakpoints.of(context).isTablet ? 100 : 150),
             CircleAvatar(
                     radius: ResponsiveBreakpoints.of(context).isMobile ? 16 :
                            ResponsiveBreakpoints.of(context).isTablet ? 16 : 18,
@@ -132,9 +137,12 @@ String? dropdownValue;
             ]
           ]
             )
+          )
+        );
+                        }
         )
           
-      
+        )
         );
       
         

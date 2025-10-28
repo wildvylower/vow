@@ -20,11 +20,11 @@ class _SidebarState extends State<Sidebar> {
   
   // Define screens array
   final List<Widget> screens = [
-    Dashboard(),
-    Event(),
-    Progress(),
-    Budget(),
-    Guidebook(),
+    Dashboard(currentIndex: 0,),
+    Event(currentIndex: 1,),
+    Progress(currentIndex: 2,),
+    Budget(currentIndex: 3,),
+    Guidebook(currentIndex: 4,),
   ];
 
   final List<Map<String, dynamic>> _navItems = [
@@ -83,7 +83,7 @@ class _SidebarState extends State<Sidebar> {
                 curve: Curves.fastOutSlowIn,
                 child: 
                 SizedBox(
-                  width: menuIsOpen ? ResponsiveBreakpoints.of(context).isMobile ? 150 : 200 
+                  width: menuIsOpen ? ResponsiveBreakpoints.of(context).isMobile ? 200 : 250 
                           : (ResponsiveBreakpoints.of(context).isMobile ? 60 : 50
                 ),
                 child : ColoredBox(

@@ -1,9 +1,12 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:responsive_framework/responsive_framework.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 
 class Progress extends StatefulWidget {
-  const Progress({super.key});
+  final int currentIndex;
+  const Progress({super.key, required this.currentIndex});
 
 @override
   State<Progress> createState() => _ProgressState();
@@ -24,11 +27,15 @@ class Progress extends StatefulWidget {
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AutoSizeText('Vow', style: TextStyle(
-                  fontSize: 40,
+                AutoSizeText('My Projects', style: TextStyle(
+                  fontSize: 28,
                   fontWeight: FontWeight.bold,
                   color: Colors.black,
-                ),),
+                ),
+                minFontSize: 14,
+                maxFontSize: 32,
+                maxLines: 1,
+                ),
                 TextButton(
                 style: ButtonStyle(
                   foregroundColor: WidgetStateProperty.all<Color>(Color(0xff645F5F)),

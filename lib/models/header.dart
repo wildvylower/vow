@@ -1,12 +1,12 @@
 import 'package:auto_size_text/auto_size_text.dart';
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class Header extends StatefulWidget {
-  const Header({super.key});
+  final int currentIndex;
+  const Header({super.key, required this.currentIndex});
 
   @override
   _HeaderState createState() => _HeaderState();
@@ -45,11 +45,12 @@ String? dropdownValue;
           scrollDirection: Axis.horizontal,
           child : ConstrainedBox(constraints: BoxConstraints(
             minWidth: constraints.maxWidth,),
-          
+          // row project name
           child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: widget.currentIndex == 0 ? MainAxisAlignment.start : MainAxisAlignment.end,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            if(widget.currentIndex == 0) ...[
             if(ResponsiveBreakpoints.of(context).isTablet || ResponsiveBreakpoints.of(context).isDesktop) ...[
               Container(
               width: 500,
@@ -86,6 +87,7 @@ String? dropdownValue;
             
            )
            ),
+            
            SizedBox(width: 20),
            ElevatedButton.icon(
             onPressed: (){}, 
@@ -109,8 +111,10 @@ String? dropdownValue;
               ),
             ),
            ),
-
             ],
+
+            
+            //row profile 
 SizedBox(width: ResponsiveBreakpoints.of(context).isMobile ? 100 :
                            ResponsiveBreakpoints.of(context).isTablet ? 100 : 150),
             CircleAvatar(
@@ -135,10 +139,39 @@ SizedBox(width: ResponsiveBreakpoints.of(context).isMobile ? 100 :
                 maxFontSize: 32,
               ),
             ]
+          ],
+          
+          
+          if(widget.currentIndex != 0) ...[
+            //row profile 
+            CircleAvatar(
+                    radius: ResponsiveBreakpoints.of(context).isMobile ? 16 :
+                           ResponsiveBreakpoints.of(context).isTablet ? 16 : 18,
+                    backgroundImage: AssetImage('images/profile.jpg'),
+                    
+                  ),
+            if(ResponsiveBreakpoints.of(context).isTablet || ResponsiveBreakpoints.of(context).isDesktop)...[
+              SizedBox(width: 10),
+              AutoSizeText(
+                "Muhamad Sumbul",
+                style: GoogleFonts.montserrat(
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.black,
+                  ),
+                ),
+                maxLines: 1,
+                minFontSize: 14,
+                maxFontSize: 32,
+              ),
+            ]
+          ]
           ]
             )
           )
         );
+        
                         }
         )
           

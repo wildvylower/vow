@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 
 
 class Guidebook extends StatefulWidget {
-  const Guidebook({super.key});
+  final int currentIndex;
+  const Guidebook({super.key, required this.currentIndex});
 
 @override
   State<Guidebook> createState() => _GuidebookState();

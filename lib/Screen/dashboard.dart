@@ -6,7 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:bulleted_list/bulleted_list.dart';
 
 class Dashboard extends StatefulWidget {
-  const Dashboard({super.key});
+  final int currentIndex;
+  const Dashboard({super.key, required this.currentIndex});
 
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -21,7 +22,7 @@ class _DashboardState extends State<Dashboard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Header(),
+            Header(currentIndex: widget.currentIndex,),
             const SizedBox(height: 20),
             //konten dashboard
             Expanded(

@@ -4,6 +4,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:vow_web/models/header.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:bulleted_list/bulleted_list.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class Dashboard extends StatefulWidget {
   final int currentIndex;
@@ -14,6 +15,8 @@ class Dashboard extends StatefulWidget {
 }
 
 class _DashboardState extends State<Dashboard> {
+  String? dropdownValue;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -35,44 +38,120 @@ class _DashboardState extends State<Dashboard> {
                 child: Column( //layout dashboard disusun ke bawah
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AutoSizeText(
-                      "Dashboard",
-                      style: GoogleFonts.montserrat(
-                        textStyle: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black,
-                        ),
-                      ),
-                      maxLines: 1,
-                      minFontSize: 14,
-                      maxFontSize: 32,
-                    ),
-                    AutoSizeText(
-                      "Welcome back, Sumbul!",
-                      style: GoogleFonts.montserrat(
-                        textStyle: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.black,
-                        ),
-                      ),
-                      maxLines: 1,
-                      minFontSize: 10,
-                      maxFontSize: 18,
-                    ),
-                    const SizedBox(height: 10),
-                    //bagian kotak"
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
                           final mobileContainerWidth = ResponsiveBreakpoints.of(context).isMobile
-                              ? constraints.maxWidth - 40 // Account for padding
+                              ? constraints.maxWidth 
                               : null;
 
                           return SingleChildScrollView(
                             child: Column( 
                               children: [
+                                ResponsiveRowColumn(
+                                  layout: ResponsiveBreakpoints.of(context).isMobile
+                                      ? ResponsiveRowColumnType.COLUMN
+                                      : ResponsiveRowColumnType.ROW,
+                                  rowMainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  columnMainAxisAlignment: MainAxisAlignment.start,
+                                  rowSpacing: 10,
+                                  columnSpacing: 10,
+                                  children: [
+                                //dashboard dan select project 
+                                ResponsiveRowColumnItem(
+                                rowFlex: 1,
+                                child: 
+                                Container(
+                                  width: ResponsiveBreakpoints.of(context).isMobile
+                                      ? mobileContainerWidth
+                                      : constraints.maxWidth * 0.5,
+                                child : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    AutoSizeText(
+                                  "Dashboard",
+                                  style: GoogleFonts.montserrat(
+                                    textStyle: const TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  maxLines: 1,
+                                  minFontSize: 14,
+                                  maxFontSize: 32,
+                                ),
+                                SizedBox(height: 10),   
+                                AutoSizeText(
+                                  "Welcome back, Sumbul!",
+                                  textAlign: ResponsiveBreakpoints.of(context).isMobile
+                                      ? TextAlign.start
+                                      : TextAlign.end,
+                                  style: GoogleFonts.montserrat(
+                                    textStyle: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                color: Colors.black,
+                                  ),
+                                ),
+                                maxLines: 1,
+                                minFontSize: 10,
+                                maxFontSize: 18,
+                              ),
+                            ],)
+                                )
+                            
+                              ),
+
+                        ResponsiveRowColumnItem(
+                          rowFlex: 2,
+                          child:
+                          Container(
+                            width: ResponsiveBreakpoints.of(context).isMobile
+                                ? mobileContainerWidth
+                                : constraints.maxWidth * 0.5,
+                                height: 40,
+                                child: 
+                                InputDecorator(decoration: InputDecoration(
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              labelText: 'Select Event',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(5),
+                                borderSide: BorderSide(color: Colors.grey),
+                              ),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                                child: DropdownButton(
+                                value: dropdownValue,
+                                isExpanded : true,
+                                icon : FaIcon(FontAwesomeIcons.chevronDown, size: 16, color: Colors.grey),
+                                items: [
+                                  DropdownMenuItem<String>(
+                                    value: 'event1',
+                                    child: Text('Adam and Eve\'s Wedding'),
+                                  ),
+                                  DropdownMenuItem<String>(
+                                    value: 'event2',
+                                    child: Text('John and Jane\'s Wedding'),
+                                  ),
+                                ],
+                                onChanged: (value) {
+                                  setState(() {
+                                    dropdownValue = value;
+                                  });
+                                },
+                              ),
+                              )
+                              
+                            )
+                            ),
+                              
+                          )
+                                  ]
+                          ),
+                           
+                            SizedBox(height: 20),
+
                                 ResponsiveRowColumn(
                                   rowMainAxisAlignment:
                                       MainAxisAlignment.start,
@@ -451,7 +530,7 @@ class _DashboardState extends State<Dashboard> {
                                         padding: const EdgeInsets.all(20),
                                         width: ResponsiveBreakpoints.of(context).isMobile
                                             ? mobileContainerWidth
-                                            : (constraints.maxWidth * 0.23), // 25% of total width
+                                            : (constraints.maxWidth * 0.3), // 25% of total width
                                         height: ResponsiveBreakpoints.of(context).isMobile ? 420 : 460, // Match left section height
                                         decoration: BoxDecoration(
                                           color: Colors.white,

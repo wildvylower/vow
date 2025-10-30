@@ -1,5 +1,6 @@
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/Screen/dashboard.dart';
 import 'package:vow_web/Screen/budget.dart';
 import 'package:vow_web/Screen/progress.dart';
@@ -45,7 +46,7 @@ class _SidebarState extends State<Sidebar> {
       Stack(
         children: [
           //content
-          Padding(padding: EdgeInsets.only(
+          Padding(padding: ResponsiveBreakpoints.of(context).isMobile? EdgeInsets.symmetric(horizontal: 0) : EdgeInsets.only(
             left:50
           ),
           child: Positioned(
@@ -84,11 +85,13 @@ class _SidebarState extends State<Sidebar> {
                 child: 
                 SizedBox(
                   width: menuIsOpen ? ResponsiveBreakpoints.of(context).isMobile ? 200 : 250 
-                          : (ResponsiveBreakpoints.of(context).isMobile ? 60 : 50
-                ),
-                child : ColoredBox(
+                          : (ResponsiveBreakpoints.of(context).isMobile ? null : 50
+                ), 
+                child : menuIsOpen ? 
+                ColoredBox(
                   color:  Color(0xffF799BB),
-                child : menuIsOpen ? SafeArea(child: 
+                  child: 
+                SafeArea(child: 
                 Container(
                   color : Color(0xffF799BB),
                   child: SizedBox(
@@ -122,7 +125,7 @@ class _SidebarState extends State<Sidebar> {
                     child: Container(
                       padding: EdgeInsets.symmetric(vertical: 10, horizontal: 15),
                       
-                      width: ResponsiveBreakpoints.of(context).isMobile ? 150 : 180,
+                      width: ResponsiveBreakpoints.of(context).isMobile ? 160 : 200,
                       decoration: BoxDecoration(
                         color: isActive ? Color(0xffFFAFCC) : Colors.transparent,
                         borderRadius: BorderRadius.only(
@@ -160,10 +163,27 @@ class _SidebarState extends State<Sidebar> {
                     ),
                 
                 )
+                )
                 
                   
                   
-                 : SafeArea(child: 
+                 : 
+                 SafeArea(child: 
+                 ResponsiveBreakpoints.of(context).isMobile ?
+                 GestureDetector(
+                   onTap: (){
+                   setState((){
+                   menuIsOpen = !menuIsOpen;
+                 });
+            },
+            child: 
+            Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+            child: FaIcon(FontAwesomeIcons.list),
+            )
+            
+                 ) :
+                 
+
                  Container(
                   color : Color(0xffF799BB),
                   child: SizedBox.expand(
@@ -217,13 +237,11 @@ class _SidebarState extends State<Sidebar> {
                 )
             ),
           ),
-          )
-        ],
-      
-          ),
-        
+        ]
+      )
           );
         
+    
       
       
   

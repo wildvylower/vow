@@ -13,7 +13,15 @@ class Event extends StatefulWidget {
 @override
   State<Event> createState() => _EventState();
 }
+//untuk filter
+enum filterOptions { all, ongoing, done, cancelled }
+
+
  class _EventState extends State<Event> {
+ filterOptions? selectedSort = filterOptions.all;
+
+
+
   @override
   Widget build(BuildContext context) {
      return Scaffold(
@@ -36,18 +44,13 @@ class Event extends StatefulWidget {
                   width: ResponsiveBreakpoints.of(context).isMobile
                       ? mobileContainerWidth
                       : constraints.maxWidth,
-                  child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child:  Padding(padding: ResponsiveBreakpoints.of(context).isMobile
+                  child:  
+                  Padding(padding: ResponsiveBreakpoints.of(context).isMobile
                             ? const EdgeInsets.symmetric(horizontal: 20)
                             : ResponsiveBreakpoints.of(context).isTablet
                                 ? const EdgeInsets.symmetric(horizontal: 70)
                                 : const EdgeInsets.symmetric(horizontal: 90),
                 child : 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children : [
                   AutoSizeText('My Projects', 
                   style: GoogleFonts.montserrat(
                         textStyle: const TextStyle(
@@ -60,41 +63,215 @@ class Event extends StatefulWidget {
                       minFontSize: 14,
                       maxFontSize: 32,
                     ),
-                 
-                 SizedBox(width: constraints.maxWidth * 0.6),
-
-                  ElevatedButton.icon(
-                    onPressed: (){}, 
-                    label: AutoSizeText('New Project',
-                      style: GoogleFonts.montserrat(
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.white,
-                        ),
-                      ),
-                      maxLines: 1,
-                      minFontSize: 10,
-                      maxFontSize: 18,
-                    ),
-
-                    icon: FaIcon(FontAwesomeIcons.plus, size: 14, color: Colors.white),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xffF799BB),
-                      padding: EdgeInsets.symmetric(horizontal: 15, vertical: 20),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                  ),
-                  ]
-                )
-              ),
-          
-          ),
+                  )
                 ),
                 SizedBox(height: 20),
-               // filter blm dibuat 
 
+               // filter dan plus 
+               Container(
+                  width: ResponsiveBreakpoints.of(context).isMobile
+                      ? mobileContainerWidth
+                      : constraints.maxWidth,
+                  child:  
+                  Padding(padding: ResponsiveBreakpoints.of(context).isMobile
+                            ? const EdgeInsets.symmetric(horizontal: 20)
+                            : ResponsiveBreakpoints.of(context).isTablet
+                                ? const EdgeInsets.symmetric(horizontal: 70)
+                                : const EdgeInsets.symmetric(horizontal: 90),
+                  child: 
+               Row(
+
+                children: [
+                  //filter 
+                 PopupMenuButton<filterOptions>(
+                  color:  Colors.white, 
+                  shadowColor: Colors.grey,
+                  
+                  offset: Offset(0, 40),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      enabled: false, 
+                      padding: EdgeInsets.zero,
+                      child: CheckboxListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                            title: Text(
+                              'All Projects',
+                              style: GoogleFonts.montserrat(
+                                color: Colors.black,
+                                fontSize: 14,
+                              ),
+                            ),
+                            value: selectedSort == filterOptions.all,
+                            onChanged: (isChecked) {
+                              setState(() {
+                                selectedSort = filterOptions.all;
+                              });
+                                Navigator.pop(context);
+                            },
+                          ),
+                    ),
+                    PopupMenuItem(
+                      enabled: false, 
+                      padding: EdgeInsets.zero,
+                      child: CheckboxListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                            title: Text(
+                              'On Going',
+                              style: GoogleFonts.montserrat(
+                                color: Colors.black,
+                                fontSize: 14,
+                              ),
+                            ),
+                            value: selectedSort == filterOptions.ongoing,
+                            onChanged: (isChecked) {
+                              setState(() {
+                                selectedSort = filterOptions.ongoing;
+                              });
+                                Navigator.pop(context);
+                            },
+                          ),
+                    ),
+                    PopupMenuItem(
+                      enabled: false, 
+                      padding: EdgeInsets.zero,
+                      child: CheckboxListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                            title: Text(
+                              'Done',
+                              style: GoogleFonts.montserrat(
+                                color: Colors.black,
+                                fontSize: 14,
+                              ),
+                            ),
+                            value: selectedSort == filterOptions.done,
+                            onChanged: (isChecked) {
+                              setState(() {
+                                selectedSort = filterOptions.done;
+                              });
+                                Navigator.pop(context);
+                            },
+                          ),
+                    ),
+                    PopupMenuItem(
+                      enabled: false, 
+                      padding: EdgeInsets.zero,
+                      child: CheckboxListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                            title: Text(
+                              'Cancelled',
+                              style: GoogleFonts.montserrat(
+                                color: Colors.black,
+                                fontSize: 14,
+                              ),
+                            ),
+                            value: selectedSort == filterOptions.cancelled,
+                            onChanged: (isChecked) {
+                              setState(() {
+                                selectedSort = filterOptions.cancelled;
+                              });
+                                Navigator.pop(context);
+                            },
+                          ),
+                    ),
+                        
+                        
+                        
+                        
+                  ],
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                    FaIcon(FontAwesomeIcons.filter, size: 18, color: Colors.black),
+                    SizedBox(width: 10,),
+                    if(selectedSort == filterOptions.all) 
+                    AutoSizeText('Filter : All Projects',
+                    style: GoogleFonts.montserrat(
+                      textStyle: TextStyle(
+                        fontSize: 14,
+                      ),
+                    
+                    ),
+                    maxLines: 1,
+                    maxFontSize: 18,
+                    minFontSize: 10,
+                    ),
+                    if(selectedSort == filterOptions.ongoing) 
+                    AutoSizeText('Filter : On-Going',
+                    style: GoogleFonts.montserrat(
+                      textStyle: TextStyle(
+                        fontSize: 14,
+                      ),
+                    
+                    ),
+                    maxLines: 1,
+                    maxFontSize: 18,
+                    minFontSize: 10,
+                    ),
+                    if(selectedSort == filterOptions.done) 
+                    AutoSizeText('Filter : Done',
+                    style: GoogleFonts.montserrat(
+                      textStyle: TextStyle(
+                        fontSize: 14,
+                      ),
+                    
+                    ),
+                    maxLines: 1,
+                    maxFontSize: 18,
+                    minFontSize: 10,
+                    ),
+                    if(selectedSort == filterOptions.cancelled) 
+                    AutoSizeText('Filter : Cancelled',
+                    style: GoogleFonts.montserrat(
+                      textStyle: TextStyle(
+                        fontSize: 14,
+                      ),
+                    
+                    ),
+                    maxLines: 1,
+                    maxFontSize: 18,
+                    minFontSize: 10,
+                    )
+                    ]
+                  ),
+),
+
+
+                  Spacer(),
+                  ElevatedButton.icon(
+                      onPressed: (){}, 
+                      label: AutoSizeText('New Project',
+                        style: GoogleFonts.montserrat(
+                          textStyle: const TextStyle(
+                            fontSize: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                        maxLines: 1,
+                        minFontSize: 10,
+                        maxFontSize: 18,
+                      ),
+
+                      icon: FaIcon(FontAwesomeIcons.plus, size: 14, color: Colors.white),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Color(0xffF799BB),
+                        padding: EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                    ),
+                ]
+               )
+                  )
+
+                
+          
+          ),
+                SizedBox(height: 20),
+               
                //grid project nya 
                Expanded(
                 child:
@@ -119,20 +296,15 @@ class Event extends StatefulWidget {
               },
             ),
                 )
-               )
-                
-              
-            
-              
-              ]
-            );
-        
-                        }
+                )
+                  ]
           
-        )
-        )
-      )
-      );
+        );
+      },
+        ),
+      )),
+     );
+        
     
       
         
@@ -238,7 +410,7 @@ class _GridState extends State<GridItem> {
               progressType: LinearProgressBar.progressTypeLinear,
               progressColor: Color(0xff917492),
               backgroundColor: Color(0xffEDEDED),
-              minHeight: 8,
+              minHeight: 6,
               borderRadius: BorderRadius.circular(10),
             ),
 

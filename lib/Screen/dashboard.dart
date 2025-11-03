@@ -256,6 +256,7 @@ class _DashboardState extends State<Dashboard> {
         borderRadius: BorderRadius.circular(8),
       ),
       width: double.infinity,
+      
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -491,10 +492,8 @@ class _DashboardState extends State<Dashboard> {
                   color: Colors.black,
                 ),
                 listItems: [
-                  'Completed task "Design Homepage"',
-                  'Added new member to Project Alpha',
-                  'Updated deadline for Project Beta',
-                  'Commented on task "Fix Bug #123"',
+                  'Book Venue - 10 days left ',
+                  'Contact Vendor - 12 days left',
                 ],
                 style: GoogleFonts.montserrat(
                   fontSize: 14 * scale,
@@ -514,7 +513,7 @@ class _DashboardState extends State<Dashboard> {
       width: double.infinity,
       padding: EdgeInsets.all(14 * effectiveScale),
       constraints: BoxConstraints(
-        minHeight: isMobile ? 340 * scale : 470 * effectiveScale,
+        minHeight: isMobile ? 350 * scale : 480 * effectiveScale,
       ),
       decoration: BoxDecoration(
         color: Colors.white,

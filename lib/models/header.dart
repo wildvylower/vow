@@ -4,8 +4,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class Header extends StatefulWidget {
-  final int currentIndex;
-  const Header({super.key, required this.currentIndex});
+  const Header({super.key});
 
   @override
   _HeaderState createState() => _HeaderState();

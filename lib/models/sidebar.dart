@@ -18,232 +18,276 @@ class Sidebar extends StatefulWidget {
 
 class _SidebarState extends State<Sidebar> {
   int active_index = 0;
+  Widget? _customScreen; // Untuk screen dinamis seperti Project Details
   
-  // Define screens array
-  final List<Widget> screens = [
-    Dashboard(currentIndex: 0,),
-    Event(currentIndex: 1,),
-    Progress(currentIndex: 2,),
-    Budget(currentIndex: 3,),
-    Guidebook(currentIndex: 4,),
-  ];
-
   final List<Map<String, dynamic>> _navItems = [
-    {'image' : 'images/Home.png', 'title' : 'Dashboard', 'index': 0},
-    {'image' : 'images/project.png', 'title' : 'My Projects', 'index': 1},
-    {'image' : 'images/task.png', 'title' : 'Task',  'index': 2},
-    {'image' : 'images/vendor.png', 'title': 'Vendors',  'index': 3},
-    {'image' : 'images/report.png', 'title' : 'Report', 'index': 4},
-    {'image' : 'images/Settings.png', 'title' : 'Settings', 'index': 5},
+    {'image': 'images/Home.png', 'title': 'Dashboard', 'index': 0},
+    {'image': 'images/project.png', 'title': 'My Projects', 'index': 1},
+    {'image': 'images/task.png', 'title': 'Task', 'index': 2},
+    {'image': 'images/vendor.png', 'title': 'Vendors', 'index': 3},
+    {'image': 'images/report.png', 'title': 'Report', 'index': 4},
+    {'image': 'images/Settings.png', 'title': 'Settings', 'index': 5},
   ];
+  
   bool menuIsOpen = false;
 
+  // Fungsi callback untuk navigasi dari child screen
+  void navigateToScreen(Widget screen, {int? menuIndex}) {
+    setState(() {
+      _customScreen = screen;
+      if (menuIndex != null) {
+        active_index = menuIndex;
+      }
+    });
+  }
+
+  // Fungsi untuk kembali ke menu normal
+  void backToMenu(int index) {
+    setState(() {
+      _customScreen = null;
+      active_index = index;
+    });
+  }
+
+  // Mendapatkan screen berdasarkan index
+  Widget _getScreen() {
+    // Jika ada custom screen (seperti Project Details), tampilkan itu
+    if (_customScreen != null) {
+      return _customScreen!;
+    }
+    
+    // Jika tidak, tampilkan screen normal
+    switch (active_index) {
+      case 0:
+        return Dashboard(
+          onNavigate: navigateToScreen,
+        );
+      case 1:
+        return Event();
+      case 2:
+        return Progress();
+      case 3:
+        return Budget();
+      case 4:
+        return Guidebook();
+      case 5:
+        return Dashboard(
+          onNavigate: navigateToScreen,
+        ); // Ganti dengan Settings page
+      default:
+        return Dashboard(
+          onNavigate: navigateToScreen,
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+    
     return Scaffold(
-      body: 
-      Stack(
+      body: Stack(
         children: [
-          //content
-          Padding(padding: ResponsiveBreakpoints.of(context).isMobile? EdgeInsets.symmetric(horizontal: 0) : EdgeInsets.only(
-            left:50
+          // Content area
+          Padding(
+            padding: isMobile
+                ? EdgeInsets.zero
+                : EdgeInsets.only(left: 50),
+            child: _getScreen(),
           ),
-          child: Positioned(
-            child: screens[active_index],),
-          ),
-          //layar gelap kalo sidebar open
+          
+          // Dark overlay when sidebar is open
           if (menuIsOpen)
-          AnimatedOpacity(
-          duration: const Duration(milliseconds: 300),
-          opacity: 0.5, 
-          child: GestureDetector(
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 300),
+              opacity: 0.5,
+              child: GestureDetector(
+                onTap: () {
+                  setState(() {
+                    menuIsOpen = false;
+                  });
+                },
+                child: Container(
+                  color: Colors.black,
+                ),
+              ),
+            ),
+          
+          // Sidebar
+          GestureDetector(
             onTap: () {
-              setState(() {
-                menuIsOpen = false;
-              });
+              if (!isMobile) {
+                setState(() {
+                  menuIsOpen = !menuIsOpen;
+                });
+              }
             },
-            child: Container(
-              color: Colors.black, 
+            child: AnimatedContainer(
+              duration: Durations.medium4,
+              curve: Curves.fastOutSlowIn,
+              child: SizedBox(
+                width: menuIsOpen
+                    ? (isMobile ? 200 : 250)
+                    : (isMobile ? null : 50),
+                child: menuIsOpen
+                    ? _buildOpenSidebar(isMobile, isTablet)
+                    : _buildClosedSidebar(isMobile, isTablet),
+              ),
             ),
           ),
-        ),
-        //sidebar
-        
-          GestureDetector(
-            onTap: (){
-              setState((){
-                menuIsOpen = !menuIsOpen;
-              });
-            },
-            child:
-          
-            //kontainer besar sidebar yg warna pink
-              AnimatedContainer(
-                duration: Durations.medium4,
-                curve: Curves.fastOutSlowIn,
-                child: 
-                SizedBox(
-                  width: menuIsOpen ? ResponsiveBreakpoints.of(context).isMobile ? 200 : 250 
-                          : (ResponsiveBreakpoints.of(context).isMobile ? null : 50
-                ), 
-                child : menuIsOpen ? 
-                ColoredBox(
-                  color:  Color(0xffF799BB),
-                  child: 
-                SafeArea(child: 
-                Container(
-                  color : Color(0xffF799BB),
-                  child: SizedBox(
-                    height: double.infinity,
-                    child: SingleChildScrollView(
-                        child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+        ],
+      ),
+    );
+  }
+
+  // Sidebar dalam keadaan terbuka
+  Widget _buildOpenSidebar(bool isMobile, bool isTablet) {
+    return ColoredBox(
+      color: Color(0xffF799BB),
+      child: SafeArea(
+        child: Container(
+          color: Color(0xffF799BB),
+          child: SizedBox(
+            height: double.infinity,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   SizedBox(height: 20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 15),
-                    child:
-                  CircleAvatar(
-                    radius: ResponsiveBreakpoints.of(context).isMobile ? 16 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 16 : 18,
-                    backgroundImage: AssetImage('images/profile.jpg'),
-                    
-                  ),
+                    child: CircleAvatar(
+                      radius: isMobile ? 16 : (isTablet ? 16 : 18),
+                      backgroundImage: AssetImage('images/profile.jpg'),
+                    ),
                   ),
                   SizedBox(height: 30),
-                 ... _navItems.map((item){
-                  bool isActive = active_index == item['index'];
-                  return GestureDetector(
-                    onTap : (){
-                      setState((){
-                        active_index = item['index'];
-                      }
-                      );
-                    },
-                    //container utk warna item yg di klik
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: 10, horizontal: 15),
-                      
-                      width: ResponsiveBreakpoints.of(context).isMobile ? 160 : 200,
-                      decoration: BoxDecoration(
-                        color: isActive ? Color(0xffFFAFCC) : Colors.transparent,
-                        borderRadius: BorderRadius.only(
-                          topRight: Radius.circular(10),
-                          bottomRight: Radius.circular(10),
-                      ),),
-                      child : Row(children: [
-                        Image.asset(
-                           item['image'],
-                           width: ResponsiveBreakpoints.of(context).isMobile ? 24 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 28 : 32,
-                           height: ResponsiveBreakpoints.of(context).isMobile ? 24 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 28 : 32,
-                           color: isActive? Colors.white : Color(0xffFFDAE7),
-                      ),
-                      AutoSizeText(item['title'],
-                        style: GoogleFonts.montserrat(
-                          color: isActive? Colors.white : Color(0xffFFDAE7),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+                  ..._navItems.map((item) {
+                    bool isActive = active_index == item['index'] && _customScreen == null;
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _customScreen = null; // Clear custom screen
+                          active_index = item['index'];
+                          if (isMobile) {
+                            menuIsOpen = false;
+                          }
+                        });
+                      },
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          vertical: 10,
+                          horizontal: 15,
                         ),
-                        maxLines: 1,
-                        minFontSize: 10,
-                        maxFontSize: 18,
+                        width: isMobile ? 160 : 200,
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? Color(0xffFFAFCC)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.only(
+                            topRight: Radius.circular(10),
+                            bottomRight: Radius.circular(10),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Image.asset(
+                              item['image'],
+                              width: isMobile ? 24 : (isTablet ? 28 : 32),
+                              height: isMobile ? 24 : (isTablet ? 28 : 32),
+                              color: isActive
+                                  ? Colors.white
+                                  : Color(0xffFFDAE7),
+                            ),
+                            SizedBox(width: 10),
+                            AutoSizeText(
+                              item['title'],
+                              style: GoogleFonts.montserrat(
+                                color: isActive
+                                    ? Colors.white
+                                    : Color(0xffFFDAE7),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              minFontSize: 10,
+                              maxFontSize: 18,
+                            ),
+                          ],
+                        ),
                       ),
-                      ],)
-                    ),
-                  );
-
-                 }) .toList()
-                ],)),
-
-                        )
-                      ,
-                    ),
-                
-                )
-                )
-                
-                  
-                  
-                 : 
-                 SafeArea(child: 
-                 ResponsiveBreakpoints.of(context).isMobile ?
-                 GestureDetector(
-                   onTap: (){
-                   setState((){
-                   menuIsOpen = !menuIsOpen;
-                 });
-            },
-            child: 
-            Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
-            child: FaIcon(FontAwesomeIcons.list),
-            )
-            
-                 ) :
-                 
-
-                 Container(
-                  color : Color(0xffF799BB),
-                  child: SizedBox.expand(
-                    child: SingleChildScrollView(
-                      child: 
-                 Column(
-                  children: [
-                    SizedBox(height: 20),
-                    Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 15, ),
-                    child:
-                    CircleAvatar(
-                    radius: ResponsiveBreakpoints.of(context).isMobile ? 16 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 16 : 18,
-                    backgroundImage: AssetImage('images/profile.jpg'),
-                    
-                  ),
-                  ),
-                    SizedBox(height: 30),
-                    ... _navItems.map((item){
-                  bool isActive = active_index == item['index'];
-                  return GestureDetector(
-                    onTap : (){
-                      setState((){
-                        active_index = item['index'];
-                      }
-                      );
-                    },
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: 10, horizontal: 15),
-                      
-                      child :
-                        Image.asset(
-                           item['image'],
-                           width: ResponsiveBreakpoints.of(context).isMobile ? 24 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 28 : 32,
-                           height: ResponsiveBreakpoints.of(context).isMobile ? 24 :
-                           ResponsiveBreakpoints.of(context).isTablet ? 28 : 32,
-                           color: isActive? Colors.white : Color(0xffFFDAE7),
-                      )
-                      )
-                      );
-                  }) .toList()
-                      
-                  ]
-                )
-                    ),
-                  ),
-                 )
-                )
-                )
+                    );
+                  }).toList(),
+                ],
+              ),
             ),
           ),
-        ]
-      )
-          );
-        
-    
-      
-      
-  
+        ),
+      ),
+    );
+  }
+
+  // Sidebar dalam keadaan tertutup
+  Widget _buildClosedSidebar(bool isMobile, bool isTablet) {
+    return SafeArea(
+      child: isMobile
+          ? GestureDetector(
+              onTap: () {
+                setState(() {
+                  menuIsOpen = !menuIsOpen;
+                });
+              },
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 30),
+                child: FaIcon(FontAwesomeIcons.bars, size: 24),
+              ),
+            )
+          : Container(
+              color: Color(0xffF799BB),
+              child: SizedBox.expand(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      SizedBox(height: 20),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        child: CircleAvatar(
+                          radius: isMobile ? 16 : (isTablet ? 16 : 18),
+                          backgroundImage: AssetImage('images/profile.jpg'),
+                        ),
+                      ),
+                      SizedBox(height: 30),
+                      ..._navItems.map((item) {
+                        bool isActive = active_index == item['index'] && _customScreen == null;
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _customScreen = null; // Clear custom screen
+                              active_index = item['index'];
+                            });
+                          },
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 15,
+                            ),
+                            child: Image.asset(
+                              item['image'],
+                              width: isMobile ? 24 : (isTablet ? 28 : 32),
+                              height: isMobile ? 24 : (isTablet ? 28 : 32),
+                              color: isActive
+                                  ? Colors.white
+                                  : Color(0xffFFDAE7),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
   }
 }

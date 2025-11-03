@@ -6,8 +6,7 @@ import 'package:vow_web/models/budgetTable.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class Budget extends StatefulWidget {
-  final int currentIndex;
-  const Budget({super.key, required this.currentIndex});
+  const Budget({super.key});
 
   @override
   State<Budget> createState() => _BudgetState();

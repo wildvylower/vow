@@ -5,8 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 
 class Progress extends StatefulWidget {
-  final int currentIndex;
-  const Progress({super.key, required this.currentIndex});
+  const Progress({super.key});
 
 @override
   State<Progress> createState() => _ProgressState();

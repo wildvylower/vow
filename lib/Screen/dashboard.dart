@@ -1,11 +1,12 @@
-import 'package:auto_size_text/auto_size_text.dart';
+
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:vow_web/Screen/projectDetails.dart';
 import 'package:vow_web/models/header.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:bulleted_list/bulleted_list.dart';
+import 'package:super_bullet_list/bullet_list.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:vow_web/models/projectNavigator.dart';
+import 'package:gap/gap.dart';
 
 class Dashboard extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
@@ -247,7 +248,7 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Widget Task(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
+    final effectiveScale = isMobile ? 1.0 : scale; //supaya kl di mobile gak terlalu kecil
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
       constraints: BoxConstraints(minHeight: 150 * effectiveScale),
@@ -418,9 +419,9 @@ class _DashboardState extends State<Dashboard> {
   return GestureDetector(
     onTap: () {
       if (dropdownValue != null) {
-        // Gunakan callback onNavigate dari Sidebar
+        // callback onNavigate dari Sidebar
         widget.onNavigate?.call(
-          Projectdetails(
+          Projectnavigator(
             selectedEvent: dropdownValue!,
            
           ),
@@ -485,20 +486,28 @@ class _DashboardState extends State<Dashboard> {
           Divider(color: Colors.grey, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
-              child: BulletedList(
-                bullet: Icon(
-                  Icons.circle,
-                  size: 6 * scale,
-                  color: Colors.black,
-                ),
-                listItems: [
-                  'Book Venue - 10 days left ',
-                  'Contact Vendor - 12 days left',
+              child: SuperBulletList(
+                isOrdered: false,
+                separator: Gap(8 * scale), // Atur spacing di sini
+                items: [
+                  Text(
+                    'Book Venue - 12 days left',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Contact Vendor - 10 days left',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  
                 ],
-                style: GoogleFonts.montserrat(
-                  fontSize: 14 * scale,
-                  color: Colors.black,
-                ),
+                iconColor: Colors.black,
+                iconSize: 6 * scale,
               ),
             ),
           ),
@@ -507,7 +516,7 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget LatestActivity(double scale, bool isMobile) {
+ Widget LatestActivity(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
@@ -537,22 +546,41 @@ class _DashboardState extends State<Dashboard> {
           Divider(color: Colors.grey, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
-              child: BulletedList(
-                bullet: Icon(
-                  Icons.circle,
-                  size: 6 * scale,
-                  color: Colors.black,
-                ),
-                listItems: [
-                  'Completed task "Design Homepage"',
-                  'Added new member to Project Alpha',
-                  'Updated deadline for Project Beta',
-                  'Commented on task "Fix Bug #123"',
+              child: SuperBulletList(
+                isOrdered: false,
+                separator: Gap(8 * scale), // Atur spacing di sini
+                items: [
+                  Text(
+                    'Completed task "Design Homepage"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Added new member to Project Alpha',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Updated deadline for Project Beta',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
                 ],
-                style: GoogleFonts.montserrat(
-                  fontSize: 14 * scale,
-                  color: Colors.black,
-                ),
+                iconColor: Colors.black,
+                iconSize: 6 * scale,
               ),
             ),
           ),

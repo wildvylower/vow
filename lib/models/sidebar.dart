@@ -5,7 +5,7 @@ import 'package:vow_web/Screen/dashboard.dart';
 import 'package:vow_web/Screen/budget.dart';
 import 'package:vow_web/Screen/progress.dart';
 import 'package:vow_web/Screen/guidebook.dart';
-import 'package:vow_web/Screen/event.dart';
+import 'package:vow_web/Screen/myProjects.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 

@@ -167,7 +167,7 @@ class ProjectState extends State<Projectnavigator> {
                   // Content area (tambahkan konten sesuai index)
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                      padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical : 10),
                       child: Center(
                         child: projectDetails[project_index]
                       ),

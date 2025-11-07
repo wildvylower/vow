@@ -41,6 +41,7 @@ dependencies:
   sidebar_with_animation: ^0.0.3
   super_bullet_list: ^0.0.3
   linear_progress_bar: ^1.2.0
+  pie_chart: 5.4.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.

@@ -4,6 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:super_bullet_list/bullet_list.dart';
 import 'package:gap/gap.dart';
+import 'package:pie_chart/pie_chart.dart';
+import 'package:linear_progress_bar/linear_progress_bar.dart';
+import 'package:intl/intl.dart';
 
 class Overview extends StatefulWidget {
   const Overview({super.key});
@@ -27,32 +30,73 @@ class overviewState extends State<Overview>{
               final scaleFactor = isMobile 
                   ? 1.0  // Full size untuk mobile
                   : (availableWidth / 1200).clamp(0.75, 1.0);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                ResponsiveRowColumn(
-                layout: isMobile
-                    ? ResponsiveRowColumnType.COLUMN
-                    : ResponsiveRowColumnType.ROW,
-                rowMainAxisAlignment: MainAxisAlignment.start,
-                rowCrossAxisAlignment: CrossAxisAlignment.start,
-                columnSpacing: 10,
-                rowSpacing: 10,
-                children: [
-                  //row atas
-                ResponsiveRowColumnItem(
-                  rowFlex: 2,
-                  child: EventDetails(scaleFactor, isMobile)
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    //supaya tinggi row sama
+                  IntrinsicHeight(
+                    child: ResponsiveRowColumn(
+                  layout: isMobile
+                      ? ResponsiveRowColumnType.COLUMN
+                      : ResponsiveRowColumnType.ROW,
+                  rowMainAxisAlignment: MainAxisAlignment.start,
+                  rowCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  columnSpacing: 10,
+                  rowSpacing: 10,
+                  children: [
+                    //row atas
+                  ResponsiveRowColumnItem(
+                    rowFlex: 2,
+                    child: EventDetails(scaleFactor, isMobile)
+                    ),
+                  ResponsiveRowColumnItem(
+                    rowFlex: 3,
+                    child: ClientInfo(scaleFactor, isMobile)
+                    )
+                  ],
                   ),
-                ResponsiveRowColumnItem(
-                  rowFlex: 3,
-                  child: ClientInfo(scaleFactor, isMobile)
-                  )
-                ],
-                )
+                    ),
+                  
+                  SizedBox(height: 10,),
+                  // tengah
+                  IntrinsicHeight(
+                    child: 
+                    ResponsiveRowColumn(
+                    layout:  isMobile
+                      ? ResponsiveRowColumnType.COLUMN
+                      : ResponsiveRowColumnType.ROW,
+                    rowMainAxisAlignment: MainAxisAlignment.start,
+                    rowCrossAxisAlignment: CrossAxisAlignment.stretch,
+                    columnCrossAxisAlignment: CrossAxisAlignment.start,
+                    columnSpacing: 10,
+                    rowSpacing: 10,
+                    children: [
+                      ResponsiveRowColumnItem(
+                        rowFlex: 1,
+                        child: Progres(scaleFactor, isMobile)),
+                      ResponsiveRowColumnItem(
+                        rowFlex: 2,
+                        child: budgetSummary(scaleFactor, isMobile),
+                      )
+                    ],
+                    
+                    ),
+                  ),
+
+                  SizedBox(height: 10,),
+                  //latest activity
+                  latestActivity(scaleFactor, isMobile),
+
+                  SizedBox(height: 10,),
+                  //active team
+                  teamMember(scaleFactor, isMobile)
+                  
+                  
                 
-              
-              ],);
+                ],)
+              );
               
             }
             )
@@ -64,7 +108,6 @@ class overviewState extends State<Overview>{
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -77,31 +120,29 @@ class overviewState extends State<Overview>{
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-        ClipRRect(
-          child: Row(children: [
-            Expanded(child:  Text('Event Details',
-          style: GoogleFonts.montserrat(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,
-                fontWeight: FontWeight.bold,),
-                overflow: TextOverflow.ellipsis,
-          ), 
+        Row(children: [
+          Expanded(child: Text('Event Details',
+            style: GoogleFonts.montserrat(
+                  fontSize: isMobile ? 12 : 14 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+            ), 
           ),
-        
           SizedBox(width: 10,),
           FaIcon(FontAwesomeIcons.pencil,
-          size: isMobile ? 12 : 14 * effectiveScale,)
+            size: isMobile ? 12 : 14 * effectiveScale,)
         ],),
-        ),
         
-        SizedBox(height : 20),
+        SizedBox(height: 20),
         Text('Pemberkatan :',
           style: GoogleFonts.montserrat(
                   fontSize: isMobile ? 12 : 14 * effectiveScale,
           ),    
         ),
-         SuperBulletList(
+        SizedBox(height: 8),
+        SuperBulletList(
           isOrdered: false,
-          separator: Gap(8 * scale), // Atur spacing di sini
+          separator: SizedBox(height: 8 * scale),
           items: [
             Text(
               'Gereja Pantekosta di Indonesia, Magelang',
@@ -123,15 +164,16 @@ class overviewState extends State<Overview>{
           iconSize: 6 * scale,
         ),
       
-        SizedBox(height : 20),
+        SizedBox(height: 20),
         Text('Resepsi :',
           style: GoogleFonts.montserrat(
                   fontSize: isMobile ? 12 : 14 * effectiveScale,
           ),    
         ),
+        SizedBox(height: 8),
         SuperBulletList(
           isOrdered: false,
-          separator: Gap(8 * scale), // Atur spacing di sini
+          separator: SizedBox(height: 8 * scale),
           items: [
             Text(
               'Gedung Serba Guna, Magelang',
@@ -146,7 +188,6 @@ class overviewState extends State<Overview>{
                 fontSize: 14 * scale,
                 color: Colors.black,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
             
           ],
@@ -164,7 +205,6 @@ class overviewState extends State<Overview>{
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -178,34 +218,343 @@ class overviewState extends State<Overview>{
           mainAxisSize: MainAxisSize.min,
           children: [
         Row(children: [
-          Expanded(child:  Text('Client Information',
-          style: GoogleFonts.montserrat(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,
-                fontWeight: FontWeight.bold,),
-                overflow: TextOverflow.ellipsis,
-          ),),
+          Expanded(child: Text('Client Information',
+            style: GoogleFonts.montserrat(
+                  fontSize: isMobile ? 12 : 14 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+            ),),
          
           SizedBox(width: 10,),
           FaIcon(FontAwesomeIcons.pencil,
-          size: isMobile ? 12 : 14 * effectiveScale,),
+            size: isMobile ? 12 : 14 * effectiveScale,),
           
         ],),
-        SizedBox(height : 20),
-          Text('Mempelai Pria: Adam Adam \nAyah: Adam Ayah \nIbu: Adam Ibu \nAdik: Adam Adik',
+        SizedBox(height: 20),
+        Text('Mempelai Pria: Adam Adam \nAyah: Adam Ayah \nIbu: Adam Ibu \nAdik: Adam Adik',
           style: GoogleFonts.montserrat(
                 fontSize: isMobile ? 12 : 14 * effectiveScale,)
-          ),
-          Text('Mempelai Wanita: Eve Vev \nAyah: Vev Ayah \nIbu: Vev Ibu \nKakak: Eve Vev Eve \nAdik: Vev Eve',
+        ),
+        SizedBox(height: 10),
+        Text('Mempelai Wanita: Eve Vev \nAyah: Vev Ayah \nIbu: Vev Ibu \nKakak: Eve Vev Eve \nAdik: Vev Eve',
           style: GoogleFonts.montserrat(
                 fontSize: isMobile ? 12 : 14 * effectiveScale,),
-                overflow: TextOverflow.ellipsis,
-          ),
+        ),
       ]
       )
       );
   }
 
 
+Widget Progres(double scale, bool isMobile){
+  Map<String, double> dataMap = {
+    "Done": 60,
+    "On Progress": 30,
+    "To Do": 10,
+  };
+  final effectiveScale = isMobile ? 1.0 : scale;
+  return Container(
+    padding: EdgeInsets.all(14 * effectiveScale),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Color(0xffA0A0A0), width: 1)
+      ),
+      width: double.infinity,
+      child: 
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+        Text('Progress Summary',
+          style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale,
+                fontWeight: FontWeight.bold,),
+                overflow: TextOverflow.ellipsis,
+          ),
+          SizedBox(height: 20),
+          SizedBox(height: 250,
+          child : PieChart(
+              dataMap: dataMap,
+              chartRadius: 180 * effectiveScale,
+              colorList: [
+                Color(0xffDDC1C1),
+                Color(0xffAF9FC1),
+                Color(0xffDB6978),
+              ],
+              initialAngleInDegree: 0,
+              chartType: ChartType.ring,
+              ringStrokeWidth: 30,
+              legendOptions: LegendOptions(
+                legendShape: BoxShape.circle,
+                legendPosition: LegendPosition.bottom,
+                showLegendsInRow: true,
+                legendTextStyle: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale),
+              ),
+              chartValuesOptions: ChartValuesOptions(
+                showChartValues: false
+              ),
+            ),)
+          
+      ],)
+
+  );
 }
 
+//budget summary 
+Widget budgetSummary(double scale, bool isMobile){
+  final effectiveScale = isMobile ? 1.0 : scale;
+   /**untuk formating rupiah nnt kl udh disambungin database
+    * String formatCurrency(double value) {
+    final NumberFormat formatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    return formatter.format(value);
+  }**/
+  return Container(
+    padding: EdgeInsets.all(14 * effectiveScale),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Color(0xffA0A0A0), width: 1)
+      ),
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+        Text('Budget Summary',
+          style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale,
+                fontWeight: FontWeight.bold,),
+                overflow: TextOverflow.ellipsis,
+          ),
+          SizedBox(height: 80,),
+        Center(
+          
+          child: Column(children: [
+          Text('Rp 80.000.000 / Rp 100.000.000',
+          style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 16 : 20 * effectiveScale,
+                fontWeight: FontWeight.bold,),
+                overflow: TextOverflow.ellipsis,
+          ),
+          LinearProgressBar(
+                maxSteps: 10,
+                currentStep: 7,
+                progressType: LinearProgressBar.progressTypeLinear,
+                progressColor: Color(0xff917492),
+                backgroundColor: Color(0xffEDEDED),
+                minHeight: 10 * effectiveScale,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            
 
+          ],),
+          
+        )
+        ,
+        SizedBox(height: 60,),
+        Text('Total Estimasi',
+            style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale),
+                overflow: TextOverflow.ellipsis,
+          ),
+            Text('Total Pengeluaran',
+            style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale),
+                overflow: TextOverflow.ellipsis,
+          ),
+            Text('Sisa Anggaran',
+            style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale),
+                overflow: TextOverflow.ellipsis,
+          ),
+        ]
+      )
+
+  );
+}
+
+Widget latestActivity(double scale, bool isMobile){
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return 
+    Container(
+      padding: EdgeInsets.all(14 * effectiveScale),
+      constraints: BoxConstraints(
+        maxHeight: 200 * effectiveScale,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Color(0xffA0A0A0), width: 1)
+      ),
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Latest Activity',
+             style: GoogleFonts.montserrat(
+                fontSize: isMobile ? 12 : 14 * effectiveScale,
+                fontWeight: FontWeight.bold,),
+                overflow: TextOverflow.ellipsis,
+          ),
+          Divider(color: Colors.grey, thickness: 1),
+          Expanded(
+            child: Scrollbar(
+              thumbVisibility: false,
+              child: SingleChildScrollView(
+              child: SuperBulletList(
+                isOrdered: false,
+                separator: Gap(8 * scale), 
+                items: [
+                  Text(
+                    'Completed task "Design Homepage"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Added new member to Project Alpha',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Updated deadline for Project Beta',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                ],
+                iconColor: Colors.black,
+                iconSize: 6 * scale,
+              ),
+            ),
+            
+            )
+             
+          ),
+        
+        ],
+      )
+    );
+}
+
+Widget teamMember(double scale, bool isMobile){
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return 
+    Container(
+      padding: EdgeInsets.all(14 * effectiveScale),
+      constraints: BoxConstraints(
+        minHeight: 150 * effectiveScale,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Color(0xffA0A0A0), width: 1)
+      ),
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+          Expanded(child: Text('Active Team',
+            style: GoogleFonts.montserrat(
+                  fontSize: isMobile ? 12 : 14 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+            ), 
+          ),
+          SizedBox(width: 10,),
+          FaIcon(FontAwesomeIcons.pencil,
+            size: isMobile ? 12 : 14 * effectiveScale,)
+        ],),
+          
+          Divider(color: Colors.grey, thickness: 1),
+           SuperBulletList(
+                isOrdered: false,
+                separator: Gap(8 * scale), 
+                items: [
+                  Text(
+                    'Completed task "Design Homepage"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Added new member to Project Alpha',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Updated deadline for Project Beta',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                  Text(
+                    'Commented on task "Fix Bug #123"',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 14 * scale,
+                      color: Colors.black,
+                    ),
+                  ),
+                ],
+                iconColor: Colors.black,
+                iconSize: 6 * scale,
+              ),
+          
+          
+            
+        
+        ],
+      )
+    );
+}
+
+}

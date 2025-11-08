@@ -3,6 +3,9 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/models/header.dart';
+import 'package:vow_web/models/searchBar.dart';
+import 'package:vow_web/models/taskTable.dart';
+import 'package:flutter_data_table/flutter_data_table.dart';
 
 class Progress extends StatefulWidget {
   const Progress({super.key});
@@ -59,11 +62,32 @@ class _ProgressState extends State<Progress> {
                     ),
                   ),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
-
-                  Row(children: [
+                  //filter dan search button
+                  Padding(
+                    padding : EdgeInsets.symmetric(horizontal : horizontalPadding),
+                    child :
+                      Row(children: [
                     filterButton(scaleFactor, isMobile),
+                    SizedBox(width: 20,),
+                    Expanded(child: 
+                    searchBar(
+                      scaleFactor: scaleFactor,
+                      width: 500 * scaleFactor,
+
+                    ))
                     
                   ],)
+                    ),
+
+                    //table konten
+                    Expanded(child:  Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    child: 
+                    taskTable(scaleFactor, isMobile),
+                    ))
+                   
+                     
+                  
+                 
 
                 ]
               );
@@ -166,4 +190,31 @@ class _ProgressState extends State<Progress> {
         return 'Filter : All Projects';
     }
   }
+
+  Widget taskTable(double scale, bool isMobile) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+    final columnModel = getColumnList();
+    final rowData = getDummyData();
+ 
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.black, width: 1)
+      ),
+      child: FlutterDataTable(
+          columnModel: columnModel,
+          rowsData: rowData,
+          colors: RowColor(
+              color1: Colors.white,
+              color2: Colors.grey[100]!
+          ),
+
+
+        
+      ),
+    );
+  }
+ 
  }

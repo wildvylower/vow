@@ -92,7 +92,7 @@ class _EventState extends State<Event> {
                             maxCrossAxisExtent: isMobile ? 350 : 500,
                             mainAxisSpacing: 15,
                             crossAxisSpacing: 15,
-                            childAspectRatio: isMobile ? 2.5 : (isTablet ? 2.0 : 2.3),
+                            childAspectRatio: isMobile ? 1.6 : (isTablet ? 2.0 : 2.3),
                           ),
                           shrinkWrap: true,
                           itemCount: 10, // Dummy data

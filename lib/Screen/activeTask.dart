@@ -78,11 +78,12 @@ class _ProgressState extends State<Progress> {
                     
                   ],)
                     ),
+                    SizedBox(height: 20,),
 
                     //table konten
                     Expanded(child:  Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                     child: 
-                    taskTable(scaleFactor, isMobile),
+                    taskTable(),
                     ))
                    
                      
@@ -191,29 +192,43 @@ class _ProgressState extends State<Progress> {
     }
   }
 
-  Widget taskTable(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
+  Widget taskTable() {
     final columnModel = getColumnList();
     final rowData = getDummyData();
  
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(color:  Color(0xffA0A0A0), width: 1),
+        
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.black, width: 1)
+        
       ),
-      child: FlutterDataTable(
+      decoration: BoxDecoration(
+        color: Colors.white
+      ),
+
+      clipBehavior : Clip.hardEdge,
+      child : ClipRRect(
+        
+        borderRadius: BorderRadius.circular(8),
+        child:  FlutterDataTable(
           columnModel: columnModel,
+          headerHeight: 50,
+          tableDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          ),
           rowsData: rowData,
           colors: RowColor(
               color1: Colors.white,
-              color2: Colors.grey[100]!
+              color2: Colors.white
           ),
 
 
         
       ),
+      )
+    
     );
   }
  

@@ -8,6 +8,9 @@ import 'package:vow_web/Screen/project detail/task.dart';
 import 'package:vow_web/Screen/project detail/vendorDocuments.dart';
 import 'package:vow_web/Screen/project detail/budgets.dart';
 import 'package:vow_web/Screen/project detail/guidebook.dart';
+import 'package:date_field/date_field.dart';
+import 'package:intl/intl.dart'; 
+import 'package:phone_form_field/phone_form_field.dart';
 
 class Projectnavigator extends StatefulWidget {
   final String? selectedEvent;
@@ -81,10 +84,7 @@ class ProjectState extends State<Projectnavigator> {
                           ),
                         ),
                         SizedBox(width: 20),
-                        FaIcon(
-                          FontAwesomeIcons.ellipsis,
-                          size: isMobile ? 18 : 24 * scaleFactor,
-                        ),
+                        popupMore(scaleFactor, isMobile)
                       ],
                     ),
                   ),
@@ -220,4 +220,426 @@ class ProjectState extends State<Projectnavigator> {
       }).toList(),
     );
   }
+
+  //popup titik tiga
+Widget popupMore(double scale, bool isMobile){
+  final effectiveScale = isMobile ? 1.0 : scale;
+  
+  return PopupMenuButton<menuMore>(
+    itemBuilder: (context) => <PopupMenuEntry<menuMore>>[
+      PopupMenuItem<menuMore>(
+        value: menuMore.edit_detail,
+        child: Text(
+          "Edit Project's Detail",
+          style: GoogleFonts.montserrat(
+          fontSize: 12 * effectiveScale,
+          color: Colors.black,
+        ),
+        ),
+        onTap: (){
+        Future.delayed(const Duration(milliseconds: 100), () {
+            showDialog(
+              context: context,
+              barrierDismissible: true,
+              builder: (context) {
+                // panggil popupEditDetail()
+                return popupEditDetail(scale, isMobile);
+              },
+            );
+          });
+        }
+        ),
+        PopupMenuItem<menuMore>(
+        value: menuMore.edit_status,
+        child: Text(
+          "Edit Project's Status",
+          style: GoogleFonts.montserrat(
+          fontSize: 12 * effectiveScale,
+          color: Colors.black,
+        ),
+        )
+        ),
+        PopupMenuItem<menuMore>(
+        value: menuMore.edit_detail,
+        child: Text(
+          "Duplicate Project",
+          style: GoogleFonts.montserrat(
+          fontSize: 12 * effectiveScale,
+          color: Colors.black,
+        ),
+        )
+        ),
+        PopupMenuItem<menuMore>(
+        value: menuMore.delete,
+        padding: EdgeInsets.zero,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: Color(0xffDB6978),
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
+            child: Text(
+              "Delete Project",
+              style: GoogleFonts.montserrat(
+                fontSize: 12 * effectiveScale,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      )
+    ],
+    
+    color:  Colors.white,
+    shadowColor: Colors.grey,
+    offset: Offset(0, 40),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+),
+  child: FaIcon(FontAwesomeIcons.ellipsis,
+  size : 24 * effectiveScale,),
+  );
+}
+
+//popup edit project detail
+//popup edit project detail
+Widget popupEditDetail(double scale, bool isMobile){
+  final effectiveScale = isMobile ? 1.0 : scale;
+
+  return Dialog(
+    insetPadding: isMobile 
+        ? EdgeInsets.zero 
+        : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+    child: Container(
+      padding: EdgeInsets.all(20 * effectiveScale),
+      width: isMobile ? double.infinity : 600 * scale,
+      height: isMobile ? double.infinity : null,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: isMobile 
+            ? BorderRadius.zero 
+            : BorderRadius.circular(20),
+      ),
+      alignment: Alignment.centerLeft,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+             Center(
+                    child: Text(
+                      'Edit Project Details',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+               
+            
+            SizedBox(height: 30),
+            
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PROJECT NAME',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    TextFormField(
+                      decoration: InputDecoration(
+                        hintText: 'Adam - Eve Wedding',
+                        hintStyle: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Color(0xffCBC5CF),
+                      ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                      ),
+                      onChanged: (value) {},
+                      validator: (value) =>
+                          value!.isEmpty ? 'Please enter project name' : null,
+                    ),
+
+                    SizedBox( height: 20,),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [ Text(
+                      'CLIENT NAME',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    TextFormField(
+                      decoration: InputDecoration(
+                        hintText: 'Adam',
+                        hintStyle: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Color(0xffCBC5CF),
+                      ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                      ),
+                      onChanged: (value) {},
+                      validator: (value) =>
+                          value!.isEmpty ? 'Please enter client name' : null,
+                    ),],
+                        ),
+                        ),
+                        
+
+                        SizedBox(width: 20,),
+                        Expanded(child: TextFormField(
+                        decoration: InputDecoration(
+                        hintText: 'Eve',
+                        hintStyle: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Color(0xffCBC5CF),
+                      ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                      ),
+                      onChanged: (value) {},
+                      validator: (value) =>
+                          value!.isEmpty ? 'Please enter client name' : null,
+                    ),)
+                      ],
+                    ),
+
+                    SizedBox(height: 20,),
+
+                    Text(
+                      'EVENT DATE',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+
+                    // Date Field
+                    DateTimeFormField(
+                      decoration: InputDecoration(
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                        suffixIcon:  Icon(
+                          Icons.calendar_month_rounded,
+                          color: Color(0xffE673B2),
+                          size: 20 * effectiveScale,
+                        ),
+                      ),
+                      mode: DateTimeFieldPickerMode.date,
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                      initialPickerDateTime: DateTime.now().add(const Duration(days: 30)),
+                      dateFormat: DateFormat('dd MMMM yyyy'),
+                    ),
+
+                    SizedBox( height: 20,),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [ Text(
+                      'CLIENT CONTACTS',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    TextFormField(
+                      decoration: InputDecoration(
+                        hintText: 'example@email.com',
+                        hintStyle: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Color(0xffCBC5CF),
+                      ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                      ),
+                      onChanged: (value) {},
+                      validator: (value) =>
+                          value!.isEmpty ? 'Please enter client email' : null,
+                    ),],
+                        ),
+                        ),
+                        
+
+                        SizedBox(width: 20,),
+                        Expanded(
+                          child: 
+                          Container(
+                            decoration: BoxDecoration(
+                              color:  Color(0xffEFE8F3),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+
+                            child: PhoneFormField(
+                            initialValue: PhoneNumber.parse('+62'),
+                            countrySelectorNavigator: const CountrySelectorNavigator.dialog(),
+                            onChanged: (phoneNumber) => print('changed into $phoneNumber'),
+                            enabled: true,
+                            style: GoogleFonts.montserrat(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                                  ),
+                            isCountrySelectionEnabled: true,
+                            isCountryButtonPersistent: true,
+                            decoration: InputDecoration(
+                              contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 14,
+                            ),
+                              border: InputBorder.none
+                            ),
+                            countryButtonStyle:  CountryButtonStyle(
+                              showDialCode: true,
+                              showIsoCode: true,
+                              showFlag: false,
+                              dropdownIconColor: Color(0xffCBC5CF),
+                              textStyle: GoogleFonts.montserrat(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                                  ),)
+                            ),
+                            
+                          )
+                          
+                          ),
+                          
+                          
+                      ],
+                    ),
+
+                    SizedBox(height: 30,),
+
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ElevatedButton(
+                                onPressed: () {},
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Color(0xffD5D4DF),
+                                  padding: isMobile
+                                      ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                      : EdgeInsets.symmetric(
+                                          vertical: 20 * effectiveScale,
+                                          horizontal: 16 * effectiveScale,
+                                        ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ),
+                                child: Text(
+                                  'CANCEL',
+                                  style: GoogleFonts.montserrat(
+                                    fontSize: isMobile ? 12 : 12 * effectiveScale,
+                                    color: Color(0xff5E5757)),
+                                  ),
+                                ),
+                            
+
+                              SizedBox(width: 10,),
+                                ElevatedButton(
+                                onPressed: () {},
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Color(0xffE673B2),
+                                  padding: isMobile
+                                      ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                      : EdgeInsets.symmetric(
+                                          vertical: 20 * effectiveScale,
+                                          horizontal: 16 * effectiveScale,
+                                        ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ),
+                                child: Text(
+                                  'SAVE CHANGES',
+                                  style: GoogleFonts.montserrat(
+                                    fontSize: isMobile ? 12 : 12 * effectiveScale,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              )
+                            ],
+                          )
+                          
+                    
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 }

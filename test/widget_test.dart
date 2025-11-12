@@ -7,13 +7,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:vow_web/Screen/budget.dart';
+import 'package:vow_web/Screen/dashboard.dart';
 
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {
     // Build our app and trigger a frame.
-    await tester.pumpWidget(const Budget());
+    await tester.pumpWidget(const Dashboard());
 
     // Verify that our counter starts at 0.
     expect(find.text('0'), findsOneWidget);

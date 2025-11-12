@@ -8,12 +8,15 @@ import 'package:pie_chart/pie_chart.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
 import 'package:intl/intl.dart';
 
+
 class Overview extends StatefulWidget {
   const Overview({super.key});
 
   @override 
   State<Overview> createState() => overviewState();
 }
+
+enum menuMore {edit_detail, edit_status, duplicate, delete}
 
 class overviewState extends State<Overview>{
 
@@ -500,53 +503,53 @@ Widget teamMember(double scale, bool isMobile){
           Divider(color: Colors.grey, thickness: 1),
            SuperBulletList(
                 isOrdered: false,
-                separator: Gap(8 * scale), 
+                separator: Gap(8 * effectiveScale), 
                 items: [
                   Text(
                     'Completed task "Design Homepage"',
                     style: GoogleFonts.montserrat(
-                      fontSize: 14 * scale,
+                      fontSize: 14 * effectiveScale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Added new member to Project Alpha',
                     style: GoogleFonts.montserrat(
-                      fontSize: 14 * scale,
+                      fontSize: 14 * effectiveScale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Updated deadline for Project Beta',
                     style: GoogleFonts.montserrat(
-                      fontSize: 14 * scale,
+                      fontSize: 14 * effectiveScale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Commented on task "Fix Bug #123"',
                     style: GoogleFonts.montserrat(
-                      fontSize: 14 * scale,
+                      fontSize: 14 * effectiveScale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Commented on task "Fix Bug #123"',
                     style: GoogleFonts.montserrat(
-                      fontSize: 14 * scale,
+                      fontSize: 14 * effectiveScale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Commented on task "Fix Bug #123"',
                     style: GoogleFonts.montserrat(
-                      fontSize: 14 * scale,
+                      fontSize: 14 * effectiveScale,
                       color: Colors.black,
                     ),
                   ),
                 ],
                 iconColor: Colors.black,
-                iconSize: 6 * scale,
+                iconSize: 6 * effectiveScale,
               ),
           
           
@@ -556,5 +559,7 @@ Widget teamMember(double scale, bool isMobile){
       )
     );
 }
+
+
 
 }

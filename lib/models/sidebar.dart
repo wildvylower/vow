@@ -2,7 +2,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/Screen/dashboard.dart';
-import 'package:vow_web/Screen/budget.dart';
+import 'package:vow_web/Screen/vendors.dart';
 import 'package:vow_web/Screen/activeTask.dart';
 import 'package:vow_web/Screen/guidebook.dart';
 import 'package:vow_web/Screen/myProjects.dart';
@@ -67,7 +67,7 @@ class _SidebarState extends State<Sidebar> {
       case 2:
         return Progress();
       case 3:
-        return Budget();
+        return Vendors();
       case 4:
         return Guidebook();
       case 5:

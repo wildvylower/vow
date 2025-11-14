@@ -21,7 +21,15 @@ class Projectnavigator extends StatefulWidget {
   State<Projectnavigator> createState() => ProjectState();
 }
 
+
+
+enum menuMore {edit_detail, duplicate, delete}
+enum menuStatus{ongoing, done, canceled}
+
 class ProjectState extends State<Projectnavigator> {
+
+  //nanti ini di edit statusnya sesuai database.
+  menuStatus? selectedStatus = menuStatus.ongoing; 
   int project_index = 0;
 
   final List<Widget> projectDetails = [
@@ -39,6 +47,22 @@ class ProjectState extends State<Projectnavigator> {
     {'title': 'Vendor & Documents', 'index': 3},
     {'title': 'Guidebook', 'index': 4},
   ];
+
+  late TextEditingController projectNameController;
+  late TextEditingController clientNameController1;
+  late TextEditingController clientNameController2;
+  late TextEditingController emailController;
+  late PhoneController phoneController;
+
+  @override
+  void initState() {
+  super.initState();
+  projectNameController = TextEditingController();
+  clientNameController1 = TextEditingController();
+  clientNameController2 = TextEditingController();
+  emailController = TextEditingController();
+  phoneController = PhoneController(initialValue: PhoneNumber(isoCode: IsoCode.ID, nsn: ''));
+}
 
   @override
   Widget build(BuildContext context) {
@@ -242,22 +266,11 @@ Widget popupMore(double scale, bool isMobile){
               context: context,
               barrierDismissible: true,
               builder: (context) {
-                // panggil popupEditDetail()
                 return popupEditDetail(scale, isMobile);
               },
             );
           });
         }
-        ),
-        PopupMenuItem<menuMore>(
-        value: menuMore.edit_status,
-        child: Text(
-          "Edit Project's Status",
-          style: GoogleFonts.montserrat(
-          fontSize: 12 * effectiveScale,
-          color: Colors.black,
-        ),
-        )
         ),
         PopupMenuItem<menuMore>(
         value: menuMore.edit_detail,
@@ -306,11 +319,12 @@ Widget popupMore(double scale, bool isMobile){
 }
 
 //popup edit project detail
-//popup edit project detail
 Widget popupEditDetail(double scale, bool isMobile){
   final effectiveScale = isMobile ? 1.0 : scale;
 
-  return Dialog(
+  return StatefulBuilder(
+    builder: (context, dialogState) {
+      return Dialog(
     insetPadding: isMobile 
         ? EdgeInsets.zero 
         : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
@@ -324,7 +338,6 @@ Widget popupEditDetail(double scale, bool isMobile){
             ? BorderRadius.zero 
             : BorderRadius.circular(20),
       ),
-      alignment: Alignment.centerLeft,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,6 +370,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                     ),
                     SizedBox(height: 5),
                     TextFormField(
+                      controller: projectNameController,
                       decoration: InputDecoration(
                         hintText: 'Adam - Eve Wedding',
                         hintStyle: GoogleFonts.montserrat(
@@ -398,6 +412,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                     ),
                     SizedBox(height: 5),
                     TextFormField(
+                      controller: clientNameController1,
                       decoration: InputDecoration(
                         hintText: 'Adam',
                         hintStyle: GoogleFonts.montserrat(
@@ -425,6 +440,7 @@ Widget popupEditDetail(double scale, bool isMobile){
 
                         SizedBox(width: 20,),
                         Expanded(child: TextFormField(
+                        controller: clientNameController2,
                         decoration: InputDecoration(
                         hintText: 'Eve',
                         hintStyle: GoogleFonts.montserrat(
@@ -504,6 +520,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                     ),
                     SizedBox(height: 5),
                     TextFormField(
+                      controller: emailController,
                       decoration: InputDecoration(
                         hintText: 'example@email.com',
                         hintStyle: GoogleFonts.montserrat(
@@ -539,7 +556,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                             ),
 
                             child: PhoneFormField(
-                            initialValue: PhoneNumber.parse('+62'),
+                            controller: phoneController,
                             countrySelectorNavigator: const CountrySelectorNavigator.dialog(),
                             onChanged: (phoneNumber) => print('changed into $phoneNumber'),
                             enabled: true,
@@ -575,6 +592,79 @@ Widget popupEditDetail(double scale, bool isMobile){
                       ],
                     ),
 
+                    SizedBox( height: 20,),
+
+                    Row(
+                      children: [
+                        Flexible(
+                          child: 
+                          RadioListTile<menuStatus>(
+                              value: menuStatus.ongoing,
+                              groupValue: selectedStatus,
+                              activeColor: Color(0xffE673B2),
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                'On - Going',
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 14 * effectiveScale,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              
+                              onChanged: (menuStatus? value) {
+                                dialogState(() {
+                                  selectedStatus = value;
+                                });
+                              },
+                          ),),
+
+                          Flexible(
+                            child :RadioListTile<menuStatus>(
+                                value: menuStatus.done,
+                                groupValue: selectedStatus,
+                                activeColor: Color(0xffE673B2),
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(
+                                  'Done',
+                                  style: GoogleFonts.montserrat(
+                                    fontSize: 14 * effectiveScale,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                onChanged: (menuStatus? value) {
+                                  dialogState(() {
+                                    selectedStatus = value;
+                                  });
+                                },
+                              ),
+                          ),
+
+                          Flexible(
+                            child:
+                            RadioListTile<menuStatus>(
+                              value: menuStatus.canceled,
+                              groupValue: selectedStatus,
+                              activeColor: Color(0xffE673B2),
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                'Canceled',
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 14 * effectiveScale,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              onChanged: (menuStatus? value) {
+                                dialogState(() {
+                                  selectedStatus = value;
+                                });
+                              },
+                            ),)
+                            
+                              
+                                  
+                      ],
+                    ),
+
                     SizedBox(height: 30,),
 
                           Row(
@@ -582,7 +672,10 @@ Widget popupEditDetail(double scale, bool isMobile){
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               ElevatedButton(
-                                onPressed: () {},
+                                onPressed: () {
+                                  Navigator.pop(context);
+
+                                },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Color(0xffD5D4DF),
                                   padding: isMobile
@@ -606,7 +699,9 @@ Widget popupEditDetail(double scale, bool isMobile){
 
                               SizedBox(width: 10,),
                                 ElevatedButton(
-                                onPressed: () {},
+                                onPressed: () {
+                                  //nanti tambahin state dan action untuk update ke database
+                                },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Color(0xffE673B2),
                                   padding: isMobile
@@ -626,6 +721,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                                     color: Colors.white,
                                   ),
                                 ),
+                                
                               )
                             ],
                           )
@@ -640,6 +736,35 @@ Widget popupEditDetail(double scale, bool isMobile){
       ),
     ),
   );
+    }
+    
+    );
+
+
+  
 }
 
+PopupMenuItem<menuStatus> status(String title, menuStatus option) {
+  return PopupMenuItem<menuStatus>(
+    enabled: false,
+    padding: EdgeInsets.zero,
+    child: CheckboxListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      title: Text(
+        title,
+        style: GoogleFonts.montserrat(
+          color: Colors.black,
+          fontSize: 14,
+        ),
+      ),
+      value: selectedStatus == option,
+      onChanged: (isChecked) {
+        setState(() {
+          selectedStatus = option;
+        });
+        Navigator.pop(context);
+      },
+    ),
+  );
+}
 }

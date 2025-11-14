@@ -16,13 +16,24 @@ class Overview extends StatefulWidget {
   State<Overview> createState() => overviewState();
 }
 
-enum menuMore {edit_detail, edit_status, duplicate, delete}
-
 class overviewState extends State<Overview>{
+
+    
+    late TextEditingController eventDetails1;
+    late TextEditingController eventDetails2;
+
+    @override
+    void initState() {
+    super.initState();
+    eventDetails1 = TextEditingController();
+    eventDetails2 = TextEditingController();
+    }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+  
+    
 
     return SizedBox(
           width: double.infinity,
@@ -132,8 +143,20 @@ class overviewState extends State<Overview>{
             ), 
           ),
           SizedBox(width: 10,),
-          FaIcon(FontAwesomeIcons.pencil,
+          GestureDetector(
+            onTap: (){
+              showDialog(
+              context: context,
+              barrierDismissible: true,
+              builder: (context) {
+                return popupEventDdetails(scale, isMobile);
+              },
+            );
+            },
+            child: FaIcon(FontAwesomeIcons.pencil,
             size: isMobile ? 12 : 14 * effectiveScale,)
+          )
+          
         ],),
         
         SizedBox(height: 20),
@@ -558,6 +581,196 @@ Widget teamMember(double scale, bool isMobile){
         ],
       )
     );
+}
+
+Widget popupEventDdetails(double scale, bool isMobile){
+    final effectiveScale = isMobile ? 1.0 : scale;
+
+   return Dialog(
+    insetPadding: isMobile 
+        ? EdgeInsets.zero 
+        : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+    child: Container(
+      padding: EdgeInsets.all(20 * effectiveScale),
+      width: isMobile ? double.infinity : 600 * scale,
+      height: isMobile ? double.infinity : null,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: isMobile 
+            ? BorderRadius.zero 
+            : BorderRadius.circular(20),
+      ),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+             Center(
+                    child: Text(
+                      'Edit Event Details',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+               
+            
+            SizedBox(height: 30),
+            
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                      Expanded(
+                        child: Text(
+                      'PEMBERKATAN',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                      ),
+                    ),
+                        
+                        ),
+
+                      
+                       FaIcon(FontAwesomeIcons.pencil, size: 14 *effectiveScale,)
+                      
+                    ],),
+                    
+                    SizedBox(height: 5),
+                    TextFormField(
+                      minLines: 6,
+                      maxLines: null,
+                      controller: eventDetails1,
+                      decoration: InputDecoration(
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                      ),
+                      onChanged: (value) {},
+                    ),
+
+                    SizedBox( height: 20,),
+
+                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                      'RESEPSI',
+                      style: GoogleFonts.montserrat(
+                        fontSize: 14 * effectiveScale,
+                        color: Colors.black,
+                      ),
+                    ),
+                        
+                     ),
+                    FaIcon(FontAwesomeIcons.pencil, size: 14 *effectiveScale,)
+                      
+                    ],),
+                    TextFormField(
+                      minLines: 6,
+                      maxLines: null,
+                      controller: eventDetails2,
+                      decoration: InputDecoration(
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        
+                        filled: true,
+                        fillColor: Color(0xffEFE8F3),
+                      ),
+                      onChanged: (value) {},
+                    ),
+
+                    SizedBox(height: 30,),
+
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ElevatedButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Color(0xffD5D4DF),
+                            padding: isMobile
+                                ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                : EdgeInsets.symmetric(
+                                    vertical: 20 * effectiveScale,
+                                    horizontal: 16 * effectiveScale,
+                                  ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                          child: Text(
+                            'CANCEL',
+                            style: GoogleFonts.montserrat(
+                              fontSize: isMobile ? 12 : 12 * effectiveScale,
+                              color: Color(0xff5E5757)),
+                            ),
+                          ),
+                      
+
+                        SizedBox(width: 10,),
+                          ElevatedButton(
+                          onPressed: () {
+                            //tambahin logic utk simpan ke database
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Color(0xffE673B2),
+                            padding: isMobile
+                                ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                : EdgeInsets.symmetric(
+                                    vertical: 20 * effectiveScale,
+                                    horizontal: 16 * effectiveScale,
+                                  ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                          ),
+                          child: Text(
+                            'SAVE CHANGES',
+                            style: GoogleFonts.montserrat(
+                              fontSize: isMobile ? 12 : 12 * effectiveScale,
+                              color: Colors.white,
+                            ),
+                          ),
+                        )
+                      ],
+                    )
+                          
+                    
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
 }
 
 

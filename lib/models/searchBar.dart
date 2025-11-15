@@ -9,6 +9,7 @@ class searchBar extends StatefulWidget {
   final String hintText;
   final Function(String)? onChanged;
   final Function(String)? onSubmitted;
+  final Decoration? decoration;
 
   const searchBar({
     super.key,
@@ -19,6 +20,7 @@ class searchBar extends StatefulWidget {
     this.hintText = 'Search...',
     this.onChanged,
     this.onSubmitted,
+    this.decoration
   });
 
   @override
@@ -36,12 +38,7 @@ class _searchBarState extends State<searchBar> {
       width: widget.width,
       margin: widget.margin,
       padding: EdgeInsets.symmetric(horizontal: 12 * sf, vertical: 12 * sf),
-      decoration: BoxDecoration(
-        color: widget.backgroundColor ?? Colors.white,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: Color(0xffBCBCCB), width: 1),
-        
-      ),
+      decoration: widget.decoration,
       child: TextField(
               controller: _controller,
               onChanged: widget.onChanged,

@@ -21,6 +21,8 @@ class _EventState extends State<Event> {
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
     final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+
+   
     
     // Responsive padding
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);

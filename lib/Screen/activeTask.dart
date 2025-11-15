@@ -71,6 +71,12 @@ class _ProgressState extends State<Progress> {
                     SizedBox(width: 20,),
                     Expanded(child: 
                     searchBar(
+                      decoration:  BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: Color(0xffBCBCCB), width: 1),
+                        
+                      ),
                       scaleFactor: scaleFactor,
                       width: 500 * scaleFactor,
 

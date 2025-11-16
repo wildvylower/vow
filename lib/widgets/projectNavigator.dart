@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:vow_web/models/header.dart';
+import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/Screen/project detail/overview.dart';
 import 'package:vow_web/Screen/project detail/task.dart';
 import 'package:vow_web/Screen/project detail/vendorDocuments.dart';
-import 'package:vow_web/Screen/project detail/budgets.dart';
+import 'package:vow_web/widgets/budgetNavigator.dart';
 import 'package:vow_web/Screen/project detail/guidebook.dart';
 import 'package:date_field/date_field.dart';
 import 'package:intl/intl.dart'; 
@@ -35,7 +34,7 @@ class ProjectState extends State<Projectnavigator> {
   final List<Widget> projectDetails = [
     Overview(),
     Task(),
-    Budgets(),
+    Budgetnavigator(),
     VendorDocs(),
     Guidebook(),
   ];
@@ -99,7 +98,7 @@ class ProjectState extends State<Projectnavigator> {
                         Expanded(
                           child: Text(
                             "Wedding ${widget.selectedEvent!}",
-                            style: GoogleFonts.montserrat(
+                            style:TextStyle(
                               fontSize: isMobile ? 20 : 28 * scaleFactor,
                               fontWeight: FontWeight.w500,
                               color: Colors.black,
@@ -132,7 +131,7 @@ class ProjectState extends State<Projectnavigator> {
                           
                           child: Text(
                             "Client : ${widget.selectedEvent!} | Date : 18 June 2025",
-                            style: GoogleFonts.montserrat(
+                            style:TextStyle(
                               fontSize: isMobile ? 14 : 14 * scaleFactor,
                               fontWeight: FontWeight.w500,
                               color: Colors.black,
@@ -154,7 +153,7 @@ class ProjectState extends State<Projectnavigator> {
                           ),
                           child: Text(
                             '14 Days Left',
-                            style: GoogleFonts.montserrat(
+                            style:TextStyle(
                               color: Colors.white,
                               fontSize: 11 * scaleFactor,
                             ),
@@ -231,7 +230,7 @@ class ProjectState extends State<Projectnavigator> {
             ),
             child: Text(
               item['title'],
-              style: GoogleFonts.montserrat(
+              style:TextStyle(
                 fontSize: isMobile ? 12 : 14 * scaleFactor,
                 fontWeight: FontWeight.w500,
                 color: isActive ? Colors.white : Colors.black,
@@ -255,7 +254,7 @@ Widget popupMore(double scale, bool isMobile){
         value: menuMore.edit_detail,
         child: Text(
           "Edit Project's Detail",
-          style: GoogleFonts.montserrat(
+          style:TextStyle(
           fontSize: 12 * effectiveScale,
           color: Colors.black,
         ),
@@ -276,7 +275,7 @@ Widget popupMore(double scale, bool isMobile){
         value: menuMore.edit_detail,
         child: Text(
           "Duplicate Project",
-          style: GoogleFonts.montserrat(
+          style:TextStyle(
           fontSize: 12 * effectiveScale,
           color: Colors.black,
         ),
@@ -297,7 +296,7 @@ Widget popupMore(double scale, bool isMobile){
             ),
             child: Text(
               "Delete Project",
-              style: GoogleFonts.montserrat(
+              style:TextStyle(
                 fontSize: 12 * effectiveScale,
                 color: Colors.white,
               ),
@@ -345,7 +344,7 @@ Widget popupEditDetail(double scale, bool isMobile){
              Center(
                     child: Text(
                       'Edit Project Details',
-                      style: GoogleFonts.montserrat(
+                      style:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Colors.black,
                         fontWeight: FontWeight.w600,
@@ -363,7 +362,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                   children: [
                     Text(
                       'PROJECT NAME',
-                      style: GoogleFonts.montserrat(
+                      style:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Colors.black,
                       ),
@@ -373,7 +372,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                       controller: projectNameController,
                       decoration: InputDecoration(
                         hintText: 'Adam - Eve Wedding',
-                        hintStyle: GoogleFonts.montserrat(
+                        hintStyle:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Color(0xffCBC5CF),
                       ),
@@ -405,7 +404,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                             crossAxisAlignment: CrossAxisAlignment.start,
                           children: [ Text(
                       'CLIENT NAME',
-                      style: GoogleFonts.montserrat(
+                      style:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Colors.black,
                       ),
@@ -415,7 +414,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                       controller: clientNameController1,
                       decoration: InputDecoration(
                         hintText: 'Adam',
-                        hintStyle: GoogleFonts.montserrat(
+                        hintStyle:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Color(0xffCBC5CF),
                       ),
@@ -443,7 +442,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                         controller: clientNameController2,
                         decoration: InputDecoration(
                         hintText: 'Eve',
-                        hintStyle: GoogleFonts.montserrat(
+                        hintStyle:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Color(0xffCBC5CF),
                       ),
@@ -469,7 +468,7 @@ Widget popupEditDetail(double scale, bool isMobile){
 
                     Text(
                       'EVENT DATE',
-                      style: GoogleFonts.montserrat(
+                      style:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Colors.black,
                       ),
@@ -513,7 +512,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                             crossAxisAlignment: CrossAxisAlignment.start,
                           children: [ Text(
                       'CLIENT CONTACTS',
-                      style: GoogleFonts.montserrat(
+                      style:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Colors.black,
                       ),
@@ -523,7 +522,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                       controller: emailController,
                       decoration: InputDecoration(
                         hintText: 'example@email.com',
-                        hintStyle: GoogleFonts.montserrat(
+                        hintStyle:TextStyle(
                         fontSize: 14 * effectiveScale,
                         color: Color(0xffCBC5CF),
                       ),
@@ -560,7 +559,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                             countrySelectorNavigator: const CountrySelectorNavigator.dialog(),
                             onChanged: (phoneNumber) => print('changed into $phoneNumber'),
                             enabled: true,
-                            style: GoogleFonts.montserrat(
+                            style:TextStyle(
                               fontSize: 14 * effectiveScale,
                               color: Colors.black,
                                   ),
@@ -578,7 +577,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                               showIsoCode: true,
                               showFlag: false,
                               dropdownIconColor: Color(0xffCBC5CF),
-                              textStyle: GoogleFonts.montserrat(
+                              textStyle:TextStyle(
                               fontSize: 14 * effectiveScale,
                               color: Colors.black,
                                   ),)
@@ -605,7 +604,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                               contentPadding: EdgeInsets.zero,
                               title: Text(
                                 'On - Going',
-                                style: GoogleFonts.montserrat(
+                                style:TextStyle(
                                   fontSize: 14 * effectiveScale,
                                   color: Colors.black,
                                 ),
@@ -626,7 +625,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                                 contentPadding: EdgeInsets.zero,
                                 title: Text(
                                   'Done',
-                                  style: GoogleFonts.montserrat(
+                                  style:TextStyle(
                                     fontSize: 14 * effectiveScale,
                                     color: Colors.black,
                                   ),
@@ -648,7 +647,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                               contentPadding: EdgeInsets.zero,
                               title: Text(
                                 'Canceled',
-                                style: GoogleFonts.montserrat(
+                                style:TextStyle(
                                   fontSize: 14 * effectiveScale,
                                   color: Colors.black,
                                 ),
@@ -690,7 +689,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                                 ),
                                 child: Text(
                                   'CANCEL',
-                                  style: GoogleFonts.montserrat(
+                                  style:TextStyle(
                                     fontSize: isMobile ? 12 : 12 * effectiveScale,
                                     color: Color(0xff5E5757)),
                                   ),
@@ -716,7 +715,7 @@ Widget popupEditDetail(double scale, bool isMobile){
                                 ),
                                 child: Text(
                                   'SAVE CHANGES',
-                                  style: GoogleFonts.montserrat(
+                                  style:TextStyle(
                                     fontSize: isMobile ? 12 : 12 * effectiveScale,
                                     color: Colors.white,
                                   ),
@@ -752,7 +751,7 @@ PopupMenuItem<menuStatus> status(String title, menuStatus option) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       title: Text(
         title,
-        style: GoogleFonts.montserrat(
+        style:TextStyle(
           color: Colors.black,
           fontSize: 14,
         ),

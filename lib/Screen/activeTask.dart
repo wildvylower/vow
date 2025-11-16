@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:vow_web/models/header.dart';
-import 'package:vow_web/models/searchBar.dart';
+import 'package:vow_web/widgets/header.dart';
+import 'package:vow_web/widgets/searchBar.dart';
 import 'package:vow_web/models/taskTable.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
+import 'package:vow_web/widgets/filterDropdown.dart';
+
 
 class Progress extends StatefulWidget {
   const Progress({super.key});
@@ -13,10 +13,10 @@ class Progress extends StatefulWidget {
 @override
   State<Progress> createState() => _ProgressState();
 }
-enum filterOptions { all, ongoing, done, cancelled }
+enum filterOptions { todo, inProgress, completed, overdue }
 
 class _ProgressState extends State<Progress> {
-  filterOptions? selectedSort = filterOptions.all;
+  filterOptions selectedSort = filterOptions.todo;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +54,7 @@ class _ProgressState extends State<Progress> {
                     padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                     child: Text(
                       "Active Project's Task",
-                      style: GoogleFonts.montserrat(
+                      style:TextStyle(
                         fontSize: isMobile ? 28 : 28 * scaleFactor,
                         fontWeight: FontWeight.w500,
                         color: Colors.black,
@@ -108,95 +108,39 @@ class _ProgressState extends State<Progress> {
         
   }
 
-  Widget filterButton(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
-    
-    return PopupMenuButton<filterOptions>(
-      color: Colors.white,
-      shadowColor: Colors.grey,
-      offset: Offset(0, 40),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-      ),
-      itemBuilder: (context) => [
-        filterMenu('All Projects', filterOptions.all),
-        filterMenu('On Going', filterOptions.ongoing),
-        filterMenu('Done', filterOptions.done),
-        filterMenu('Cancelled', filterOptions.cancelled),
-      ],
-      child: Container(
-        constraints: BoxConstraints(maxWidth: 300),
-        padding: EdgeInsets.symmetric(
-          horizontal: 12 * effectiveScale,
-          vertical: 12 * effectiveScale,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(color: Color(0xffBCBCCB), width: 1),
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FaIcon(
-              FontAwesomeIcons.filter,
-              size: isMobile ? 14 : 14 * effectiveScale,
-              color: Color(0xff917492),
-            ),
-            SizedBox(width: 8 * effectiveScale),
-            Flexible(
-              child: Text(
-                getFilterText(),
-                style: GoogleFonts.montserrat(
-                  fontSize: isMobile ? 14 : 14 * effectiveScale,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+ String getFilterText(filterOptions option) {
+  switch (option) {
+    case filterOptions.todo:
+      return 'Filter : To Do';
+    case filterOptions.inProgress:
+      return 'Filter : In Progress';
+    case filterOptions.completed:
+      return 'Filter : Completed';
+    case filterOptions.overdue:
+      return 'Filter : Overdue';
   }
+}
 
-  PopupMenuItem<filterOptions> filterMenu(String title, filterOptions option) {
-    return PopupMenuItem<filterOptions>(
-      enabled: false,
-      padding: EdgeInsets.zero,
-      child: CheckboxListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        title: Text(
-          title,
-          style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 14,
-          ),
-        ),
-        value: selectedSort == option,
-        onChanged: (isChecked) {
-          setState(() {
-            selectedSort = option;
-          });
-          Navigator.pop(context);
-        },
-      ),
-    );
-  }
+ Widget filterButton(double scale, bool isMobile) {
+  return FilterDropdown<filterOptions>(
+    selectedValue: selectedSort,
+    scale: scale,
+    isMobile: isMobile,
+    getDisplayText: getFilterText,
+    options: const [
+      FilterOption(label: 'To Do', value: filterOptions.todo),
+      FilterOption(label: 'In Progress', value: filterOptions.inProgress),
+      FilterOption(label: 'Completed', value: filterOptions.completed),
+      FilterOption(label: 'Overdue', value: filterOptions.overdue),
+    ],
+    onChanged: (value) {
+      setState(() {
+        selectedSort = value;
+      });
+    },
+  );
+}
 
-  String getFilterText() {
-    switch (selectedSort) {
-      case filterOptions.all:
-        return 'Filter : All Projects';
-      case filterOptions.ongoing:
-        return 'Filter : On-Going';
-      case filterOptions.done:
-        return 'Filter : Done';
-      case filterOptions.cancelled:
-        return 'Filter : Cancelled';
-      default:
-        return 'Filter : All Projects';
-    }
-  }
 
   Widget taskTable() {
     final columnModel = getColumnList();

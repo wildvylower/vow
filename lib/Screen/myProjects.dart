@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:vow_web/models/header.dart';
+import 'package:vow_web/widgets/header.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
+import 'package:vow_web/widgets/filterDropdown.dart';
+import 'package:vow_web/widgets/addButton.dart';
 
 class Event extends StatefulWidget {
   const Event({super.key});
@@ -15,7 +17,7 @@ class Event extends StatefulWidget {
 enum filterOptions { all, ongoing, done, cancelled }
 
 class _EventState extends State<Event> {
-  filterOptions? selectedSort = filterOptions.all;
+  filterOptions selectedSort = filterOptions.all;
 
   @override
   Widget build(BuildContext context) {
@@ -114,127 +116,52 @@ class _EventState extends State<Event> {
     );
   }
 
-  Widget filterButton(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
-    
-    return PopupMenuButton<filterOptions>(
-      color: Colors.white,
-      shadowColor: Colors.grey,
-      offset: Offset(0, 40),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-      ),
-      itemBuilder: (context) => [
-        filterMenu('All Projects', filterOptions.all),
-        filterMenu('On Going', filterOptions.ongoing),
-        filterMenu('Done', filterOptions.done),
-        filterMenu('Cancelled', filterOptions.cancelled),
-      ],
-      child: Container(
-        constraints: BoxConstraints(maxWidth: 300),
-        padding: EdgeInsets.symmetric(
-          horizontal: 12 * effectiveScale,
-          vertical: 12 * effectiveScale,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(color: Color(0xffBCBCCB), width: 1),
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FaIcon(
-              FontAwesomeIcons.filter,
-              size: isMobile ? 14 : 14 * effectiveScale,
-              color: Color(0xff917492),
-            ),
-            SizedBox(width: 8 * effectiveScale),
-            Flexible(
-              child: Text(
-                getFilterText(),
-                style: GoogleFonts.montserrat(
-                  fontSize: isMobile ? 14 : 14 * effectiveScale,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  String getFilterText(filterOptions option) {
+  switch (option) {
+    case filterOptions.all:
+      return 'Filter : All Projects';
+    case filterOptions.ongoing:
+      return 'Filter : On-Going';
+    case filterOptions.done:
+      return 'Filter : Done';
+    case filterOptions.cancelled:
+      return 'Filter : Cancelled';
   }
+}
 
-  PopupMenuItem<filterOptions> filterMenu(String title, filterOptions option) {
-    return PopupMenuItem<filterOptions>(
-      enabled: false,
-      padding: EdgeInsets.zero,
-      child: CheckboxListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        title: Text(
-          title,
-          style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 14,
-          ),
-        ),
-        value: selectedSort == option,
-        onChanged: (isChecked) {
-          setState(() {
-            selectedSort = option;
-          });
-          Navigator.pop(context);
-        },
-      ),
-    );
-  }
+ Widget filterButton(double scale, bool isMobile) {
+  return FilterDropdown<filterOptions>(
+    selectedValue: selectedSort,
+    scale: scale,
+    isMobile: isMobile,
+    getDisplayText: getFilterText,
+    options: const [
+      FilterOption(label: 'All Projects', value: filterOptions.all),
+      FilterOption(label: 'On Going', value: filterOptions.ongoing),
+      FilterOption(label: 'Done', value: filterOptions.done),
+      FilterOption(label: 'Cancelled', value: filterOptions.cancelled),
+    ],
+    onChanged: (value) {
+      setState(() {
+        selectedSort = value;
+      });
+    },
+  );
+}
 
-  String getFilterText() {
-    switch (selectedSort) {
-      case filterOptions.all:
-        return 'Filter : All Projects';
-      case filterOptions.ongoing:
-        return 'Filter : On-Going';
-      case filterOptions.done:
-        return 'Filter : Done';
-      case filterOptions.cancelled:
-        return 'Filter : Cancelled';
-      default:
-        return 'Filter : All Projects';
-    }
-  }
+
 
   Widget addProject(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
-    
-    return ElevatedButton.icon(
-      onPressed: () {},
-      label: Text(
-        'New Project',
-        style: GoogleFonts.montserrat(
-          fontSize: isMobile ? 12 : 12 * effectiveScale,
-          color: Colors.white,
-        ),
-      ),
-      icon: FaIcon(
-        FontAwesomeIcons.plus,
-        size: isMobile ? 12 : 12 * effectiveScale,
-        color: Colors.white,
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Color(0xffF799BB),
-        padding: isMobile
-            ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-            : EdgeInsets.symmetric(
-                vertical: 20 * effectiveScale,
-                horizontal: 16 * effectiveScale,
-              ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(5),
-        ),
-      ),
-    );
-  }
+  return CustomButton(
+    label: 'New Project',
+    icon: FontAwesomeIcons.plus,
+    onPressed: () {
+      // Action untuk add project
+    },
+    scale: scale,
+    isMobile: isMobile,
+  );
+}
 }
 
 class GridItem extends StatefulWidget {

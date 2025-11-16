@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:vow_web/models/header.dart';
+import 'package:vow_web/widgets/header.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
 
-class Budgets extends StatefulWidget {
-  const Budgets({super.key});
+class invoice extends StatefulWidget {
+  const invoice({super.key});
 
   @override 
-  State<Budgets> createState() => BudgetsState();
+  State<invoice> createState() => invoiceState();
 }
 
-class BudgetsState extends State<Budgets>{
+class invoiceState extends State<invoice>{
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +33,7 @@ class BudgetsState extends State<Budgets>{
                   : (availableWidth / 1200).clamp(0.75, 1.0);
               return Column(
                 children: [
-                  Text('budgets')
+                  Text('invoice')
                 ],
               );
             }

@@ -6,7 +6,7 @@ import 'package:gap/gap.dart';
 import 'package:pie_chart/pie_chart.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
 import 'package:intl/intl.dart';
-import 'package:vow_web/models/searchBar.dart';
+import 'package:vow_web/widgets/searchBar.dart';
 
 
 class Overview extends StatefulWidget {

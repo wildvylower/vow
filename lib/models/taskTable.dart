@@ -238,7 +238,10 @@ List<RowWidgetModel> getDummyData() {
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
-            value: CustomTableDropDownModel(label: item['status']),
+            value: statusOptions.firstWhere(
+              (opt) => opt.label == item['status'],
+              orElse: () => statusOptions[0],
+            ),
             dropDownOptionsList: statusOptions,
              style: GoogleFonts.montserrat(
             color: Colors.black,

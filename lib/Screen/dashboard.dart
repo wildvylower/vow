@@ -1,11 +1,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:vow_web/models/header.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:vow_web/widgets/header.dart';
 import 'package:super_bullet_list/bullet_list.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:vow_web/models/projectNavigator.dart';
+import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:gap/gap.dart';
 
 class Dashboard extends StatefulWidget {
@@ -70,7 +69,7 @@ class _DashboardState extends State<Dashboard> {
                                   children: [
                                     Text(
                                       "Dashboard",
-                                      style: GoogleFonts.montserrat(
+                                      style:TextStyle(
                                         fontSize: 28 * scaleFactor,
                                         fontWeight: FontWeight.w500,
                                         color: Colors.black,
@@ -79,7 +78,7 @@ class _DashboardState extends State<Dashboard> {
                                     SizedBox(height: 10 * scaleFactor),
                                     Text(
                                       "Welcome back, Sumbul!",
-                                      style: GoogleFonts.montserrat(
+                                      style:TextStyle(
                                         fontSize: 16 * scaleFactor,
                                         fontWeight: FontWeight.w500,
                                         color: Colors.black,
@@ -272,7 +271,7 @@ class _DashboardState extends State<Dashboard> {
           SizedBox(height: 3 * scale),
           Text(
             '99',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -280,7 +279,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             "Project's Tasks",
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.white,
@@ -310,7 +309,7 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             'book venue',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.black,
@@ -340,7 +339,7 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             '!',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 24 * scale,
               fontWeight: FontWeight.bold,
               color: Color(0xffA40000),
@@ -348,7 +347,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             '99',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -356,7 +355,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             "Deadline Overdue",
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.white,
@@ -393,7 +392,7 @@ class _DashboardState extends State<Dashboard> {
           SizedBox(height: 3 * scale),
           Text(
             '99',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -401,7 +400,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             "D-Day",
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.white,
@@ -444,7 +443,7 @@ class _DashboardState extends State<Dashboard> {
         alignment: Alignment.centerLeft,
         child: Text(
           'Go To Project Details',
-          style: GoogleFonts.montserrat(
+          style:TextStyle(
             fontSize: 24 * scale,
             fontWeight: FontWeight.w500,
             color: Colors.white,
@@ -475,7 +474,7 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             'Need Your Attention!',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.black,
@@ -492,14 +491,14 @@ class _DashboardState extends State<Dashboard> {
                 items: [
                   Text(
                     'Book Venue - 12 days left',
-                    style: GoogleFonts.montserrat(
+                    style:TextStyle(
                       fontSize: 14 * scale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Contact Vendor - 10 days left',
-                    style: GoogleFonts.montserrat(
+                    style:TextStyle(
                       fontSize: 14 * scale,
                       color: Colors.black,
                     ),
@@ -535,7 +534,7 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             'Latest Activity',
-            style: GoogleFonts.montserrat(
+            style:TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.black,
@@ -552,28 +551,28 @@ class _DashboardState extends State<Dashboard> {
                 items: [
                   Text(
                     'Completed task "Design Homepage"',
-                    style: GoogleFonts.montserrat(
+                    style:TextStyle(
                       fontSize: 14 * scale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Added new member to Project Alpha',
-                    style: GoogleFonts.montserrat(
+                    style:TextStyle(
                       fontSize: 14 * scale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Updated deadline for Project Beta',
-                    style: GoogleFonts.montserrat(
+                    style:TextStyle(
                       fontSize: 14 * scale,
                       color: Colors.black,
                     ),
                   ),
                   Text(
                     'Commented on task "Fix Bug #123"',
-                    style: GoogleFonts.montserrat(
+                    style:TextStyle(
                       fontSize: 14 * scale,
                       color: Colors.black,
                     ),

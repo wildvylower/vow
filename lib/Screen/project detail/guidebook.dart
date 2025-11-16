@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:vow_web/models/header.dart';
+import 'package:vow_web/widgets/header.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
 
 class Guidebook extends StatefulWidget {

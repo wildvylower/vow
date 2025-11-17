@@ -27,6 +27,9 @@ enum category{venue, catering, decoration, others}
 
 class BudgetState extends State<Budgetnavigator> {
 
+  category selectedPriority = category.catering;
+  budgetStatus selectedBudgetStatus = budgetStatus.DP;
+
   //nanti ini di edit statusnya sesuai database.
   filterBudget selectedStatus = filterBudget.noFilter; 
   int budget_index = 0;
@@ -41,18 +44,18 @@ class BudgetState extends State<Budgetnavigator> {
     {'title': 'Invoice', 'index': 1},
   ];
 
-  late TextEditingController projectNameController;
-  late TextEditingController clientNameController1;
-  late TextEditingController clientNameController2;
+  late TextEditingController itemName;
+  late TextEditingController estimatedCost;
+  late TextEditingController actualCost;
   late TextEditingController emailController;
   late PhoneController phoneController;
 
   @override
   void initState() {
   super.initState();
-  projectNameController = TextEditingController();
-  clientNameController1 = TextEditingController();
-  clientNameController2 = TextEditingController();
+  itemName = TextEditingController();
+  estimatedCost = TextEditingController();
+  actualCost = TextEditingController();
   emailController = TextEditingController();
   phoneController = PhoneController(initialValue: PhoneNumber(isoCode: IsoCode.ID, nsn: ''));
   }
@@ -77,10 +80,37 @@ class BudgetState extends State<Budgetnavigator> {
                   ? 1.0  // Full size untuk mobile
                   : (availableWidth / 1200).clamp(0.75, 1.0);
 
-              return Column(
+              return SingleChildScrollView(
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  //budget summary
+
+                  budgetSummary(scaleFactor, isMobile),
+
+                  
+
+                  SizedBox(height: 30,),
+
+                  // Navbar (Horizontal) dan Divider
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildNavbarRow(scaleFactor, isMobile),
+                      
+                      Divider(
+                        thickness: 3,
+                        height: 0,
+                        color: Color(0xffF799BB),
+                      ),
+                    ],
+                  ),
+
+                  
+                
+                SizedBox(height: 20),
+
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -103,51 +133,20 @@ class BudgetState extends State<Budgetnavigator> {
                       ],
                       SizedBox(width: 10,),
 
-                      addButton(scaleFactor, isMobile)
+                      addButton(scaleFactor, isMobile, budget_index)
 
                   ],),
 
-                  //budget summary
-
-                  Text('Budget Summary',
-                   style: TextStyle(
-                    fontSize: isMobile ? 14 : 14 * scaleFactor,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.black,
-                   ),
-                  ),
-
-                  SizedBox(height: 30,),
-                  // Navbar (Horizontal) dan Divider
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: _buildNavbarRow(scaleFactor, isMobile),
-                      ),
-                      Divider(
-                        thickness: 3,
-                        height: 0,
-                        color: Color(0xffF799BB),
-                      ),
-                    ],
-                  ),
+                  
                 
-                
-                SizedBox(height: 20),
-                
-                // Content area (tambahkan konten sesuai index)
-                Expanded(
-                    child: Center(
-                      child: budgetDetails[budget_index]
-                    ),
-                ),
-
                 SizedBox(height: 20,),
+                // Content area (tambahkan konten sesuai index)
+                budgetDetails[budget_index]
+                    
                 
                 
                 ],
+              )
               );
             },
           ),
@@ -168,7 +167,7 @@ class BudgetState extends State<Budgetnavigator> {
             });
           },
           child: Container(
-            width: 210* scaleFactor,
+            width: 150* scaleFactor,
             padding: EdgeInsets.symmetric(
               horizontal: isMobile ? 12 : 20 * scaleFactor,
               vertical: 8 * scaleFactor,
@@ -228,15 +227,414 @@ class BudgetState extends State<Budgetnavigator> {
       );
     }
 
-    Widget addButton(double scale, bool isMobile) {
-    return CustomButton(
-      label: 'New Task',
-      icon: FontAwesomeIcons.plus,
-      onPressed: () {
+    Widget addButton(double scale, bool isMobile, int budget_index) {
+      final effectiveScale = isMobile ? 1.0 : scale;
+      final isDetailsPage = budget_index == 0;
 
+      return CustomButton(
+        label: 'Add New',
+        icon: FontAwesomeIcons.plus,
+        onPressed: () {
+          if(isDetailsPage){
+            showDialog(
+              context: context,
+              barrierDismissible: true,
+              builder: (context) => addBudget(scale, isMobile),
+            );
+          }
+        },
+        scale: effectiveScale,
+        isMobile: isMobile,
+      );
+  }
+
+  Widget addBudget(double scale, bool isMobile){
+    final effectiveScale = isMobile ? 1.0 : scale;
+    
+    return StatefulBuilder(
+      builder: (context, setDialogState) {
+        return Dialog(
+          insetPadding: isMobile 
+              ? EdgeInsets.zero 
+              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Container(
+            padding: EdgeInsets.all(20 * effectiveScale),
+            width: isMobile ? double.infinity : 600 * scale,
+            height: isMobile ? double.infinity : null,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: isMobile 
+                  ? BorderRadius.zero 
+                  : BorderRadius.circular(20),
+            ),
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Text(
+                      'Add New Budget',
+                      style: TextStyle(
+                        fontSize: 16 * effectiveScale,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 30),
+                  
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ITEM NAME',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          TextFormField(
+                            controller: itemName,
+                            decoration: InputDecoration(
+                              hintText: 'Enter item name',
+                              hintStyle: TextStyle(
+                                fontSize: 14 * effectiveScale,
+                                color: Color(0xffCBC5CF),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              filled: true,
+                              fillColor: Color(0xffEFE8F3),
+                            ),
+                          ),
+                          SizedBox(height: 20),
+                          
+                          Text(
+                            'ESTIMATED COST',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          TextFormField(
+                            controller: estimatedCost,
+                            decoration: InputDecoration(
+                              hintText: 'Enter Estimated Cost',
+                              hintStyle: TextStyle(
+                                fontSize: 14 * effectiveScale,
+                                color: Color(0xffCBC5CF),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              filled: true,
+                              fillColor: Color(0xffEFE8F3),
+                            ),
+                          ),
+                              
+                          SizedBox(height: 20),
+                              
+                          Text(
+                            'ACTUAL COST',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          TextFormField(
+                              controller: actualCost,
+                              decoration: InputDecoration(
+                                hintText: 'Enter Actual Cost',
+                                hintStyle: TextStyle(
+                                  fontSize: 14 * effectiveScale,
+                                  color: Color(0xffCBC5CF),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide.none,
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide.none,
+                                ),
+                                filled: true,
+                                fillColor: Color(0xffEFE8F3),
+                              ),
+                            ),
+
+                            SizedBox(height: 20),
+
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // CATEGORY DROPDOWN
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'CATEGORY',
+                                        style: TextStyle(
+                                          fontSize: 14 * effectiveScale,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                      SizedBox(height: 5),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: Color(0xffEFE8F3),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: PopupMenuButton<category>(
+                                          color: Colors.white,
+                                          offset: Offset(0, 40),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          itemBuilder: (context) => [
+                                            categoryMenu('Catering', category.catering, setDialogState),
+                                            categoryMenu('Decoration', category.decoration, setDialogState),
+                                            categoryMenu('Venue', category.venue, setDialogState),
+                                            categoryMenu('Others', category.others, setDialogState),
+                                          ],
+                                          child: Container(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 14,
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  getCategoryText(selectedPriority),
+                                                  style: TextStyle(
+                                                    fontSize: 14 * effectiveScale,
+                                                    color: Colors.black,
+                                                  ),
+                                                ),
+                                                Icon(
+                                                  Icons.arrow_drop_down,
+                                                  color: Color(0xffCBC5CF),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(width: 20),
+                                
+                                // STATUS DROPDOWN
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'PAYMENT STATUS',
+                                        style: TextStyle(
+                                          fontSize: 14 * effectiveScale,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                      SizedBox(height: 5),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          color: Color(0xffEFE8F3),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: PopupMenuButton<budgetStatus>(
+                                          color: Colors.white,
+                                          offset: Offset(0, 40),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          itemBuilder: (context) => [
+                                            statusMenuItem('To Do', budgetStatus.DP, setDialogState),
+                                            statusMenuItem('In Progress', budgetStatus.paid, setDialogState),
+                                            statusMenuItem('Completed', budgetStatus.pending, setDialogState),
+                                          ],
+                                          child: Container(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 14,
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  getStatusText(selectedBudgetStatus),
+                                                  style: TextStyle(
+                                                    fontSize: 14 * effectiveScale,
+                                                    color: Colors.black,
+                                                  ),
+                                                ),
+                                                Icon(
+                                                  Icons.arrow_drop_down,
+                                                  color: Color(0xffCBC5CF),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 30),
+
+                            // BUTTONS
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Color(0xffD5D4DF),
+                                    padding: isMobile
+                                        ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                        : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'CANCEL',
+                                    style: TextStyle(
+                                      fontSize: 12 * effectiveScale,
+                                      color: Color(0xff5E5757),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                ElevatedButton(
+                                  onPressed: () {
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Color(0xffE673B2),
+                                    padding: isMobile
+                                        ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                        : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'SAVE',
+                                    style: TextStyle(
+                                      fontSize: 12 * effectiveScale,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                )
+                            ],
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
       },
-      scale: scale,
-      isMobile: isMobile,
+    );
+  }
+
+   String getCategoryText(category option) {
+    switch (option) {
+      case category.catering:
+        return 'Catering';
+      case category.decoration:
+        return 'Decoration';
+      case category.venue:
+        return 'Venue';
+      case category.others:
+        return 'Others';
+      
+    }
+  }
+
+  String getStatusText(budgetStatus option) {
+    switch (option) {
+      case budgetStatus.DP:
+        return 'DP';
+      case budgetStatus.paid:
+        return 'Paid';
+      case budgetStatus.pending:
+        return 'Pending';
+    }
+  }
+
+   PopupMenuItem<category> categoryMenu(
+    String title, 
+    category option, 
+    StateSetter setDialogState
+  ) {
+    return PopupMenuItem<category>(
+      value: option,
+      child: Text(
+        title,
+        style: TextStyle(
+          color: Colors.black,
+          fontSize: 14,
+        ),
+      ),
+      onTap: () {
+        setDialogState(() {
+          selectedPriority = option;
+        });
+      },
+    );
+  }
+
+  PopupMenuItem<budgetStatus> statusMenuItem(
+    String title, 
+    budgetStatus option, 
+    StateSetter setDialogState
+  ) {
+    return PopupMenuItem<budgetStatus>(
+      value: option,
+      child: Text(
+        title,
+        style: TextStyle(
+          color: Colors.black,
+          fontSize: 14,
+        ),
+      ),
+      onTap: () {
+        setDialogState(() {
+          selectedBudgetStatus = option;
+        });
+      },
     );
   }
 
@@ -252,29 +650,23 @@ class BudgetState extends State<Budgetnavigator> {
     return formatter.format(value);
   }**/
   return Container(
-    padding: EdgeInsets.all(14 * effectiveScale),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
-      ),
       width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
         Text('Budget Summary',
           style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,
+                fontSize: 14 * effectiveScale,
                 fontWeight: FontWeight.bold,),
                 overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: 80,),
+          SizedBox(height: 20,),
         Center(
           
           child: Column(children: [
-          Text('Rp 80.000.000 / Rp 100.000.000',
+          Text('Rp 80.000.000 / Rp 100.000.000 used',
           style: TextStyle(
-                fontSize: isMobile ? 16 : 20 * effectiveScale,
+                fontSize:  20 * effectiveScale,
                 fontWeight: FontWeight.bold,),
                 overflow: TextOverflow.ellipsis,
           ),
@@ -284,7 +676,7 @@ class BudgetState extends State<Budgetnavigator> {
                 progressType: LinearProgressBar.progressTypeLinear,
                 progressColor: Color(0xff917492),
                 backgroundColor: Color(0xffEDEDED),
-                minHeight: 10 * effectiveScale,
+                minHeight: 15 * effectiveScale,
                 borderRadius: BorderRadius.circular(10),
               ),
             
@@ -294,21 +686,105 @@ class BudgetState extends State<Budgetnavigator> {
         )
         ,
         SizedBox(height: 60,),
-        Text('Total Estimasi',
-            style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-                overflow: TextOverflow.ellipsis,
+        
+        Row(
+          children: [
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.all(10),
+              height: 100 * effectiveScale,
+              decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Color(0xffA0A0A0), width: 1),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                Text('99',
+                style: TextStyle(
+                  fontSize:  20 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+                
+                ),
+                SizedBox(height: 20,),
+                Text('Total estimasi',
+                style: TextStyle(
+                  fontSize:  10 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+                
+                )
+              ],),
+              )
           ),
-            Text('Total Pengeluaran',
-            style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-                overflow: TextOverflow.ellipsis,
+          SizedBox(width: 10,),
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.all(10),
+              height: 100 * effectiveScale,
+              decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Color(0xffA0A0A0), width: 1),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                Text('99',
+                style: TextStyle(
+                  fontSize:  20 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+                
+                ),
+                SizedBox(height: 20,),
+                Text('Total pengeluaran',
+                style: TextStyle(
+                  fontSize:  10 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+                
+                )
+              ],),
+              )
           ),
-            Text('Sisa Anggaran',
-            style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-                overflow: TextOverflow.ellipsis,
-          ),
+          SizedBox(width: 10,),
+          Expanded(
+            child: Container(
+              padding: EdgeInsets.all(10),
+              height: 100 * effectiveScale,
+              decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Color(0xffA0A0A0), width: 1),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                Text('99',
+                style: TextStyle(
+                  fontSize:  20 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+                
+                ),
+                SizedBox(height: 20,),
+                Text('Sisa anggaran',
+                style: TextStyle(
+                  fontSize:  10 * effectiveScale,
+                  fontWeight: FontWeight.bold,),
+                  overflow: TextOverflow.ellipsis,
+                
+                )
+              ],),
+              )
+          )
+        ],)
         ]
       )
 

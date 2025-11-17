@@ -1,8 +1,12 @@
+//nanti ini diganti sama database ya
+
 import 'package:flutter/material.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 // Currency formatter for Rupiah
 final currencyFormatter = NumberFormat.currency(
@@ -12,146 +16,274 @@ final currencyFormatter = NumberFormat.currency(
 );
 
 // Dropdown options for status
-final List<CustomTableDropDownModel> statusOptions = [
-  CustomTableDropDownModel(label: "paid"),
-  CustomTableDropDownModel(label: "unpaid"),
-  CustomTableDropDownModel(label: "dp"),
+final List<CustomTableDropDownModel> paymentStatus = [
+  CustomTableDropDownModel(label: "DP"),
+  CustomTableDropDownModel(label: "Paid"),
+  CustomTableDropDownModel(label: "Pending"),
 ];
 
-late ColumnWidgetModel columnWidgetModel;
-
 // Function to define table columns
-ColumnWidgetModel getColumnList() {
+ColumnWidgetModel getColumnList(double effectiveScale) {
   List<ColumnHeaderModel> columnList = [
     ColumnHeaderModel(
       id: 1,
-      slug: "title",
-      label: "Title",
+      slug: "name",
+      label: "Item Name",
       orderNumber: 1,
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: 30,
     ),
     ColumnHeaderModel(
       id: 2,
-      slug: "amount",
-      label: "Amount",
+      slug: "category",
+      label: "Category",
       orderNumber: 2,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 20,
+      fixedWidth: 30,
     ),
     ColumnHeaderModel(
       id: 3,
-      slug: "description",
-      label: "Description",
+      slug: "estimatedCost",
+      label: "Estimated Cost",
       orderNumber: 3,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 40,
+      fixedWidth: 30,
     ),
     ColumnHeaderModel(
       id: 4,
-      slug: "status",
-      label: "Status",
+      slug: "actualCost",
+      label: "Actual Cost",
       orderNumber: 4,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 30,
+    ),
+    ColumnHeaderModel(
+      id: 5,
+      slug: "difference",
+      label: "Difference",
+      orderNumber: 5,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 30,
+    ),
+    ColumnHeaderModel(
+      id: 6,
+      slug: "paymentStatus",
+      label: "Payment Status",
+      orderNumber: 6,
       columnType: RowFieldWidgetType.dropdown,
       fixedWidth: 20,
     ),
     ColumnHeaderModel(
-      id: 5,
-      slug: "attachment",
-      label: "Attachment",
-      orderNumber: 5,
-      columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 10,
-    ),
-    ColumnHeaderModel(
-      id: 6,
-      slug: "action",
-      label: "Action",
-      orderNumber: 6,
+      slug: "more", 
+      label: '',
+      orderNumber: 7,
       columnType: RowFieldWidgetType.customWidget,
-      fixedWidth: 10,
-    ),
+      fixedWidth: 20
+    )
   ];
 
   return ColumnWidgetModel(
     columnsList: columnList,
-    backgroundColor: const Color(0xffFF95B5),
-    headerBorder: false,
+    backgroundColor: Color(0xffF799BB),
+    headerBorder: true,
+    headerBorderColor: Colors.black,
+    style: GoogleFonts.montserrat(
+      color: Colors.white,
+      fontSize: 12,
+    )
   );
 }
 
-// Function to update the status in the database
-Future<void> updateStatus(String id, String newStatus) async {
-  try {
-    final response = await Supabase.instance.client
-        .from('budgets')
-        .update({'status': newStatus})
-        .eq('id', id);
+List<Map<String, dynamic>> dummyList = [
+  {
+    "item": "Venue",
+    "category": "Venue",
+    "estimatedCost": 5000000,
+    "actualCost": 4500000,
+    "paymentStatus": "DP",
+  },
+  {
+    "item": "Catering",
+    "category": "Catering",
+    "estimatedCost": 10000000,
+    "actualCost": 11000000,
+    "paymentStatus": "Paid",
+  },
+  {
+    "item": "Decoration",
+    "category": "Decoration",
+    "estimatedCost": 3000000,
+    "actualCost": 2800000,
+    "paymentStatus": "Pending",
+  },
+];
 
-    if (response.error != null) {
-      throw Exception('Failed to update status: ${response.error!.message}');
-    }
-  } catch (e) {
-    print('Error updating status: $e');
-    throw Exception('Failed to update status');
-  }
+int calculateDifference(int estimatedCost, int actualCost) {
+  return estimatedCost - actualCost;
 }
 
-// Function to fetch data from the database
-Future<List<RowWidgetModel>> fetchData() async {
-  final response = await Supabase.instance.client
-      .from('budgets')
-      .select('id, title, amount, description, status, attachment');
+
+  
+
+List<RowWidgetModel> getBudgetTableData({
+  required BuildContext context,
+  required double effectiveScale,
+  Function(Map<String, dynamic>)? onEdit,
+  Function(Map<String, dynamic>)? onDuplicate,
+  Function(Map<String, dynamic>)? onDelete,
+}) {
+  final columnWidgetModel = getColumnList(effectiveScale);
 
   List<RowWidgetModel> rows = [];
 
-  for (var item in response) {
+  for (var item in dummyList) {
+    // Hitung difference
+    final estimatedCost = item['estimatedCost'] as int;
+    final actualCost = item['actualCost'] as int;
+    final difference = calculateDifference(estimatedCost, actualCost);
+
     rows.add(
       RowWidgetModel(
         rowFieldList: [
+          // Item Name
           RowFieldWidgetModel(
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
             columnHeaderModel: columnWidgetModel.columnsList[0],
-            value: item['title'] ?? '',
+            value: item['item'],
           ),
+          // Category
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
-            value: currencyFormatter.format(item['amount'] ?? 0),
-            
+            value: item['category'],
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            )
           ),
+          // Estimated Cost (dengan format currency)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
-            value: item['description'] ?? '',
+            value: currencyFormatter.format(estimatedCost),
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            )
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[3],
-            value: statusOptions.firstWhere(
-              (status) => status.label == (item['status'] ?? 'Unpaid'),
-              orElse: () => statusOptions[1], // Default to 'Unpaid'
-            ),
-            dropDownOptionsList: statusOptions,
-            onDropDownValueChange: (newValue, rowFieldModel) async {
-              if (newValue != null) {
-                try {
-                  await updateStatus(item['id'], newValue.label);
-                  rowFieldModel.value = newValue; // Update the field value locally
-                } catch (e) {
-                  print('Error updating status: $e');
-                }
-              }
-            },
+            value: currencyFormatter.format(actualCost),
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            )
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[4],
-            value: item['attachment'] ?? '',
+            value: difference
           ),
-          RowFieldWidgetModel(
+          // Payment Status
+           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
-            value: const Icon(Icons.more_vert),
+            value: paymentStatus.firstWhere(
+              (opt) => opt.label == item['paymentStatus'], 
+              orElse: () => paymentStatus[0],
+            ),
+            dropDownOptionsList: paymentStatus,
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
+            onDropDownValueChange: (newValue, rowField) {
+              rowField.value = newValue!;
+            },
           ),
+
+          // More actions
+          RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[6], 
+            value: moreButton(
+              item, 
+              context, 
+              effectiveScale,
+              onEdit: onEdit,
+              onDuplicate: onDuplicate,
+              onDelete: onDelete,
+            )
+          )
         ],
       ),
     );
-   print('Rendered amount: ${currencyFormatter.format(item['amount'] ?? 0)}');
   }
+
   return rows;
+}
+
+// More button 
+Widget moreButton(
+  Map<String, dynamic> item, 
+  BuildContext context, 
+  double effectiveScale, {
+  Function(Map<String, dynamic>)? onEdit,
+  Function(Map<String, dynamic>)? onDuplicate,
+  Function(Map<String, dynamic>)? onDelete,
+}) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      IconButton(
+        icon: FaIcon(
+          FontAwesomeIcons.pen, 
+          size: 12 * effectiveScale, 
+          color: Colors.black
+        ),
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints(),
+        onPressed: () {
+          if (onEdit != null) {
+            onEdit(item);
+          } else {
+            print('Edit item: ${item['item']}');
+          }
+        },
+      ),
+      SizedBox(width: 8 * effectiveScale),
+      IconButton(
+        icon: FaIcon(
+          FontAwesomeIcons.copy, 
+          size: 12 * effectiveScale, 
+          color: Colors.black
+        ),
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints(),
+        onPressed: () {
+          if (onDuplicate != null) {
+            onDuplicate(item);
+          } else {
+            print('Duplicate item: ${item['item']}');
+          }
+        },
+      ),
+      SizedBox(width: 8 * effectiveScale),
+      IconButton(
+        icon: FaIcon(
+          FontAwesomeIcons.trash, 
+          size: 12 * effectiveScale, 
+          color: Color(0xffDE6060)
+        ),
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints(),
+        onPressed: () {
+          if (onDelete != null) {
+            onDelete(item);
+          } else {
+            print('Delete item: ${item['item']}');
+          }
+        },
+      ),
+    ],
+  );
 }

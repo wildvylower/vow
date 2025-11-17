@@ -43,6 +43,17 @@ class invoicesState extends State<invoices>{
   }
 
   @override
+  void dispose() {
+    recepient.dispose();
+    invoiceNumber.dispose();
+    amount.dispose();
+    subtotal.dispose();
+    tax.dispose();
+    itemDescription.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 

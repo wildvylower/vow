@@ -35,6 +35,15 @@ class BudgetsState extends State<Budgets>{
   }
 
   @override
+  void dispose() {
+    itemName.dispose();
+    estimatedCost.dispose();
+    actualCost.dispose();
+    emailController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 

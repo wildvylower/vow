@@ -29,6 +29,13 @@ class overviewState extends State<Overview>{
     eventDetails2 = TextEditingController();
     }
 
+    @override
+    void dispose() {
+      eventDetails1.dispose();
+      eventDetails2.dispose();
+      super.dispose();
+    }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;

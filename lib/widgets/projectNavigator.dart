@@ -62,6 +62,16 @@ class ProjectState extends State<Projectnavigator> {
   emailController = TextEditingController();
   phoneController = PhoneController(initialValue: PhoneNumber(isoCode: IsoCode.ID, nsn: ''));
 }
+  @override
+  void dispose() {
+    projectNameController.dispose();
+    clientNameController1.dispose();
+    clientNameController2.dispose();
+    emailController.dispose();
+    phoneController.dispose();
+
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

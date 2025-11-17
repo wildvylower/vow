@@ -69,6 +69,20 @@ class BudgetState extends State<Budgetnavigator> {
   }
 
   @override
+  void dispose() {
+    itemName.dispose();
+    estimatedCost.dispose();
+    actualCost.dispose();
+    recepient.dispose();
+    invoiceNumber.dispose();
+    amount.dispose();
+    subtotal.dispose();
+    tax.dispose();
+    itemDescription.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 

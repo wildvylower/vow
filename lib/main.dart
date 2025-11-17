@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 // Update path to include Screen folder
-import 'package:vow_web/widgets/sidebar.dart';
+import 'package:vow_web/Screen/login.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -36,7 +36,7 @@ class MyApp extends StatelessWidget {
   
       ),
       
-      home: Sidebar(),
+      home: Login(),
     );
   }
 }

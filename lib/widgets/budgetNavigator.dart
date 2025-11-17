@@ -3,7 +3,6 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:date_field/date_field.dart';
 import 'package:intl/intl.dart'; 
-import 'package:phone_form_field/phone_form_field.dart';
 import 'package:vow_web/Screen/project detail/budget/budgetDetails.dart';
 import 'package:vow_web/Screen/project detail/budget/invoice.dart';
 import 'package:vow_web/widgets/addButton.dart';
@@ -36,7 +35,7 @@ class BudgetState extends State<Budgetnavigator> {
 
   final List<Widget> budgetDetails = [
     Budgets(),
-    invoice(),
+    invoices(),
   ];
   // List screen project detail
   final List<Map<String, dynamic>> _navItems = [
@@ -47,8 +46,13 @@ class BudgetState extends State<Budgetnavigator> {
   late TextEditingController itemName;
   late TextEditingController estimatedCost;
   late TextEditingController actualCost;
-  late TextEditingController emailController;
-  late PhoneController phoneController;
+  late TextEditingController recepient;
+  late TextEditingController invoiceNumber;
+  late TextEditingController amount;
+  late TextEditingController subtotal;
+  late TextEditingController tax;
+  late TextEditingController itemDescription;
+
 
   @override
   void initState() {
@@ -56,17 +60,17 @@ class BudgetState extends State<Budgetnavigator> {
   itemName = TextEditingController();
   estimatedCost = TextEditingController();
   actualCost = TextEditingController();
-  emailController = TextEditingController();
-  phoneController = PhoneController(initialValue: PhoneNumber(isoCode: IsoCode.ID, nsn: ''));
+  recepient = TextEditingController();
+  invoiceNumber = TextEditingController();
+  amount = TextEditingController();
+  subtotal = TextEditingController();
+  tax = TextEditingController();
+  itemDescription = TextEditingController();
   }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-    
-    // Responsive padding
-    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -240,6 +244,13 @@ class BudgetState extends State<Budgetnavigator> {
               context: context,
               barrierDismissible: true,
               builder: (context) => addBudget(scale, isMobile),
+            );
+          }
+          else{
+            showDialog(
+              context: context,
+              barrierDismissible: true,
+              builder: (context) => addInvoice(scale, isMobile),
             );
           }
         },
@@ -467,9 +478,9 @@ class BudgetState extends State<Budgetnavigator> {
                                             borderRadius: BorderRadius.circular(10),
                                           ),
                                           itemBuilder: (context) => [
-                                            statusMenuItem('To Do', budgetStatus.DP, setDialogState),
-                                            statusMenuItem('In Progress', budgetStatus.paid, setDialogState),
-                                            statusMenuItem('Completed', budgetStatus.pending, setDialogState),
+                                            statusMenuItem('DP', budgetStatus.DP, setDialogState),
+                                            statusMenuItem('Paid', budgetStatus.paid, setDialogState),
+                                            statusMenuItem('Pending', budgetStatus.pending, setDialogState),
                                           ],
                                           child: Container(
                                             padding: EdgeInsets.symmetric(
@@ -790,5 +801,536 @@ class BudgetState extends State<Budgetnavigator> {
 
   );
 }
+
+Widget addInvoice(double scale, bool isMobile){
+    final effectiveScale = isMobile ? 1.0 : scale;
+    
+    return StatefulBuilder(
+      builder: (context, setDialogState) {
+        return Dialog(
+          insetPadding: isMobile 
+              ? EdgeInsets.zero 
+              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Container(
+            padding: EdgeInsets.all(20 * effectiveScale),
+            width: isMobile ? double.infinity : 600 * scale,
+            height: isMobile ? double.infinity : null,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: isMobile 
+                  ? BorderRadius.zero 
+                  : BorderRadius.circular(20),
+            ),
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Text(
+                      'Create New Invoice',
+                      style: TextStyle(
+                        fontSize: 16 * effectiveScale,
+                        color: Colors.black,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 30),
+                  
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'TO',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          TextFormField(
+                            controller: recepient,
+                            decoration: InputDecoration(
+                              hintText: 'Enter recepient name',
+                              hintStyle: TextStyle(
+                                fontSize: 14 * effectiveScale,
+                                color: Color(0xffCBC5CF),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              filled: true,
+                              fillColor: Color(0xffEFE8F3),
+                            ),
+                          ),
+                          SizedBox(height: 20),
+                          
+                          Text(
+                            'DATE ISSUED',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          DateTimeFormField(
+                          decoration: InputDecoration(
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide.none,
+                            ),
+                            filled: true,
+                            fillColor: Color(0xffEFE8F3),
+                            suffixIcon:  Icon(
+                              Icons.calendar_month_rounded,
+                              color: Color(0xffE673B2),
+                              size: 20 * effectiveScale,
+                            ),
+                          ),
+                          mode: DateTimeFieldPickerMode.date,
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                          initialPickerDateTime: DateTime.now().add(const Duration(days: 30)),
+                          dateFormat: DateFormat('dd MMMM yyyy'),
+                        ),
+
+                        SizedBox(height: 20),
+                          
+                        Text(
+                          'DUE DATE',
+                          style: TextStyle(
+                            fontSize: 14 * effectiveScale,
+                            color: Colors.black,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        DateTimeFormField(
+                        decoration: InputDecoration(
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide.none,
+                          ),
+                          filled: true,
+                          fillColor: Color(0xffEFE8F3),
+                          suffixIcon:  Icon(
+                            Icons.calendar_month_rounded,
+                            color: Color(0xffE673B2),
+                            size: 20 * effectiveScale,
+                          ),
+                        ),
+                        mode: DateTimeFieldPickerMode.date,
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                        initialPickerDateTime: DateTime.now().add(const Duration(days: 30)),
+                        dateFormat: DateFormat('dd MMMM yyyy'),
+                       ),
+
+                       SizedBox(height: 20),
+
+                       Text(
+                            'INVOICE NUMBER',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          TextFormField(
+                            controller: invoiceNumber,
+                            decoration: InputDecoration(
+                              hintText: 'Enter invoice number',
+                              hintStyle: TextStyle(
+                                fontSize: 14 * effectiveScale,
+                                color: Color(0xffCBC5CF),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              filled: true,
+                              fillColor: Color(0xffEFE8F3),
+                            ),
+                          ),
+                          SizedBox(height: 30),
+                          
+                        Center(
+                          child: Text(
+                            'Item Bills',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 20),
+
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ITEM DESCRIPTION',
+                                    style: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  SizedBox(height: 5),
+                                  TextFormField(
+                                  controller: itemDescription,
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter item description',
+                                    hintStyle: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Color(0xffCBC5CF),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    filled: true,
+                                    fillColor: Color(0xffEFE8F3),
+                                  ),
+                                ),
+                                  
+                                          
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: 20),
+
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'AMOUNT',
+                                    style: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  SizedBox(height: 5),
+                                  TextFormField(
+                                  controller: amount,
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter amount',
+                                    hintStyle: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Color(0xffCBC5CF),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    filled: true,
+                                    fillColor: Color(0xffEFE8F3),
+                                  ),
+                                ),
+                                  
+                                          
+                                ],
+                              ),
+                            ),
+
+                            SizedBox(width: 20),
+                            
+                            // STATUS DROPDOWN
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'PAYMENT STATUS',
+                                    style: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  SizedBox(height: 5),
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      color: Color(0xffEFE8F3),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: PopupMenuButton<budgetStatus>(
+                                      color: Colors.white,
+                                      offset: Offset(0, 40),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      itemBuilder: (context) => [
+                                        statusMenuItem('DP', budgetStatus.DP, setDialogState),
+                                        statusMenuItem('Paid', budgetStatus.paid, setDialogState),
+                                        statusMenuItem('Pending', budgetStatus.pending, setDialogState),
+                                      ],
+                                      child: Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 14,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              getStatusText(selectedBudgetStatus),
+                                              style: TextStyle(
+                                                fontSize: 14 * effectiveScale,
+                                                color: Colors.black,
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.arrow_drop_down,
+                                              color: Color(0xffCBC5CF),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                          SizedBox(height: 30),
+                          SizedBox(
+                            width: double.infinity,
+                            child:
+                          CustomButton(
+                            label: 'Add New',
+                            icon: FontAwesomeIcons.plus,
+                            onPressed: () {
+                              
+                            },
+                            scale: effectiveScale,
+                            isMobile: isMobile,
+                          ),
+                          ),
+
+                          SizedBox(height: 30),
+
+                        Center(
+                          child: Text(
+                            'Total',
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+
+                        SizedBox(height: 20),
+
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'SUBTOTAL',
+                                    style: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  SizedBox(height: 5),
+                                  TextFormField(
+                                  controller: itemDescription,
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter subtotal',
+                                    hintStyle: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Color(0xffCBC5CF),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    filled: true,
+                                    fillColor: Color(0xffEFE8F3),
+                                  ),
+                                ),
+                                  
+                                          
+                                ],
+                              ),
+                            ),
+                            SizedBox(width: 20),
+
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'TAX %',
+                                    style: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                  SizedBox(height: 5),
+                                  TextFormField(
+                                  controller: amount,
+                                  decoration: InputDecoration(
+                                    hintText: 'Enter tax',
+                                    hintStyle: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Color(0xffCBC5CF),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    filled: true,
+                                    fillColor: Color(0xffEFE8F3),
+                                  ),
+                                ),
+                                  
+                                          
+                                ],
+                              ),
+                            ),
+                           
+                          ],
+                        ),
+                        SizedBox(height: 20),
+                         Text(
+                          'FINAL TOTAL',
+                          style: TextStyle(
+                            fontSize: 14 * effectiveScale,
+                            color: Colors.black,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+
+                        Container(
+                          padding: EdgeInsets.all(14),
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: Color(0xffEFE8F3),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Rp 0', // nanti masukin function untuk hitung total 
+                            style: TextStyle(
+                              fontSize: 14 * effectiveScale,
+                              color: Colors.black,
+                            ),
+                          ),
+                        ),
+                      SizedBox(height: 30),
+
+                            // BUTTONS
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Color(0xffD5D4DF),
+                                    padding: isMobile
+                                        ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                        : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'CANCEL',
+                                    style: TextStyle(
+                                      fontSize: 12 * effectiveScale,
+                                      color: Color(0xff5E5757),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                ElevatedButton(
+                                  onPressed: () {
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Color(0xffE673B2),
+                                    padding: isMobile
+                                        ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+                                        : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'SAVE',
+                                    style: TextStyle(
+                                      fontSize: 12 * effectiveScale,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                )
+                            ],
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
 
 }

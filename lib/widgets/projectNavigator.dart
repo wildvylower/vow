@@ -4,8 +4,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/Screen/project detail/overview.dart';
 import 'package:vow_web/Screen/project detail/task.dart';
-import 'package:vow_web/Screen/project detail/vendorDocuments.dart';
 import 'package:vow_web/widgets/budgetNavigator.dart';
+import 'package:vow_web/widgets/vendorNavigator.dart';
 import 'package:vow_web/Screen/project detail/guidebook.dart';
 import 'package:date_field/date_field.dart';
 import 'package:intl/intl.dart'; 
@@ -35,7 +35,7 @@ class ProjectState extends State<Projectnavigator> {
     Overview(),
     Task(),
     Budgetnavigator(),
-    VendorDocs(),
+    Vendornavigator(),
     Guidebook(),
   ];
   // List screen project detail

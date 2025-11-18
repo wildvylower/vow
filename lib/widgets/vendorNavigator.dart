@@ -293,11 +293,40 @@ class VendorState extends State<Vendornavigator> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  
-                        ],
+                  Row(
+                    children: [
+                      searchBar(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: Color(0xffBCBCCB), width: 1),
+                        ),
+                        scaleFactor: effectiveScale,
+                        width: double.infinity,
                       ),
+
+                      SizedBox(width: 10,),
+
+                      filterButton(effectiveScale, isMobile)
+                    ],
+                  ),
+
+                  SizedBox(height: 10,),
+
+                  Text('Recents',
+                    style: TextStyle(
+                      fontSize: 14 * effectiveScale,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
+
+                  SizedBox(height: 10,),
+                  
+
+                ],
+            ),
+          ),
+        ),
                 
               );
       }

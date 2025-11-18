@@ -8,8 +8,9 @@ import 'package:google_fonts/google_fonts.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
-    url: 'https://ldsjjhshijwuomhqvlyv.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxkc2pqaHNoaWp3dW9taHF2bHl2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDcyMzQ3NjgsImV4cCI6MjA2MjgxMDc2OH0.8JssM746XJeNLXkkkUh4M-VfZ5uVXd8kSuWjzh9D57g',
+    url: 'https://hpzufhjbywxnkzcgjpsr.supabase.co',
+    anonKey:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU',
   );
   runApp(MyApp());
 }

@@ -6,6 +6,9 @@ import 'package:vow_web/widgets/header.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/widgets/addButton.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart'; 
+import 'package:date_field/date_field.dart';
 
 class Event extends StatefulWidget {
   const Event({super.key});
@@ -156,12 +159,22 @@ class _EventState extends State<Event> {
     label: 'New Project',
     icon: FontAwesomeIcons.plus,
     onPressed: () {
-      // Action untuk add project
+     // showDialog(
+       // context: context,
+       // builder: (context) => AddClientModal(
+         // projectId: projectData['id'], // Ambil dari data project
+         // existingName: projectData['client_name'], // Pre-fill jika ada
+         // existingEmail: projectData['client_email'], // Pre-fill jika ada
+      //  ),
+     // );
     },
     scale: scale,
     isMobile: isMobile,
   );
 }
+
+  
+
 }
 
 class GridItem extends StatefulWidget {
@@ -274,4 +287,341 @@ class _GridState extends State<GridItem> {
       },
     );
   }
+}
+
+class CreateProjectModal extends StatefulWidget {
+  const CreateProjectModal({super.key});
+
+  @override
+  State<CreateProjectModal> createState() => _CreateProjectModalState();
+}
+
+class _CreateProjectModalState extends State<CreateProjectModal> {
+  final _formKey = GlobalKey<FormState>();
+
+  // Controllers untuk Project
+  final _projectNameController = TextEditingController();
+  final _venueController = TextEditingController();
+  final _dateController = TextEditingController();
+
+  // Controllers untuk Client (Sekaligus Akun)
+  final _clientNameController = TextEditingController();
+  final _clientEmailController = TextEditingController();
+  final _clientPhoneController = TextEditingController();
+  final _clientPasswordController = TextEditingController(
+    text: 'vow12345',
+  ); // Default password
+
+  bool _isLoading = false;
+  DateTime? _selectedDate;
+
+  Future<void> _selectDate(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime.now(),
+      lastDate: DateTime(2101),
+    );
+    if (picked != null && picked != _selectedDate) {
+      setState(() {
+        _selectedDate = picked;
+        _dateController.text = DateFormat('yyyy-MM-dd').format(picked);
+      });
+    }
+  }
+
+  Future<void> _saveProjectAndClient() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    final supabase = Supabase.instance.client;
+
+    try {
+      // LANGKAH 1: Buat Akun Client dulu (Panggil RPC yang sudah kita buat)
+      // Fungsi ini membuat user di Auth & Profiles, lalu mengembalikan ID-nya
+      final newClientId = await supabase.rpc(
+        'create_client_account',
+        params: {
+          'email_input': _clientEmailController.text.trim(),
+          'password_input': _clientPasswordController.text.trim(),
+          'full_name_input': _clientNameController.text.trim(),
+        },
+      );
+
+      print("Client Account Created: $newClientId");
+
+      // LANGKAH 2: Buat Project Baru & Sambungkan ke Client tadi
+      await supabase.from('projects').insert({
+        'project_name': _projectNameController.text.trim(),
+        'venue_location': _venueController.text.trim(),
+        'event_date': _dateController.text.trim(),
+        // Data Client (Text)
+        'client_name': _clientNameController.text.trim(),
+        'client_email': _clientEmailController.text.trim(),
+        'client_phone': _clientPhoneController.text.trim(),
+        // Link ke Akun Client (Foreign Key)
+        'linked_client_id': newClientId,
+        // Link ke Pembuat (Manager yang sedang login)
+        'created_by': supabase.auth.currentUser?.id,
+        'status': 'on_going',
+      });
+
+      if (mounted) {
+        Navigator.pop(context, true); // Return true agar parent me-refresh list
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Project & Client Account Created Successfully!'),
+          ),
+        );
+      }
+    } catch (e) {
+      print("Error: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed: ${e.toString()}')));
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        
+        final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+        final containerWidth = constraints.maxWidth;
+        final scaleFactor = (containerWidth / 350).clamp(0.7, 1.0);
+          
+    return Dialog(
+      insetPadding: isMobile 
+          ? EdgeInsets.zero 
+          : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * scaleFactor),
+        width: isMobile ? double.infinity : 600 * scaleFactor,
+        height: isMobile ? double.infinity : null,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: isMobile 
+              ? BorderRadius.zero 
+              : BorderRadius.circular(20),
+        ),
+        child: SafeArea(
+          child : 
+            Column(
+              children: [
+                Text('Create New Project', 
+                  style: TextStyle(
+                    fontSize: 20 * scaleFactor,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+                SingleChildScrollView(
+                child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "PROJECT DETAILS",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 20),
+                    _buildLabel("PROJECT NAME", scaleFactor, isMobile),
+                    _buildTextField(
+                      _projectNameController,
+                      "Ex: Adam & Eve Wedding", scaleFactor, isMobile
+                    ),
+                    SizedBox(height: 20),
+                    _buildLabel("EVENT DATE", scaleFactor, isMobile),
+                    _buildDateFormField(scaleFactor, isMobile, initialDate: null, onChanged: (date) {
+                      setState(() {
+                       
+                      });
+                    }),
+                    SizedBox(height: 20),
+                    _buildLabel("VENUE LOCATION", scaleFactor, isMobile),
+                    _buildTextField(
+                      _venueController,
+                      "Ex: Gedung Serbaguna...", scaleFactor, isMobile
+                    ),
+                    SizedBox(height: 30),
+                    Text(
+                      "CLIENT ACCOUNT & CONTACT",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 20),
+                    _buildLabel("CLIENT NAME", scaleFactor, isMobile),
+                    _buildTextField(_clientNameController, "Full Name", scaleFactor, isMobile),
+
+                    _buildLabel("CLIENT EMAIL (For Login)", scaleFactor, isMobile),
+                    _buildTextField(
+                      _clientEmailController,
+                      "email@example.com", scaleFactor, isMobile
+                    ),
+
+                    _buildLabel("TEMPORARY PASSWORD", scaleFactor, isMobile),
+                    _buildTextField(
+                      _clientPasswordController,
+                      "Default: vow12345", scaleFactor, isMobile,
+                      isObscure: false,
+                    ), // Biar manager liat
+
+                    _buildLabel("PHONE NUMBER", scaleFactor, isMobile),
+                    _buildTextField(_clientPhoneController, "+62...", scaleFactor, isMobile), 
+
+                    SizedBox(height: 30 ),
+                    Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        "CANCEL",
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _saveProjectAndClient,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD9D9D9),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32,
+                          vertical: 20,
+                        ),
+                      ),
+                      child:
+                          _isLoading
+                              ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                              : const Text("CREATE PROJECT"),
+                    ),
+                  ],
+                ),
+                  ]
+                )
+                )
+
+            )
+              ],
+            )
+          )
+        
+        )
+      
+      );
+         }
+    );
+    
+  }
+
+  Widget _buildLabel(String text, double scaleFactor, bool isMobile) {
+    final effectiveScale = isMobile ? 1.0 : scaleFactor;
+    return Padding(
+      padding: EdgeInsets.only(bottom: 5, top: 10),
+      child: Text(
+        text,
+        style: TextStyle(color: Colors.black, fontSize: 12 * effectiveScale),
+      ),
+    );
+  }
+
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hint, double scaleFactor, bool isMobile, {
+    bool isObscure = false,
+    IconData? icon,
+  }) {
+    final effectiveScale = isMobile ? 1.0 : scaleFactor;
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xffEFE8F3),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: TextFormField(
+        controller: controller,
+        obscureText: isObscure,
+        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(
+            fontSize: 14 * effectiveScale,
+            color: Color(0xffCBC5CF),
+          ),
+          suffixIcon:
+              icon != null
+                  ? Icon(icon, size: 16 * effectiveScale, color: Colors.grey[700])
+                  : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 14,
+          ), 
+        ),
+      ),
+    );
+  }
+
+
+Widget _buildDateFormField(
+  double scaleFactor, 
+  bool isMobile,{
+  DateTime? initialDate, 
+  required Function(DateTime?) onChanged,
+}) {
+  final effectiveScale = isMobile ? 1.0 : scaleFactor;
+
+  return DateTimeFormField(
+    decoration: InputDecoration(
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      filled: true,
+      fillColor: const Color(0xffEFE8F3), 
+      suffixIcon: Icon(
+        Icons.calendar_month_rounded,
+        color: const Color(0xffE673B2), 
+        size: 20 * effectiveScale,
+      ),
+    
+    ),
+    
+    mode: DateTimeFieldPickerMode.date,
+    initialPickerDateTime: initialDate ?? DateTime.now().add(const Duration(days: 30)),
+    firstDate: DateTime.now(),
+    lastDate: DateTime.now().add(const Duration(days: 365)),
+    dateFormat: DateFormat('dd MMMM yyyy'),
+    onChanged: onChanged,
+    
+    
+    validator: (DateTime? dateTime) {
+      if (dateTime == null) {
+        return 'Please select a date';
+      }
+      return null;
+    },
+  );
+}
 }

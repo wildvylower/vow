@@ -69,7 +69,7 @@ class LoginState extends State<Login> {
 
         if (mounted) {
           // 4. Arahkan Berdasarkan Role
-          if (userRole == 'ManajemenWO') {
+          if (userRole == 'MANAJEMEN_WO') {
             // Masuk sebagai Admin
             Navigator.pushReplacement(
               context,
@@ -77,14 +77,20 @@ class LoginState extends State<Login> {
               // Nanti Sidebar bisa kita update biar terima parameter role
             );
           } else {
-            // Masuk sebagai Client
-            // Untuk sementara kita arahkan ke Sidebar juga, tapi nanti
-            // Sidebar akan menyembunyikan menu sensitif berdasarkan role ini.
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const Sidebar()),
-              // TODO: Kirim parameter role ke Sidebar: Sidebar(userRole: 'client')
-            );
+            // Di dalam fungsi _signIn(), bagian navigasi.
+            if (mounted) {
+              // Kirim userRole ke Sidebar
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder:
+                      (context) =>
+                          Sidebar(userRole: userRole), // <--- INI KUNCINYA
+                ),
+              );
+            }
+
+            /// TODO: Kirim parameter role ke Sidebar: Sidebar(userRole: 'client')
           }
         }
       }

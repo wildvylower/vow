@@ -1,37 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:vow_web/models/budgetTable.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
+import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+// Import model & widget bantuan
+import 'package:vow_web/models/budgetTable.dart';
+import 'package:vow_web/widgets/edit_budget_limit_dialog.dart';
 
 class Budgets extends StatefulWidget {
-  const Budgets({super.key});
+  final String projectId;
 
-  @override 
+  const Budgets({super.key, required this.projectId});
+
+  @override
   State<Budgets> createState() => BudgetsState();
 }
 
-enum category{venue, catering, decoration, others}
-enum paymentStatus{DP, paid, pending}
+enum Category { venue, catering, decoration, others }
 
-  
+enum PaymentStatus { DP, paid, pending }
 
-
-class BudgetsState extends State<Budgets>{
-  category selectedCategory = category.others;
-  paymentStatus selectedPaymentStatus = paymentStatus.DP;
+class BudgetsState extends State<Budgets> {
+  Category selectedCategory = Category.others;
+  PaymentStatus selectedPaymentStatus = PaymentStatus.DP;
 
   late TextEditingController itemName;
   late TextEditingController estimatedCost;
   late TextEditingController actualCost;
-  late TextEditingController emailController;
 
   @override
   void initState() {
-  super.initState();
-  itemName = TextEditingController();
-  estimatedCost = TextEditingController();
-  actualCost = TextEditingController();
-  emailController = TextEditingController();
+    super.initState();
+    itemName = TextEditingController();
+    estimatedCost = TextEditingController();
+    actualCost = TextEditingController();
   }
 
   @override
@@ -39,474 +43,200 @@ class BudgetsState extends State<Budgets>{
     itemName.dispose();
     estimatedCost.dispose();
     actualCost.dispose();
-    emailController.dispose();
     super.dispose();
   }
-
+  
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
-    return SizedBox(
-          width: double.infinity,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Hitung scale factor berdasarkan lebar available
-              final availableWidth = constraints.maxWidth;
-              final scaleFactor = isMobile 
-                  ? 1.0  // Full size untuk mobile
-                  : (availableWidth / 1200).clamp(0.75, 1.0);
-              return Container(
-                height: 900 * scaleFactor,
-                child: 
-                  Expanded(
-                    child: BudgetTable(scaleFactor, isMobile),
-                  )
+    return StreamBuilder(
+      stream: Supabase.instance.client
+          .from('projects')
+          .stream(primaryKey: ['id'])
+          .eq('id', widget.projectId),
+      builder: (context, snapshotProject) {
+        double limit = 100000000;
+        if (snapshotProject.hasData && snapshotProject.data!.isNotEmpty) {
+          limit = (snapshotProject.data!.first['total_budget_limit'] ?? 0).toDouble();
+        }
+
+        return StreamBuilder(
+          stream: Supabase.instance.client
+              .from('budgets')
+              .stream(primaryKey: ['id'])
+              .eq('project_id', widget.projectId)
+              .order('created_at'),
+          builder: (context, snapshotBudgets) {
+            double totalUsed = 0;
+            List<Map<String, dynamic>> budgetList = [];
+
+            if (snapshotBudgets.hasData) {
+              budgetList = snapshotBudgets.data!;
+              
+              // PENTING: Transform data dari Supabase ke format yang diharapkan
+              budgetList = budgetList.map((item) {
+                totalUsed += (item['actual_cost'] ?? 0);
                 
-              );
+                return {
+                  'id': item['id'],
+                  'item': item['item_name'] ?? '-',
+                  'category': item['description'] ?? '-',
+                  'estimatedCost': item['estimated_cost'] ?? 0,
+                  'actualCost': item['actual_cost'] ?? 0,
+                  'paymentStatus': item['status'] ?? 'pending', // Data dari Supabase (lowercase)
+                };
+              }).toList();
             }
-            )
-    );
-  }
 
-   Widget BudgetTable(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
-    
-    final columnModel = getColumnList(effectiveScale);
-    final rowData = getBudgetTableData(
-      context: context,
-      effectiveScale: effectiveScale,
-      onEdit: (item) {
-        showDialog(
-          context: context,
-             barrierDismissible: true,
-             builder: (context) {
-                return editBudget(scale, isMobile);
-             }
-       );
-      },
-      onDuplicate: (item) {
-        // Handle duplicate action
-        print('Duplicate: ${item['Budget']}');
-      },
-      onDelete: (item) {
-        // Handle delete action
-        print('Delete: ${item['Budget']}');
-      },
-    );
+            double percentage = limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0);
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        border: Border.all(color: Color(0xffA0A0A0), width: 1),
-        borderRadius: BorderRadius.circular(8),
-        color: Colors.white,
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: FlutterDataTable(
-        columnModel: columnModel,
-        headerHeight: 50,
-        tableDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        rowsData: rowData,
-        colors: RowColor(
-          color1: Colors.white,
-          color2: Colors.white
-        ),
-      ),
-    );
-  }
+            return SizedBox(
+              width: double.infinity,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final availableWidth = constraints.maxWidth;
+                  final scaleFactor = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
-  Widget editBudget(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-    
-    return StatefulBuilder(
-      builder: (context, setDialogState) {
-        return Dialog(
-          insetPadding: isMobile 
-              ? EdgeInsets.zero 
-              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: Container(
-            padding: EdgeInsets.all(20 * effectiveScale),
-            width: isMobile ? double.infinity : 600 * scale,
-            height: isMobile ? double.infinity : null,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: isMobile 
-                  ? BorderRadius.zero 
-                  : BorderRadius.circular(20),
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Text(
-                      'Add New Budget',
-                      style: TextStyle(
-                        fontSize: 16 * effectiveScale,
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 30),
-                  
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'ITEM NAME',
-                            style: TextStyle(
-                              fontSize: 14 * effectiveScale,
-                              color: Colors.black,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          TextFormField(
-                            controller: itemName,
-                            decoration: InputDecoration(
-                              hintText: 'Enter item name',
-                              hintStyle: TextStyle(
-                                fontSize: 14 * effectiveScale,
-                                color: Color(0xffCBC5CF),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              filled: true,
-                              fillColor: Color(0xffEFE8F3),
-                            ),
-                          ),
-                          SizedBox(height: 20),
-                          
-                          Text(
-                            'ESTIMATED COST',
-                            style: TextStyle(
-                              fontSize: 14 * effectiveScale,
-                              color: Colors.black,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          TextFormField(
-                            controller: estimatedCost,
-                            decoration: InputDecoration(
-                              hintText: 'Enter Estimated Cost',
-                              hintStyle: TextStyle(
-                                fontSize: 14 * effectiveScale,
-                                color: Color(0xffCBC5CF),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              filled: true,
-                              fillColor: Color(0xffEFE8F3),
-                            ),
-                          ),
-                              
-                          SizedBox(height: 20),
-                              
-                          Text(
-                            'ACTUAL COST',
-                            style: TextStyle(
-                              fontSize: 14 * effectiveScale,
-                              color: Colors.black,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          TextFormField(
-                              controller: actualCost,
-                              decoration: InputDecoration(
-                                hintText: 'Enter Actual Cost',
-                                hintStyle: TextStyle(
-                                  fontSize: 14 * effectiveScale,
-                                  color: Color(0xffCBC5CF),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                  borderSide: BorderSide.none,
-                                ),
-                                filled: true,
-                                fillColor: Color(0xffEFE8F3),
-                              ),
-                            ),
-
-                            SizedBox(height: 20),
-
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // CATEGORY DROPDOWN
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'CATEGORY',
-                                        style: TextStyle(
-                                          fontSize: 14 * effectiveScale,
-                                          color: Colors.black,
-                                        ),
-                                      ),
-                                      SizedBox(height: 5),
-                                      Container(
-                                        decoration: BoxDecoration(
-                                          color: Color(0xffEFE8F3),
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: PopupMenuButton<category>(
-                                          color: Colors.white,
-                                          offset: Offset(0, 40),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          itemBuilder: (context) => [
-                                            categoryMenu('Catering', category.catering, setDialogState),
-                                            categoryMenu('Decoration', category.decoration, setDialogState),
-                                            categoryMenu('Venue', category.venue, setDialogState),
-                                            categoryMenu('Others', category.others, setDialogState),
-                                          ],
-                                          child: Container(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 14,
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                              children: [
-                                                Text(
-                                                  getCategoryText(selectedCategory),
-                                                  style: TextStyle(
-                                                    fontSize: 14 * effectiveScale,
-                                                    color: Colors.black,
-                                                  ),
-                                                ),
-                                                Icon(
-                                                  Icons.arrow_drop_down,
-                                                  color: Color(0xffCBC5CF),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: 20),
-                                
-                                // STATUS DROPDOWN
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'PAYMENT STATUS',
-                                        style: TextStyle(
-                                          fontSize: 14 * effectiveScale,
-                                          color: Colors.black,
-                                        ),
-                                      ),
-                                      SizedBox(height: 5),
-                                      Container(
-                                        decoration: BoxDecoration(
-                                          color: Color(0xffEFE8F3),
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: PopupMenuButton<paymentStatus>(
-                                          color: Colors.white,
-                                          offset: Offset(0, 40),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          itemBuilder: (context) => [
-                                            statusMenuItem('To Do', paymentStatus.DP, setDialogState),
-                                            statusMenuItem('In Progress', paymentStatus.paid, setDialogState),
-                                            statusMenuItem('Completed', paymentStatus.pending, setDialogState),
-                                          ],
-                                          child: Container(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 14,
-                                            ),
-                                            child: Row(
-                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                              children: [
-                                                Text(
-                                                  getStatusText(selectedPaymentStatus),
-                                                  style: TextStyle(
-                                                    fontSize: 14 * effectiveScale,
-                                                    color: Colors.black,
-                                                  ),
-                                                ),
-                                                Icon(
-                                                  Icons.arrow_drop_down,
-                                                  color: Color(0xffCBC5CF),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 30),
-
-                            // BUTTONS
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Color(0xffD5D4DF),
-                                    padding: isMobile
-                                        ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                        : EdgeInsets.symmetric(
-                                            vertical: 20 * effectiveScale,
-                                            horizontal: 16 * effectiveScale,
-                                          ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5),
+                  return SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // --- BUDGET SUMMARY HEADER ---
+                        Container(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    "Budget Summary",
+                                    style: GoogleFonts.montserrat(
+                                      fontSize: 20 * scaleFactor,
+                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  child: Text(
-                                    'CANCEL',
-                                    style: TextStyle(
-                                      fontSize: 12 * effectiveScale,
-                                      color: Color(0xff5E5757),
+                                  const SizedBox(width: 10),
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.edit,
+                                      size: 20 * scaleFactor,
                                     ),
+                                    onPressed: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (context) => EditBudgetLimitDialog(
+                                          projectId: widget.projectId,
+                                          currentLimit: limit,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 15),
+
+                              Text(
+                                "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)} Used",
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 18 * scaleFactor,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: LinearProgressIndicator(
+                                  value: percentage,
+                                  minHeight: 20 * scaleFactor,
+                                  backgroundColor: Colors.grey[300],
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    percentage > 1.0
+                                        ? Colors.red
+                                        : const Color(0xffF799BB),
                                   ),
                                 ),
-                                SizedBox(width: 10),
-                                ElevatedButton(
-                                  onPressed: () {
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Color(0xffE673B2),
-                                    padding: isMobile
-                                        ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                        : EdgeInsets.symmetric(
-                                            vertical: 20 * effectiveScale,
-                                            horizontal: 16 * effectiveScale,
-                                          ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'SAVE',
-                                    style: TextStyle(
-                                      fontSize: 12 * effectiveScale,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                )
+                              ),
                             ],
-                          )
-                        ],
-                      ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+                        Container(
+                          height: 600 * scaleFactor,
+                          child: BudgetTable(scaleFactor, isMobile, budgetList),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
   }
 
-  PopupMenuItem<category> categoryMenu(
-    String title, 
-    category option, 
-    StateSetter setDialogState
+  Widget BudgetTable(
+    double scale,
+    bool isMobile,
+    List<Map<String, dynamic>> data,
   ) {
-    return PopupMenuItem<category>(
-      value: option,
-      child: Text(
-        title,
-        style: TextStyle(
-          color: Colors.black,
-          fontSize: 14,
-        ),
-      ),
-      onTap: () {
-        setDialogState(() {
-          selectedCategory = option;
-        });
+    final effectiveScale = isMobile ? 1.0 : scale;
+
+    // GUNAKAN fungsi getBudgetTableData() dari budgetTable.dart
+    // yang sudah handle konversi status dengan benar
+    List<RowWidgetModel> rows = getBudgetTableData(
+      context: context,
+      effectiveScale: effectiveScale,
+      budgetData: data, // Pass data dari Supabase
+      onEdit: (item) {
+        print('Edit item: ${item['item']}');
+        // TODO: Implementasi edit dialog
+      },
+      onDuplicate: (item) {
+        print('Duplicate item: ${item['item']}');
+        // TODO: Implementasi duplicate logic
+      },
+      onDelete: (item) async {
+        print('Delete item: ${item['item']}');
+        // TODO: Implementasi delete dengan Supabase
+        // await Supabase.instance.client
+        //   .from('budgets')
+        //   .delete()
+        //   .eq('id', item['id']);
       },
     );
-  }
 
-  PopupMenuItem<paymentStatus> statusMenuItem(
-    String title, 
-    paymentStatus option, 
-    StateSetter setDialogState
-  ) {
-    return PopupMenuItem<paymentStatus>(
-      value: option,
-      child: Text(
-        title,
-        style: TextStyle(
-          color: Colors.black,
-          fontSize: 14,
-        ),
+    final columnModel = getColumnList(effectiveScale);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.white,
       ),
-      onTap: () {
-        setDialogState(() {
-          selectedPaymentStatus = option;
-        });
-      },
+      clipBehavior: Clip.hardEdge,
+      child: Column(
+        children: [
+          Expanded(
+            child: FlutterDataTable(
+              columnModel: columnModel,
+              headerHeight: 50,
+              tableDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              rowsData: rows,
+              colors: RowColor(color1: Colors.white, color2: Colors.white),
+            ),
+          ),
+        ],
+      ),
     );
   }
-
-    String getCategoryText(category option) {
-    switch (option) {
-      case category.catering:
-        return 'Catering';
-      case category.decoration:
-        return 'Decoration';
-      case category.venue:
-        return 'Venue';
-      case category.others:
-        return 'Others';
-      
-    }
-  }
-
-  String getStatusText(paymentStatus option) {
-    switch (option) {
-      case paymentStatus.DP:
-        return 'DP';
-      case paymentStatus.paid:
-        return 'Paid';
-      case paymentStatus.pending:
-        return 'Pending';
-    }
-  }
-
-
 }

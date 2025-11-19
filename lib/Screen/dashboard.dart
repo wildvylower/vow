@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:super_bullet_list/bullet_list.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -9,8 +9,13 @@ import 'package:gap/gap.dart';
 
 class Dashboard extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
-  
-  const Dashboard({super.key, this.onNavigate});
+  final String userRole; // UPDATE: Terima parameter User Role
+
+  const Dashboard({
+    super.key,
+    this.onNavigate,
+    this.userRole = 'MANAJEMEN_WO', // Default value
+  });
 
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -18,6 +23,39 @@ class Dashboard extends StatefulWidget {
 
 class _DashboardState extends State<Dashboard> {
   String? dropdownValue;
+  List<Map<String, dynamic>> projectList = []; // Data project asli
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProjects(); // Ambil data project saat init
+  }
+
+  // Fungsi mengambil data project sesuai Role
+  Future<void> _fetchProjects() async {
+    final supabase = Supabase.instance.client;
+    try {
+      // RLS Database akan otomatis memfilter:
+      // Manager -> Lihat semua
+      // Client -> Lihat punya sendiri
+      final data = await supabase
+          .from('projects')
+          .select('id, project_name')
+          .order('created_at');
+
+      if (mounted) {
+        setState(() {
+          projectList = List<Map<String, dynamic>>.from(data);
+          // Auto-select project pertama jika ada
+          if (projectList.isNotEmpty && dropdownValue == null) {
+            dropdownValue = projectList[0]['id'];
+          }
+        });
+      }
+    } catch (e) {
+      print("Error fetching projects: $e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,60 +71,63 @@ class _DashboardState extends State<Dashboard> {
           children: [
             Header(),
             const SizedBox(height: 20),
-            
+
             Expanded(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    // Hitung scale factor berdasarkan lebar available
                     final availableWidth = constraints.maxWidth;
-                    final scaleFactor = isMobile 
-                        ? 1.0  // Full size untuk mobile
-                        : (availableWidth / 1200).clamp(0.75, 1.0);
-                    final mobileContainerWidth = isMobile ? constraints.maxWidth : null;
-                    
+                    final scaleFactor =
+                        isMobile
+                            ? 1.0
+                            : (availableWidth / 1200).clamp(0.75, 1.0);
+                    final mobileContainerWidth =
+                        isMobile ? constraints.maxWidth : null;
+
                     return SingleChildScrollView(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Header dengan Dashboard dan Dropdown
+                          // Header Dashboard & Dropdown Project
                           ResponsiveRowColumn(
-                            layout: isMobile
-                                ? ResponsiveRowColumnType.COLUMN
-                                : ResponsiveRowColumnType.ROW,
-                            rowMainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            layout:
+                                isMobile
+                                    ? ResponsiveRowColumnType.COLUMN
+                                    : ResponsiveRowColumnType.ROW,
+                            rowMainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
                             columnSpacing: 20,
                             rowSpacing: 10,
                             children: [
                               ResponsiveRowColumnItem(
                                 rowFlex: 1,
                                 child: Container(
-                                  width : double.infinity,
-                                  child: 
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      "Dashboard",
-                                      style:TextStyle(
-                                        fontSize: 28 * scaleFactor,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.black,
+                                  width: double.infinity,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "Dashboard",
+                                        style: TextStyle(
+                                          fontSize: 28 * scaleFactor,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.black,
+                                        ),
                                       ),
-                                    ),
-                                    SizedBox(height: 10 * scaleFactor),
-                                    Text(
-                                      "Welcome back, Sumbul!",
-                                      style:TextStyle(
-                                        fontSize: 16 * scaleFactor,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.black,
+                                      SizedBox(height: 10 * scaleFactor),
+                                      Text(
+                                        "Welcome back, ${widget.userRole == 'client' ? 'Client' : 'Manager'}!",
+                                        style: TextStyle(
+                                          fontSize: 16 * scaleFactor,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.black,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                                )
                               ),
                               ResponsiveRowColumnItem(
                                 child: Container(
@@ -99,20 +140,27 @@ class _DashboardState extends State<Dashboard> {
                                         vertical: 5 * scaleFactor,
                                       ),
                                       labelText: 'Select Event',
-                                      labelStyle: TextStyle(fontSize: 16 * scaleFactor),
+                                      labelStyle: TextStyle(
+                                        fontSize: 16 * scaleFactor,
+                                      ),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(5),
-                                        borderSide: BorderSide(color: Colors.grey),
+                                        borderSide: const BorderSide(
+                                          color: Colors.grey,
+                                        ),
                                       ),
                                       focusedBorder: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(5),
-                                        borderSide: BorderSide(color: Colors.grey),
+                                        borderSide: const BorderSide(
+                                          color: Colors.grey,
+                                        ),
                                       ),
                                     ),
                                     child: DropdownButtonHideUnderline(
-                                      child: DropdownButton(
+                                      child: DropdownButton<String>(
                                         value: dropdownValue,
                                         isExpanded: true,
+                                        hint: const Text("Loading..."),
                                         icon: FaIcon(
                                           FontAwesomeIcons.chevronDown,
                                           size: 14 * scaleFactor,
@@ -124,16 +172,19 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                         elevation: 2,
                                         dropdownColor: Colors.white,
-                                        items: [
-                                          DropdownMenuItem<String>(
-                                            value: 'Adam and Eve',
-                                            child: Text('Adam and Eve\'s Wedding'),
-                                          ),
-                                          DropdownMenuItem<String>(
-                                            value: 'John and Jane',
-                                            child: Text('John and Jane\'s Wedding'),
-                                          ),
-                                        ],
+                                        // ITEM DROPDOWN DARI DATABASE
+                                        items:
+                                            projectList.map<
+                                              DropdownMenuItem<String>
+                                            >((project) {
+                                              return DropdownMenuItem<String>(
+                                                value: project['id'],
+                                                child: Text(
+                                                  project['project_name'] ??
+                                                      'Untitled',
+                                                ),
+                                              );
+                                            }).toList(),
                                         onChanged: (value) {
                                           setState(() {
                                             dropdownValue = value;
@@ -150,9 +201,10 @@ class _DashboardState extends State<Dashboard> {
 
                           // Main Content Area
                           ResponsiveRowColumn(
-                            layout: isMobile
-                                ? ResponsiveRowColumnType.COLUMN
-                                : ResponsiveRowColumnType.ROW,
+                            layout:
+                                isMobile
+                                    ? ResponsiveRowColumnType.COLUMN
+                                    : ResponsiveRowColumnType.ROW,
                             rowMainAxisAlignment: MainAxisAlignment.start,
                             rowCrossAxisAlignment: CrossAxisAlignment.start,
                             columnSpacing: 10,
@@ -165,11 +217,14 @@ class _DashboardState extends State<Dashboard> {
                                   children: [
                                     // Row 1: Task Card + Book Venue
                                     ResponsiveRowColumn(
-                                      layout: isMobile
-                                          ? ResponsiveRowColumnType.COLUMN
-                                          : ResponsiveRowColumnType.ROW,
-                                      rowMainAxisAlignment: MainAxisAlignment.start,
-                                      rowCrossAxisAlignment: CrossAxisAlignment.start,
+                                      layout:
+                                          isMobile
+                                              ? ResponsiveRowColumnType.COLUMN
+                                              : ResponsiveRowColumnType.ROW,
+                                      rowMainAxisAlignment:
+                                          MainAxisAlignment.start,
+                                      rowCrossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       columnSpacing: 10,
                                       rowSpacing: 10,
                                       children: [
@@ -179,7 +234,10 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                         ResponsiveRowColumnItem(
                                           rowFlex: 2,
-                                          child: TaskList(scaleFactor, isMobile),
+                                          child: TaskList(
+                                            scaleFactor,
+                                            isMobile,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -187,11 +245,14 @@ class _DashboardState extends State<Dashboard> {
 
                                     // Row 2: Three Cards
                                     ResponsiveRowColumn(
-                                      layout: isMobile
-                                          ? ResponsiveRowColumnType.COLUMN
-                                          : ResponsiveRowColumnType.ROW,
-                                      rowMainAxisAlignment: MainAxisAlignment.start,
-                                      rowCrossAxisAlignment: CrossAxisAlignment.start,
+                                      layout:
+                                          isMobile
+                                              ? ResponsiveRowColumnType.COLUMN
+                                              : ResponsiveRowColumnType.ROW,
+                                      rowMainAxisAlignment:
+                                          MainAxisAlignment.start,
+                                      rowCrossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       columnSpacing: 10,
                                       rowSpacing: 10,
                                       children: [
@@ -211,16 +272,20 @@ class _DashboardState extends State<Dashboard> {
                                     ),
                                     SizedBox(height: 8 * scaleFactor),
 
-                                    // Row 3: Timeline Card
-                                    ResponsiveRowColumn(
-                                      layout: ResponsiveRowColumnType.ROW,
-                                      children: [
-                                        ResponsiveRowColumnItem(
-                                          rowFlex: 1,
-                                          child: Attention(scaleFactor, isMobile),
-                                        ),
-                                      ],
-                                    ),
+                                    // Row 3: Timeline Card (Sembunyikan jika Client, opsional)
+                                    if (widget.userRole == 'MANAJEMEN_WO')
+                                      ResponsiveRowColumn(
+                                        layout: ResponsiveRowColumnType.ROW,
+                                        children: [
+                                          ResponsiveRowColumnItem(
+                                            rowFlex: 1,
+                                            child: Attention(
+                                              scaleFactor,
+                                              isMobile,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                   ],
                                 ),
                               ),
@@ -232,7 +297,7 @@ class _DashboardState extends State<Dashboard> {
                               ),
                             ],
                           ),
-                          SizedBox(height: 20),
+                          const SizedBox(height: 20),
                         ],
                       ),
                     );
@@ -247,16 +312,15 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Widget Task(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale; //supaya kl di mobile gak terlalu kecil
+    final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
       constraints: BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
-        color: Color(0xff917492),
+        color: const Color(0xff917492),
         borderRadius: BorderRadius.circular(8),
       ),
       width: double.infinity,
-      
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -270,8 +334,8 @@ class _DashboardState extends State<Dashboard> {
           ),
           SizedBox(height: 3 * scale),
           Text(
-            '99',
-            style:TextStyle(
+            '99', // Nanti bisa diganti data real
+            style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -279,7 +343,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             "Project's Tasks",
-            style:TextStyle(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.white,
@@ -292,6 +356,46 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
+  Widget Details(double scale, bool isMobile) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return GestureDetector(
+      onTap: () {
+        if (dropdownValue != null) {
+          widget.onNavigate?.call(
+            Projectnavigator(selectedEvent: dropdownValue!),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Please select project first')),
+          );
+        }
+      },
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(16 * effectiveScale),
+        constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+        decoration: BoxDecoration(
+          color: const Color(0xffE673B2),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Go To Project Details',
+            style: TextStyle(
+              fontSize: 24 * scale,
+              fontWeight: FontWeight.w500,
+              color: Colors.white,
+            ),
+            textAlign: TextAlign.left,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget TaskList(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
@@ -300,7 +404,7 @@ class _DashboardState extends State<Dashboard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1),
+        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
       ),
       width: double.infinity,
       child: Column(
@@ -308,8 +412,8 @@ class _DashboardState extends State<Dashboard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'book venue',
-            style:TextStyle(
+            'Tugas yang belum selesai',
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.black,
@@ -329,7 +433,7 @@ class _DashboardState extends State<Dashboard> {
       padding: EdgeInsets.all(14 * effectiveScale),
       constraints: BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
-        color: Color(0xffDB6978),
+        color: const Color(0xffDB6978),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -339,15 +443,15 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             '!',
-            style:TextStyle(
+            style: TextStyle(
               fontSize: 24 * scale,
               fontWeight: FontWeight.bold,
-              color: Color(0xffA40000),
+              color: const Color(0xffA40000),
             ),
           ),
           Text(
-            '99',
-            style:TextStyle(
+            '1',
+            style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -355,7 +459,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             "Deadline Overdue",
-            style:TextStyle(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.white,
@@ -375,7 +479,7 @@ class _DashboardState extends State<Dashboard> {
       padding: EdgeInsets.all(14 * effectiveScale),
       constraints: BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
-        color: Color(0xffAF9FC1),
+        color: const Color(0xffAF9FC1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -391,8 +495,8 @@ class _DashboardState extends State<Dashboard> {
           ),
           SizedBox(height: 3 * scale),
           Text(
-            '99',
-            style:TextStyle(
+            '15',
+            style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
@@ -400,7 +504,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           Text(
             "D-Day",
-            style:TextStyle(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.white,
@@ -413,50 +517,6 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Details(double scale, bool isMobile) {
-  final effectiveScale = isMobile ? 1.0 : scale;
-  return GestureDetector(
-    onTap: () {
-      if (dropdownValue != null) {
-        // callback onNavigate dari Sidebar
-        widget.onNavigate?.call(
-          Projectnavigator(
-            selectedEvent: dropdownValue!,
-           
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Please select project')),
-        );
-      }
-    },
-    child: Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(16 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
-      decoration: BoxDecoration(
-        color: Color(0xffE673B2),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          'Go To Project Details',
-          style:TextStyle(
-            fontSize: 24 * scale,
-            fontWeight: FontWeight.w500,
-            color: Colors.white,
-          ),
-          textAlign: TextAlign.left,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ),
-  );
-}
-
   Widget Attention(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
@@ -466,7 +526,7 @@ class _DashboardState extends State<Dashboard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1),
+        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,7 +534,7 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             'Need Your Attention!',
-            style:TextStyle(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.black,
@@ -482,28 +542,21 @@ class _DashboardState extends State<Dashboard> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          Divider(color: Colors.grey, thickness: 1),
+          const Divider(color: Colors.grey, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
               child: SuperBulletList(
                 isOrdered: false,
-                separator: Gap(8 * scale), // Atur spacing di sini
+                separator: Gap(8 * scale),
                 items: [
                   Text(
                     'Book Venue - 12 days left',
-                    style:TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
+                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
                   ),
                   Text(
                     'Contact Vendor - 10 days left',
-                    style:TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
+                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
                   ),
-                  
                 ],
                 iconColor: Colors.black,
                 iconSize: 6 * scale,
@@ -515,7 +568,7 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
- Widget LatestActivity(double scale, bool isMobile) {
+  Widget LatestActivity(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
@@ -526,7 +579,7 @@ class _DashboardState extends State<Dashboard> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1),
+        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,7 +587,7 @@ class _DashboardState extends State<Dashboard> {
         children: [
           Text(
             'Latest Activity',
-            style:TextStyle(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.w500,
               color: Colors.black,
@@ -542,40 +595,24 @@ class _DashboardState extends State<Dashboard> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          Divider(color: Colors.grey, thickness: 1),
+          const Divider(color: Colors.grey, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
               child: SuperBulletList(
                 isOrdered: false,
-                separator: Gap(8 * scale), // Atur spacing di sini
+                separator: Gap(8 * scale),
                 items: [
                   Text(
                     'Completed task "Design Homepage"',
-                    style:TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
+                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
                   ),
                   Text(
                     'Added new member to Project Alpha',
-                    style:TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
+                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
                   ),
                   Text(
                     'Updated deadline for Project Beta',
-                    style:TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Commented on task "Fix Bug #123"',
-                    style:TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
+                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
                   ),
                 ],
                 iconColor: Colors.black,

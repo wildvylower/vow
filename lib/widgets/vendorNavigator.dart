@@ -374,7 +374,6 @@ class _addVendorState extends State<addVendor>{
                     SizedBox(width: 20),
                     addVendorButton(effectiveScale, widget.isMobile)
                   ],),
-
                       ],)
                     )
                   )

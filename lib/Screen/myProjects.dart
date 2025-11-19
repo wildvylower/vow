@@ -9,6 +9,7 @@ import 'package:vow_web/widgets/addButton.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
+import 'package:vow_web/widgets/projectNavigator.dart';
 
 class Event extends StatefulWidget {
   const Event({super.key});
@@ -22,12 +23,15 @@ enum filterOptions { all, ongoing, done, cancelled }
 class _EventState extends State<Event> {
   filterOptions selectedSort = filterOptions.all;
 
+  final _projectStream = Supabase.instance.client
+      .from('projects')
+      .stream(primaryKey: ['id'])
+      .order('created_at');
+
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
     final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-
-    // Responsive padding
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
@@ -37,12 +41,9 @@ class _EventState extends State<Event> {
           width: double.infinity,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Hitung scale factor berdasarkan lebar available
               final availableWidth = constraints.maxWidth;
               final scaleFactor =
-                  isMobile
-                      ? 1.0 // Full size untuk mobile
-                      : (availableWidth / 1200).clamp(0.75, 1.0);
+                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
               return Column(
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -86,32 +87,76 @@ class _EventState extends State<Event> {
                   ),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
 
-                  // Grid Projects
+                  // Grid Projects dengan StreamBuilder
                   Expanded(
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: horizontalPadding,
-                          right: horizontalPadding,
-                          bottom: 20,
-                        ),
-                        child: ResponsiveGridView.builder(
-                          physics: NeverScrollableScrollPhysics(),
-                          gridDelegate: ResponsiveGridDelegate(
-                            minCrossAxisExtent: isMobile ? 200 : 280,
-                            maxCrossAxisExtent: isMobile ? 350 : 500,
-                            mainAxisSpacing: 15,
-                            crossAxisSpacing: 15,
-                            childAspectRatio:
-                                isMobile ? 1.6 : (isTablet ? 2.0 : 2.3),
+                    child: StreamBuilder<List<Map<String, dynamic>>>(
+                      stream: _projectStream,
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Text('Error: ${snapshot.error}'),
+                          );
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+
+                        final projects = snapshot.data!;
+
+                        // Filter logika (Opsional, bisa dikembangkan nanti)
+                        final filteredProjects =
+                            projects.where((project) {
+                              if (selectedSort == filterOptions.all)
+                                return true;
+                              String status =
+                                  (project['status'] ?? '').toLowerCase();
+                              if (selectedSort == filterOptions.ongoing &&
+                                  status == 'on_going')
+                                return true;
+                              if (selectedSort == filterOptions.done &&
+                                  status == 'completed')
+                                return true;
+                              if (selectedSort == filterOptions.cancelled &&
+                                  status == 'cancelled')
+                                return true;
+                              return false;
+                            }).toList();
+
+                        if (filteredProjects.isEmpty) {
+                          return const Center(
+                            child: Text("No projects found."),
+                          );
+                        }
+
+                        return SingleChildScrollView(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              left: horizontalPadding,
+                              right: horizontalPadding,
+                              bottom: 20,
+                            ),
+                            child: ResponsiveGridView.builder(
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate: ResponsiveGridDelegate(
+                                minCrossAxisExtent: isMobile ? 200 : 280,
+                                maxCrossAxisExtent: isMobile ? 350 : 500,
+                                mainAxisSpacing: 15,
+                                crossAxisSpacing: 15,
+                                childAspectRatio:
+                                    isMobile ? 1.6 : (isTablet ? 2.0 : 2.3),
+                              ),
+                              shrinkWrap: true,
+                              itemCount: filteredProjects.length,
+                              itemBuilder: (context, index) {
+                                final project = filteredProjects[index];
+                                return GridItem(project: project);
+                              },
+                            ),
                           ),
-                          shrinkWrap: true,
-                          itemCount: 10, // Dummy data
-                          itemBuilder: (context, index) {
-                            return GridItem();
-                          },
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -161,13 +206,10 @@ class _EventState extends State<Event> {
       label: 'New Project',
       icon: FontAwesomeIcons.plus,
       onPressed: () async {
-        showDialog(
+        // Membuka Modal Create Project yang sudah Anda buat
+        await showDialog(
           context: context,
           builder: (context) => const CreateProjectModal(),
-          //  projectId: projectData['id'], // Ambil dari data project
-          //  existingName: projectData['client_name'], // Pre-fill jika ada
-          //  existingEmail: projectData['client_email'], // Pre-fill jika ada
-          // ),
         );
       },
       scale: scale,
@@ -176,117 +218,240 @@ class _EventState extends State<Event> {
   }
 }
 
-class GridItem extends StatefulWidget {
-  const GridItem({super.key});
+class GridItem extends StatelessWidget {
+  final Map<String, dynamic> project;
 
-  @override
-  State<GridItem> createState() => _GridState();
-}
+  const GridItem({super.key, required this.project});
 
-class _GridState extends State<GridItem> {
   @override
   Widget build(BuildContext context) {
+    // Ambil data dari map project
+    final String projectName = project['project_name'] ?? 'Untitled Project';
+    final String status = project['status'] ?? 'Unknown';
+    final String projectId = project['id'];
+
+    // Hitung Progress (Misal dari budget atau task - sementara dummy dulu)
+    // Nanti bisa diupdate dengan query tambahan jika perlu
+    final double progressValue = 0.7; // Contoh 70%
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Hitung scale factor berdasarkan lebar container
         final containerWidth = constraints.maxWidth;
         final scaleFactor = (containerWidth / 350).clamp(0.7, 1.0);
 
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x10000000),
-                spreadRadius: 0.3,
-                blurRadius: 5,
-                offset: Offset(1, 4),
+        return GestureDetector(
+          onTap: () {
+            // NAVIGASI KE DETAIL PROYEK
+            // Kita kirim ID Proyek ke ProjectNavigator
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder:
+                    (context) => Projectnavigator(selectedEvent: projectId),
               ),
-            ],
-          ),
-          padding: EdgeInsets.all(12 * scaleFactor),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: Image.asset(
-                      'images/profile.jpg',
-                      width: 40 * scaleFactor,
-                      height: 40 * scaleFactor,
-                      fit: BoxFit.cover,
+            );
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x10000000),
+                  spreadRadius: 0.3,
+                  blurRadius: 5,
+                  offset: Offset(1, 4),
+                ),
+              ],
+            ),
+            padding: EdgeInsets.all(12 * scaleFactor),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: Image.asset(
+                        'images/project.png', // Ganti icon default
+                        width: 40 * scaleFactor,
+                        height: 40 * scaleFactor,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
-                  SizedBox(width: 10 * scaleFactor),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Project Title',
-                          style: GoogleFonts.montserrat(
-                            fontSize: 14 * scaleFactor,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        SizedBox(height: 4 * scaleFactor),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6 * scaleFactor,
-                            vertical: 3 * scaleFactor,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Color(0xffEDEDED),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'On-going',
+                    SizedBox(width: 10 * scaleFactor),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            projectName,
                             style: GoogleFonts.montserrat(
-                              fontSize: 11 * scaleFactor,
+                              fontSize: 14 * scaleFactor,
+                              fontWeight: FontWeight.bold,
                             ),
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
+                          SizedBox(height: 4 * scaleFactor),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6 * scaleFactor,
+                              vertical: 3 * scaleFactor,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffEDEDED),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              status,
+                              style: GoogleFonts.montserrat(
+                                fontSize: 11 * scaleFactor,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 12 * scaleFactor),
-              Text(
-                'Progress',
-                style: GoogleFonts.montserrat(
-                  fontSize: 12 * scaleFactor,
-                  fontWeight: FontWeight.bold,
+                  ],
                 ),
-                maxLines: 1,
-              ),
-              SizedBox(height: 6 * scaleFactor),
-              LinearProgressBar(
-                maxSteps: 10,
-                currentStep: 7,
-                progressType: LinearProgressBar.progressTypeLinear,
-                progressColor: Color(0xff917492),
-                backgroundColor: Color(0xffEDEDED),
-                minHeight: 5 * scaleFactor,
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ],
+                SizedBox(height: 12 * scaleFactor),
+                Text(
+                  'Progress',
+                  style: GoogleFonts.montserrat(
+                    fontSize: 12 * scaleFactor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  maxLines: 1,
+                ),
+                SizedBox(height: 6 * scaleFactor),
+                LinearProgressBar(
+                  maxSteps: 100,
+                  currentStep: (progressValue * 100).toInt(),
+                  progressType: LinearProgressBar.progressTypeLinear,
+                  progressColor: const Color(0xff917492),
+                  backgroundColor: const Color(0xffEDEDED),
+                  minHeight: 5 * scaleFactor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ],
+            ),
           ),
         );
       },
     );
   }
 }
+
+// class _GridState extends State<GridItem> {
+//   @override
+//   Widget build(BuildContext context) {
+//     return LayoutBuilder(
+//       builder: (context, constraints) {
+//         // Hitung scale factor berdasarkan lebar container
+//         final containerWidth = constraints.maxWidth;
+//         final scaleFactor = (containerWidth / 350).clamp(0.7, 1.0);
+
+//         return Container(
+//           decoration: BoxDecoration(
+//             color: Colors.white,
+//             borderRadius: BorderRadius.circular(10),
+//             boxShadow: [
+//               BoxShadow(
+//                 color: Color(0x10000000),
+//                 spreadRadius: 0.3,
+//                 blurRadius: 5,
+//                 offset: Offset(1, 4),
+//               ),
+//             ],
+//           ),
+//           padding: EdgeInsets.all(12 * scaleFactor),
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             mainAxisAlignment: MainAxisAlignment.center,
+//             mainAxisSize: MainAxisSize.min,
+//             children: [
+//               Row(
+//                 crossAxisAlignment: CrossAxisAlignment.start,
+//                 children: [
+//                   ClipRRect(
+//                     borderRadius: BorderRadius.circular(5),
+//                     child: Image.asset(
+//                       'images/profile.jpg',
+//                       width: 40 * scaleFactor,
+//                       height: 40 * scaleFactor,
+//                       fit: BoxFit.cover,
+//                     ),
+//                   ),
+//                   SizedBox(width: 10 * scaleFactor),
+//                   Expanded(
+//                     child: Column(
+//                       crossAxisAlignment: CrossAxisAlignment.start,
+//                       mainAxisSize: MainAxisSize.min,
+//                       children: [
+//                         Text(
+//                           'Project Title',
+//                           style: GoogleFonts.montserrat(
+//                             fontSize: 14 * scaleFactor,
+//                             fontWeight: FontWeight.bold,
+//                           ),
+//                           maxLines: 1,
+//                           overflow: TextOverflow.ellipsis,
+//                         ),
+//                         SizedBox(height: 4 * scaleFactor),
+//                         Container(
+//                           padding: EdgeInsets.symmetric(
+//                             horizontal: 6 * scaleFactor,
+//                             vertical: 3 * scaleFactor,
+//                           ),
+//                           decoration: BoxDecoration(
+//                             color: Color(0xffEDEDED),
+//                             borderRadius: BorderRadius.circular(8),
+//                           ),
+//                           child: Text(
+//                             'On-going',
+//                             style: GoogleFonts.montserrat(
+//                               fontSize: 11 * scaleFactor,
+//                             ),
+//                             maxLines: 1,
+//                           ),
+//                         ),
+//                       ],
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               SizedBox(height: 12 * scaleFactor),
+//               Text(
+//                 'Progress',
+//                 style: GoogleFonts.montserrat(
+//                   fontSize: 12 * scaleFactor,
+//                   fontWeight: FontWeight.bold,
+//                 ),
+//                 maxLines: 1,
+//               ),
+//               SizedBox(height: 6 * scaleFactor),
+//               LinearProgressBar(
+//                 maxSteps: 10,
+//                 currentStep: 7,
+//                 progressType: LinearProgressBar.progressTypeLinear,
+//                 progressColor: Color(0xff917492),
+//                 backgroundColor: Color(0xffEDEDED),
+//                 minHeight: 5 * scaleFactor,
+//                 borderRadius: BorderRadius.circular(10),
+//               ),
+//             ],
+//           ),
+//         );
+//       },
+//     );
+//   }
+// }
 
 class CreateProjectModal extends StatefulWidget {
   const CreateProjectModal({super.key});

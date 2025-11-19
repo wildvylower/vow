@@ -80,7 +80,7 @@ class ProjectState extends State<Projectnavigator> {
       case 2:
         return Budgetnavigator(projectId: projectId); // Sudah fix
       case 3:
-        return Vendornavigator();
+        return Vendornavigator(projectId: projectId);
       case 4:
         return Guidebook();
       default:

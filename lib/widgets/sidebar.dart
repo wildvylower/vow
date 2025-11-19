@@ -7,9 +7,11 @@ import 'package:vow_web/Screen/vendors.dart';
 import 'package:vow_web/Screen/activeTask.dart';
 import 'package:vow_web/Screen/guidebook.dart';
 import 'package:vow_web/Screen/myProjects.dart';
-import 'package:vow_web/Screen/login.dart'; // Import Login untuk logout
+import 'package:vow_web/Screen/login.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:vow_web/Screen/report.dart';
+import 'package:vow_web/Screen/settings/settings_screen.dart';
 
 class Sidebar extends StatefulWidget {
   final String userRole; // Tambahan parameter Role
@@ -70,7 +72,9 @@ class _SidebarState extends State<Sidebar> {
 
   // Mendapatkan screen berdasarkan index
   Widget _getScreen() {
-    if (_customScreen != null) return _customScreen!;
+    if (_customScreen != null) {
+      return _customScreen!;
+    }
 
     switch (active_index) {
       case 0:
@@ -79,15 +83,15 @@ class _SidebarState extends State<Sidebar> {
           userRole: widget.userRole,
         );
       case 1:
-        return Event(); // My Projects (Nanti difilter otomatis oleh RLS database)
+        return Event();
       case 2:
-        return Progress(); // Task
+        return Progress();
       case 3:
         return Vendors();
       case 4:
-        return Guidebook(); // Report diganti Guidebook sementara atau halaman kosong
+        return const ReportPage(); // <--- (Halaman Report)
       case 5:
-        return Container(); // Settings placeholder
+        return const SettingsScreen(); // <--- (Halaman Settings)
       default:
         return Dashboard(
           onNavigate: navigateToScreen,

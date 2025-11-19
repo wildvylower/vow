@@ -22,11 +22,6 @@ class VendorState extends State<Vendor>{
       width: double.infinity,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Hitung scale factor berdasarkan lebar available
-          final availableWidth = constraints.maxWidth;
-          final scaleFactor = isMobile 
-              ? 1.0  // Full size untuk mobile
-              : (availableWidth / 1200).clamp(0.75, 1.0);
           return Column(
             children: [
               SingleChildScrollView(
@@ -115,7 +110,7 @@ class _GridState extends State<GridItem> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '14 Days Left',
+                        'category',
                         style:TextStyle(
                           color: Colors.white,
                           fontSize: 14 * scaleFactor,

@@ -17,38 +17,22 @@ class documentsState extends State<documents>{
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-    
-    // Responsive padding
-    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return SizedBox(
       width: double.infinity,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Hitung scale factor berdasarkan lebar available
-          final availableWidth = constraints.maxWidth;
-          final scaleFactor = isMobile 
-              ? 1.0  // Full size untuk mobile
-              : (availableWidth / 1200).clamp(0.75, 1.0);
           return Column(
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: horizontalPadding,
-                      right: horizontalPadding,
-                      bottom: 20,
-                    ),
+              SingleChildScrollView(
                     child: ResponsiveGridView.builder(
                       physics: NeverScrollableScrollPhysics(),
                       gridDelegate: ResponsiveGridDelegate(
-                        minCrossAxisExtent: isMobile ? 200 : 280,
-                        maxCrossAxisExtent: isMobile ? 350 : 500,
+                        minCrossAxisExtent: isMobile ? 200 : 360,
+                        maxCrossAxisExtent: isMobile ? 360 : 500,
                         mainAxisSpacing: 15,
                         crossAxisSpacing: 15,
-                        childAspectRatio: isMobile ? 1.6 : (isTablet ? 2.0 : 2.3),
+                        childAspectRatio: isMobile ? 1.7 : 1.8,
                       ),
                       shrinkWrap: true,
                       itemCount: 10, // Dummy data
@@ -57,9 +41,9 @@ class documentsState extends State<documents>{
                       },
                     ),
                   ),
-                ),
-              ),
-            ],
+            ]
+              
+            
           );
         }
         )
@@ -126,7 +110,7 @@ class _GridState extends State<GridItem> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '14 Days Left',
+                        'category',
                         style:TextStyle(
                           color: Colors.white,
                           fontSize: 14 * scaleFactor,
@@ -134,7 +118,7 @@ class _GridState extends State<GridItem> {
                         maxLines: 1,
                       ),
                     ),
-
+                    SizedBox(width: 20),
                     GestureDetector(
                       onTap: (){},
                       child: FaIcon(FontAwesomeIcons.ellipsis, size: 14 * scaleFactor,),
@@ -170,7 +154,7 @@ class _GridState extends State<GridItem> {
                     onTap: (){},
                     child: FaIcon(FontAwesomeIcons.whatsapp, size: 16 * scaleFactor, color: Color(0xFF25D366),),
                   ),
-
+                  SizedBox(width: 10),
                   GestureDetector(
                     onTap: (){},
                     child: FaIcon(FontAwesomeIcons.envelope, size: 16 * scaleFactor, color: Colors.blue,),

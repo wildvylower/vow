@@ -26,13 +26,13 @@ class _DocumentsPageState extends State<DocumentsPage> {
           // Cek apakah ada dokumen
           final hasDocuments = dummyDocuments.isNotEmpty;
           
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start, // Rata kiri untuk konten
-            children: [
-              const SizedBox(height: 20),
-
-              // Bagian Header/Pesan (jika tidak ada dokumen)
-              if (!hasDocuments)
+          // JIKA TIDAK ADA DOKUMEN
+          if (!hasDocuments) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 20),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: Text(
@@ -41,36 +41,29 @@ class _DocumentsPageState extends State<DocumentsPage> {
                     style: GoogleFonts.montserrat(color: Colors.grey),
                   ),
                 ),
+              ],
+            );
+          }
+          
+          // JIKA ADA DOKUMEN
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(15),
+            child: ResponsiveGridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               
-              if (!hasDocuments)
-                const SizedBox(height: 20),
-
-              // Bagian GridView (jika ada dokumen)
-              if (hasDocuments)
-                Expanded( // PENTING: Gunakan Expanded untuk mengisi sisa ruang
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 15), // Padding horizontal untuk grid
-                    child: ResponsiveGridView.builder(
-                      // PENTING: Gunakan shrinkWrap & NeverScrollableScrollPhysics saat di dalam SingleChildScrollView
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      
-                      gridDelegate: ResponsiveGridDelegate(
-                        // Atur min/maxCrossAxisExtent agar lebih responsif
-                        minCrossAxisExtent: isMobile ? 250 : 360, 
-                        maxCrossAxisExtent: 400, // Menjaga lebar maksimum item grid
-                        mainAxisSpacing: 15,
-                        crossAxisSpacing: 15,
-                        childAspectRatio: isMobile ? 1.7 : 1.8,
-                      ),
-                      itemCount: dummyDocuments.length, // Ganti dengan total data Anda
-                      itemBuilder: (context, index) {
-                        return const GridItem(); // Widget item grid Anda
-                      },
-                    ),
-                  ),
-                ),
-            ],
+              gridDelegate: ResponsiveGridDelegate(
+                minCrossAxisExtent: isMobile ? 250 : 360, 
+                maxCrossAxisExtent: 400,
+                mainAxisSpacing: 15,
+                crossAxisSpacing: 15,
+                childAspectRatio: isMobile ? 1.7 : 1.8,
+              ),
+              itemCount: dummyDocuments.length,
+              itemBuilder: (context, index) {
+                return const GridItem();
+              },
+            ),
           );
         },
       ),
@@ -90,9 +83,7 @@ class _GridState extends State<GridItem> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Hitung scale factor berdasarkan lebar container
         final containerWidth = constraints.maxWidth;
-        // Gunakan nilai 400 sebagai referensi lebar desktop (sesuai maxCrossAxisExtent)
         final scaleFactor = (containerWidth / 400).clamp(0.7, 1.0); 
         
         return Container(
@@ -108,11 +99,11 @@ class _GridState extends State<GridItem> {
               ),
             ],
           ),
-          padding: EdgeInsets.all(16 * scaleFactor), // Padding yang lebih konsisten
+          padding: EdgeInsets.all(16 * scaleFactor),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween, // Jaga jarak antara baris atas dan bawah
-            mainAxisSize: MainAxisSize.max, // Mengisi tinggi maksimum item grid
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.max,
             children: [
               // BARIS ATAS (Nama Dokumen, Kategori, Menu)
               Row(
@@ -120,13 +111,13 @@ class _GridState extends State<GridItem> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Document Name Example', // Ganti dengan data nyata
+                      'Document Name Example',
                       style: TextStyle(
                         fontSize: 16 * scaleFactor,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF333333),
                       ),
-                      maxLines: 2, // Batasi jumlah baris
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -153,7 +144,9 @@ class _GridState extends State<GridItem> {
                   
                   // Tombol More (Ellipsis)
                   GestureDetector(
-                    onTap: (){},
+                    onTap: () {
+                      // TODO: Show menu options
+                    },
                     child: FaIcon(
                       FontAwesomeIcons.ellipsis, 
                       size: 14 * scaleFactor,
@@ -169,21 +162,24 @@ class _GridState extends State<GridItem> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Contact Person : name',
+                  Text(
+                    'Contact Person : name',
                     style: TextStyle(
                       fontSize: 14 * scaleFactor,
                       color: const Color(0xFF666666),
                     ),
                   ),
                   SizedBox(height: 5 * scaleFactor),
-                  Text('Telephome/Whats-app : 08123456789',
+                  Text(
+                    'Telephone/WhatsApp : 08123456789',
                     style: TextStyle(
                       fontSize: 14 * scaleFactor,
                       color: const Color(0xFF666666),
                     ),
                   ),
                   SizedBox(height: 5 * scaleFactor),
-                  Text('Email : emailemail',
+                  Text(
+                    'Email : emailemail',
                     style: TextStyle(
                       fontSize: 14 * scaleFactor,
                       color: const Color(0xFF666666),
@@ -198,7 +194,9 @@ class _GridState extends State<GridItem> {
               Row(
                 children: [
                   GestureDetector(
-                    onTap: (){},
+                    onTap: () {
+                      // TODO: Open WhatsApp
+                    },
                     child: FaIcon(
                       FontAwesomeIcons.whatsapp, 
                       size: 16 * scaleFactor, 
@@ -207,7 +205,9 @@ class _GridState extends State<GridItem> {
                   ),
                   SizedBox(width: 15 * scaleFactor),
                   GestureDetector(
-                    onTap: (){},
+                    onTap: () {
+                      // TODO: Open Email
+                    },
                     child: FaIcon(
                       FontAwesomeIcons.envelope, 
                       size: 16 * scaleFactor, 

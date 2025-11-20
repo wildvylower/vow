@@ -9,10 +9,11 @@ import 'package:vow_web/widgets/addButton.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/widgets/searchBar.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class Vendornavigator extends StatefulWidget {
-  
-  const Vendornavigator({super.key});
+  final String projectId;
+  const Vendornavigator({super.key, required this.projectId});
 
   @override
   State<Vendornavigator> createState() => VendorState();
@@ -48,16 +49,24 @@ class VendorState extends State<Vendornavigator> {
   filterVendor selectedCategory = filterVendor.noFilter; 
   int Vendor_index = 0;
 
-  final List<Widget> VendorDetails = [
-    
-    DocumentsPage(),
-    VendorPage(),
-  ];
+  
   // List screen project detail
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Project Documents', 'index': 0},
     {'title': 'Selected Vendors', 'index': 1},
   ];
+
+ Widget _buildContent() {
+    switch (Vendor_index) {
+      case 0:
+        return DocumentsPage(projectId: widget.projectId);
+      case 1:
+        return VendorPage(projectId: widget.projectId);
+      default:
+        return Container();
+    }
+  }
+  
 
   late TextEditingController itemName;
   late TextEditingController estimatedCost;
@@ -169,7 +178,7 @@ class VendorState extends State<Vendornavigator> {
                 
                 SizedBox(height: 20,),
                 // Content area (tambahkan konten sesuai index)
-                VendorDetails[Vendor_index]
+                _buildContent(),
                     
                 
                 
@@ -226,24 +235,16 @@ class VendorState extends State<Vendornavigator> {
 
   Widget filterButton(double scale, bool isMobile) {
       return FilterDropdown<filterVendor>(
-        selectedValue: selectedCategory,
-        scale: scale,
-        isMobile: isMobile,
-        getDisplayText: getFilterText,
-        options: const [
-          FilterOption(label: 'No Filter', value: filterVendor.noFilter),
-          FilterOption(label: 'Catering', value: filterVendor.catering),
-          FilterOption(label: 'Venue', value: filterVendor.venue),
-          FilterOption(label: 'Decoration', value: filterVendor.decoration),
-          FilterOption(label: 'Others', value: filterVendor.others),
-
-        ],
-        onChanged: (value) {
-          setState(() {
-            selectedCategory = value;
-          });
-        },
-      );
+      selectedValue: selectedCategory,
+      scale: scale,
+      isMobile: isMobile,
+      getDisplayText: (opt) => 'Filter: ${opt.name.toUpperCase()}',
+      options:
+          filterVendor.values
+              .map((e) => FilterOption(label: e.name, value: e))
+              .toList(),
+      onChanged: (value) => setState(() => selectedCategory = value),
+    );
     }
 
     Widget addButton(double scale, bool isMobile, int Vendor_index) {
@@ -258,7 +259,7 @@ class VendorState extends State<Vendornavigator> {
             showDialog(
               context: context,
               barrierDismissible: true,
-              builder: (context) => addVendor(scaleFactor: scale, isMobile: isMobile),
+              builder: (context) => addVendor(scaleFactor: scale, isMobile: isMobile, projectId: widget.projectId),
             );
           }
           else{
@@ -280,149 +281,260 @@ class VendorState extends State<Vendornavigator> {
 class addVendor extends StatefulWidget{
   final double scaleFactor; 
   final bool isMobile;
-  const addVendor({super.key, required this.isMobile, required this.scaleFactor});
+  final String projectId;
+  const addVendor({super.key, required this.isMobile, required this.scaleFactor, required this.projectId});
 
   @override
   State<addVendor> createState() => _addVendorState();
 }
 
 class _addVendorState extends State<addVendor>{
+  String? selectedVendorId;
+  List<Map<String, dynamic>> availableVendors = [];
+  bool isLoading = true;
   filterVendor selectedCategory = filterVendor.noFilter; 
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchGlobalVendors();
+  }
+
+  Future<void> _fetchGlobalVendors() async {
+    try {
+      final res = await Supabase.instance.client
+          .from('vendors')
+          .select('id, name, category');
+      if (mounted) {
+        setState(() {
+          availableVendors = List<Map<String, dynamic>>.from(res);
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      print(e);
+    }
+  }
+
+  Future<void> _save() async {
+    if (selectedVendorId == null) return;
+    try {
+      await Supabase.instance.client.from('project_vendors').insert({
+        'project_id': widget.projectId,
+        'vendor_id': selectedVendorId,
+      });
+      if (mounted) {
+        Navigator.pop(context, true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Vendor added to project!")),
+        );
+      }
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+    }
+  }
+
   @override
   Widget build(BuildContext context){
     final effectiveScale = widget.isMobile ? 1.0 : widget.scaleFactor;
+    
     return Dialog(
-          insetPadding: widget.isMobile 
-              ? EdgeInsets.zero 
-              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: Container(
-            padding: EdgeInsets.all(20 * effectiveScale),
-            width: widget.isMobile ? double.infinity : 600 * widget.scaleFactor,
-            height: widget.isMobile ? double.infinity : null,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: widget.isMobile 
-                  ? BorderRadius.zero 
-                  : BorderRadius.circular(20),
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      insetPadding: widget.isMobile 
+          ? EdgeInsets.zero 
+          : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * effectiveScale),
+        width: widget.isMobile ? double.infinity : 600 * widget.scaleFactor,
+        height: widget.isMobile ? double.infinity : null,
+        constraints: widget.isMobile 
+            ? null 
+            : BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: widget.isMobile 
+              ? BorderRadius.zero 
+              : BorderRadius.circular(20),
+        ),
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min, // PENTING: Gunakan min
+            children: [
+              // HEADER - Search & Filter (Fixed di atas)
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      searchBar(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: Color(0xffBCBCCB), width: 1),
-                        ),
-                        scaleFactor: effectiveScale,
-                        width: double.infinity,
-                      ),
-
-                      SizedBox(width: 10,),
-
-                      filterButton(effectiveScale, widget.isMobile)
-                    ],
-                  ),
-
-                  SizedBox(height: 10,),
                   Expanded(
-                    child: SingleChildScrollView(
-                      child : Column(children: [
-                        Text('Recents',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      fontWeight: FontWeight.bold,
+                    child: searchBar(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: Color(0xffBCBCCB), width: 1),
+                      ),
+                      scaleFactor: effectiveScale,
                     ),
                   ),
-
-                  SizedBox(height: 10,),
-                  
-                  Row(
-                    children: [
-                      Expanded(
-                        child: 
-                        Text('vendor name',
-                          style: TextStyle(
-                            fontSize: 16 * effectiveScale,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      SizedBox(width: 10,),
-
-                      Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 6 * effectiveScale,
-                        vertical: 3 * effectiveScale,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Color(0xffE673B2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'category',
-                        style:TextStyle(
-                          color: Colors.white,
-                          fontSize: 14 * effectiveScale,
-                        ),
-                        maxLines: 1,
-                      ),
-                    ),
-                    SizedBox(width: 20),
-                    addVendorButton(effectiveScale, widget.isMobile)
-                  ],),
-                      ],)
-                    )
-                  )
-                  
+                  SizedBox(width: 10),
+                  filterButton(effectiveScale, widget.isMobile)
                 ],
-            ),
+              ),
+
+              SizedBox(height: 20 * effectiveScale),
+
+              // CONTENT - Scrollable List
+              Expanded(
+                child: isLoading
+                    ? Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Section Title
+                            Text(
+                              'Recent Vendors',
+                              style: TextStyle(
+                                fontSize: 14 * effectiveScale,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: 10 * effectiveScale),
+
+                            // Vendor List
+                            ...availableVendors.map((vendor) {
+                              // Filter berdasarkan kategori
+                              if (selectedCategory != filterVendor.noFilter) {
+                                final vendorCategory = vendor['category']?.toString().toLowerCase() ?? '';
+                                final filterText = getFilterText(selectedCategory).toLowerCase();
+                                
+                                if (filterText != 'no filter' && !vendorCategory.contains(filterText)) {
+                                  return SizedBox.shrink(); // Skip vendor yang tidak match
+                                }
+                              }
+
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: 10 * effectiveScale),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        vendor['name'] ?? 'Unnamed Vendor',
+                                        style: TextStyle(
+                                          fontSize: 16 * effectiveScale,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+
+                                    // Category Badge
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 6 * effectiveScale,
+                                        vertical: 3 * effectiveScale,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Color(0xffE673B2),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        vendor['category'] ?? 'Others',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14 * effectiveScale,
+                                        ),
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+
+                                    // Add Button
+                                    addVendorButton(
+                                      effectiveScale, 
+                                      widget.isMobile,
+                                      vendorId: vendor['id'],
+                                    )
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+
+                            // Empty state
+                            if (availableVendors.isEmpty)
+                              Padding(
+                                padding: EdgeInsets.symmetric(vertical: 40 * effectiveScale),
+                                child: Center(
+                                  child: Text(
+                                    'No vendors available',
+                                    style: TextStyle(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+              ),
+            ],
           ),
         ),
-                
-              );
+      ),
+    );
   }
 
   Widget filterButton(double scale, bool isMobile) {
-      return FilterDropdown<filterVendor>(
-        selectedValue: selectedCategory,
-        scale: scale,
-        isMobile: isMobile,
-        getDisplayText: getFilterText,
-        options: const [
-          FilterOption(label: 'No Filter', value: filterVendor.noFilter),
-          FilterOption(label: 'Catering', value: filterVendor.catering),
-          FilterOption(label: 'Venue', value: filterVendor.venue),
-          FilterOption(label: 'Decoration', value: filterVendor.decoration),
-          FilterOption(label: 'Others', value: filterVendor.others),
+    return FilterDropdown<filterVendor>(
+      selectedValue: selectedCategory,
+      scale: scale,
+      isMobile: isMobile,
+      getDisplayText: getFilterText,
+      options: const [
+        FilterOption(label: 'No Filter', value: filterVendor.noFilter),
+        FilterOption(label: 'Catering', value: filterVendor.catering),
+        FilterOption(label: 'Venue', value: filterVendor.venue),
+        FilterOption(label: 'Decoration', value: filterVendor.decoration),
+        FilterOption(label: 'Others', value: filterVendor.others),
+      ],
+      onChanged: (value) {
+        setState(() {
+          selectedCategory = value;
+        });
+      },
+    );
+  }
 
-        ],
-        onChanged: (value) {
-          setState(() {
-            selectedCategory = value;
-          });
-        },
-      );
+  Widget addVendorButton(double scale, bool isMobile, {required String vendorId}) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+
+    return CustomButton(
+      label: 'Add',
+      icon: FontAwesomeIcons.plus,
+      onPressed: () async {
+        setState(() {
+          selectedVendorId = vendorId;
+        });
+        await _save();
+      },
+      scale: effectiveScale,
+      isMobile: isMobile,
+    );
+  }
+
+  String getFilterText(filterVendor filter) {
+    switch (filter) {
+      case filterVendor.noFilter:
+        return 'No Filter';
+      case filterVendor.catering:
+        return 'Catering';
+      case filterVendor.venue:
+        return 'Venue';
+      case filterVendor.decoration:
+        return 'Decoration';
+      case filterVendor.others:
+        return 'Others';
     }
-
-    Widget addVendorButton(double scale, bool isMobile) {
-      final effectiveScale = isMobile ? 1.0 : scale;
-
-      return CustomButton(
-        label: 'Add',
-        icon: FontAwesomeIcons.plus,
-        onPressed: () {
-          // Aksi ketika tombol ditekan
-        },
-        scale: effectiveScale,
-        isMobile: isMobile,
-      );
-    }
-  
+  }
 }
-
-
-

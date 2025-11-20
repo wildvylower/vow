@@ -1,5 +1,3 @@
-//nanti ini diganti sama database ya
-
 import 'package:flutter/material.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
@@ -21,6 +19,41 @@ final List<CustomTableDropDownModel> paymentStatus = [
   CustomTableDropDownModel(label: "Paid"),
   CustomTableDropDownModel(label: "Pending"),
 ];
+
+// Helper function untuk normalize status dari Supabase
+String normalizeStatusFromSupabase(dynamic status) {
+  if (status == null) return "Pending";
+  
+  String statusStr = status.toString().toLowerCase().trim();
+  
+  // Map lowercase ke proper case
+  switch (statusStr) {
+    case 'dp':
+      return 'DP';
+    case 'paid':
+      return 'Paid';
+    case 'pending':
+      return 'Pending';
+    default:
+      return 'Pending'; // Default fallback
+  }
+}
+
+// Helper function untuk convert ke CustomTableDropDownModel
+CustomTableDropDownModel getPaymentStatusModel(dynamic status) {
+  final normalizedStatus = normalizeStatusFromSupabase(status);
+  
+  // Find matching dropdown option
+  try {
+    return paymentStatus.firstWhere(
+      (opt) => opt.label == normalizedStatus,
+      orElse: () => paymentStatus[2], // Default ke "Pending"
+    );
+  } catch (e) {
+    print('Error finding status model: $e');
+    return paymentStatus[2]; // Default ke "Pending"
+  }
+}
 
 // Function to define table columns
 ColumnWidgetModel getColumnList(double effectiveScale) {
@@ -122,12 +155,11 @@ int calculateDifference(int estimatedCost, int actualCost) {
   return estimatedCost - actualCost;
 }
 
-
-  
-
+// FUNGSI UTAMA - Dengan parameter budgetData
 List<RowWidgetModel> getBudgetTableData({
   required BuildContext context,
   required double effectiveScale,
+  List<Map<String, dynamic>>? budgetData, // PARAMETER BARU
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
   Function(Map<String, dynamic>)? onDelete,
@@ -136,72 +168,102 @@ List<RowWidgetModel> getBudgetTableData({
 
   List<RowWidgetModel> rows = [];
 
-  for (var item in dummyList) {
-    // Hitung difference
+  // Gunakan budgetData jika ada, jika tidak gunakan dummyList
+  final dataToUse = budgetData ?? dummyList;
+
+  for (var item in dataToUse) {
     final estimatedCost = item['estimatedCost'] as int;
     final actualCost = item['actualCost'] as int;
     final difference = calculateDifference(estimatedCost, actualCost);
 
+    // PENTING: Convert payment status menggunakan helper function
+    final selectedPaymentOption = getPaymentStatusModel(item['paymentStatus']);
+    
+    print('Processing item: ${item['item']}, status: ${item['paymentStatus']}, converted: ${selectedPaymentOption.label}');
+    
     rows.add(
       RowWidgetModel(
         rowFieldList: [
-          // Item Name
+          // Item Name (Index 0)
           RowFieldWidgetModel(
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
-            ),
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale),
             columnHeaderModel: columnWidgetModel.columnsList[0],
             value: item['item'],
           ),
-          // Category
+          // Category (Index 1)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
             value: item['category'],
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
-            )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale)
           ),
-          // Estimated Cost (dengan format currency)
+          // Estimated Cost (Index 2)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
             value: currencyFormatter.format(estimatedCost),
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
-            )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale)
           ),
+          // Actual Cost (Index 3)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[3],
             value: currencyFormatter.format(actualCost),
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
-            )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale)
           ),
+          // Difference (Index 4)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[4],
-            value: difference
-          ),
-          // Payment Status
-           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[5],
-            value: paymentStatus.firstWhere(
-              (opt) => opt.label == item['paymentStatus'], 
-              orElse: () => paymentStatus[0],
+            value: currencyFormatter.format(difference),
+            style: GoogleFonts.montserrat(
+              color: difference >= 0 ? Colors.green : Colors.red,
+              fontSize: 12 * effectiveScale,
+              fontWeight: FontWeight.bold
             ),
-            dropDownOptionsList: paymentStatus,
+          ),
+          
+          // Payment Status (Index 5) - Kolom Dropdown
+          RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[5],
+            
+            // GUNAKAN CustomTableDropDownModel yang sudah dikonversi
+            value: selectedPaymentOption, 
+            
+            // MENGIRIM LIST SEMUA PILIHAN:
+            dropDownOptionsList: paymentStatus, 
+
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
-            onDropDownValueChange: (newValue, rowField) {
-              rowField.value = newValue!;
+            onDropDownValueChange: (newValue, rowField) async {
+              if (newValue != null && newValue is CustomTableDropDownModel) {
+                // Perbarui nilai di baris secara lokal:
+                rowField.value = newValue;
+                
+                // Get status string untuk update ke Supabase
+                final statusString = newValue.label.toLowerCase();
+                
+                print('Status changed to: ${newValue.label} (DB value: $statusString)');
+                
+                // TODO: Update ke Supabase dengan lowercase
+                try {
+                  // Contoh update ke Supabase:
+                  // await Supabase.instance.client
+                  //   .from('budgets')
+                  //   .update({'status': statusString})
+                  //   .eq('id', item['id']);
+                  
+                  // Update item jika ada
+                  item['paymentStatus'] = newValue.label;
+                  
+                } catch (e) {
+                  print('Error updating status: $e');
+                  // Rollback jika gagal
+                  rowField.value = selectedPaymentOption;
+                }
+              }
             },
           ),
 
-          // More actions
+          // More actions (Index 6)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[6], 
             value: moreButton(

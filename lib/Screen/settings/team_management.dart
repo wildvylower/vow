@@ -13,8 +13,9 @@ class _TeamManagementPageState extends State<TeamManagementPage> {
   final _teamStream = Supabase.instance.client
       .from('profiles')
       .stream(primaryKey: ['id'])
-      .neq('role', 'client') // Jangan tampilkan client di sini
-      .order('created_at');
+      .neq('role', 'client')
+      // PERBAIKAN: Ganti 'created_at' (tidak ada) dengan 'full_name'
+      .order('full_name', ascending: true);
 
   // Fungsi Tambah Member
   Future<void> _addTeamMember(
@@ -69,23 +70,49 @@ class _TeamManagementPageState extends State<TeamManagementPage> {
           child: StreamBuilder<List<Map<String, dynamic>>>(
             stream: _teamStream,
             builder: (context, snapshot) {
-              if (!snapshot.hasData)
+              // PENANGANAN ERROR: Agar tidak loading selamanya jika ada masalah
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text("Error loading team: ${snapshot.error}"),
+                );
+              }
+
+              if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
+              }
+
               final users = snapshot.data!;
+
+              if (users.isEmpty) {
+                return const Center(child: Text("No team members found."));
+              }
 
               return ListView.builder(
                 itemCount: users.length,
                 itemBuilder: (context, index) {
                   final user = users[index];
-                  return ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.person)),
-                    title: Text(user['full_name'] ?? 'No Name'),
-                    subtitle: Text(user['role'] ?? '-'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () {
-                        // Tambahkan logika delete user jika perlu (butuh RPC admin juga)
-                      },
+                  return Card(
+                    // Pakai Card agar lebih rapi
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        child: Text(
+                          (user['full_name'] ?? 'U')[0].toUpperCase(),
+                        ), // Inisial Nama
+                      ),
+                      title: Text(user['full_name'] ?? 'No Name'),
+                      subtitle: Text("Role: ${user['role'] ?? '-'}"),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () {
+                          // Bisa ditambahkan fitur delete nanti
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Delete feature coming soon"),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   );
                 },
@@ -98,8 +125,23 @@ class _TeamManagementPageState extends State<TeamManagementPage> {
   }
 
   void _showAddDialog() {
-    // Implementasi Dialog Input (Nama, Email, Pass, Role)
-    // Panggil _addTeamMember saat Save.
-    // Gunakan kode dialog yang mirip dengan Add Client sebelumnya.
+    // ... Kode Dialog Add Member Anda (bisa gunakan template dialog sebelumnya) ...
+    // Untuk sementara bisa kosongkan atau copy dari dialog Add Client
+    showDialog(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            title: const Text("Add Team Member"),
+            content: const Text(
+              "Gunakan desain dialog 'Add New Team Member Modal.png' di sini.",
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text("Close"),
+              ),
+            ],
+          ),
+    );
   }
 }

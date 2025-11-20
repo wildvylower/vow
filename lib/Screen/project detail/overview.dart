@@ -5,1144 +5,1645 @@ import 'package:super_bullet_list/bullet_list.dart';
 import 'package:gap/gap.dart';
 import 'package:pie_chart/pie_chart.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:vow_web/widgets/searchBar.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import 'package:vow_web/widgets/edit_client_info_dialog.dart';
+import 'package:vow_web/widgets/edit_event_details_dialog.dart';
 
 class Overview extends StatefulWidget {
-  const Overview({super.key});
+  final String? projectId;
+  const Overview({super.key, this.projectId});
 
-  @override 
-  State<Overview> createState() => overviewState();
+  @override
+  State<Overview> createState() => _OverviewState();
 }
 
-class overviewState extends State<Overview>{
+class _OverviewState extends State<Overview> {
+  // --- FUNGSI FETCH ACTIVE TEAM (Unik dari Assignee Tugas) ---
+  Future<List<Map<String, dynamic>>> _fetchActiveTeam(
+    String projectId,
+    String creatorId,
+  ) async {
+    final supabase = Supabase.instance.client;
+    try {
+      // 1. Ambil semua assignee dari task di project ini
+      final tasks = await supabase
+          .from('tasks')
+          .select('assignee_id')
+          .eq('project_id', projectId);
 
-    
-    late TextEditingController eventDetails1;
-    late TextEditingController eventDetails2;
+      // 2. Kumpulkan ID unik (termasuk Creator/Manager)
+      final Set<String> userIds = {creatorId};
+      for (var t in tasks) {
+        // Pastikan ID tidak null sebelum ditambahkan
+        if (t['assignee_id'] != null) {
+          userIds.add(t['assignee_id'] as String);
+        }
+      }
 
-    @override
-    void initState() {
-    super.initState();
-    eventDetails1 = TextEditingController();
-    eventDetails2 = TextEditingController();
+      if (userIds.isEmpty) return [];
+
+      // 3. Ambil Detail Profil dari ID tersebut
+      // PERBAIKAN: Menggunakan .filter() sebagai pengganti .in_()
+      final profiles = await supabase
+          .from('profiles')
+          .select('id, full_name, role')
+          .filter('id', 'in', userIds.toList());
+
+      return List<Map<String, dynamic>>.from(profiles);
+    } catch (e) {
+      print("Error fetching team: $e");
+      return [];
     }
-
-    @override
-    void dispose() {
-      eventDetails1.dispose();
-      eventDetails2.dispose();
-      super.dispose();
-    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    
-    
 
-    return SizedBox(
-          width: double.infinity,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // Hitung scale factor berdasarkan lebar available
-              final availableWidth = constraints.maxWidth;
-              final scaleFactor = isMobile 
-                  ? 1.0  // Full size untuk mobile
-                  : (availableWidth / 1200).clamp(0.75, 1.0);
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    //supaya tinggi row sama
-                  IntrinsicHeight(
-                    child: ResponsiveRowColumn(
-                  layout: isMobile
-                      ? ResponsiveRowColumnType.COLUMN
-                      : ResponsiveRowColumnType.ROW,
-                  rowMainAxisAlignment: MainAxisAlignment.start,
-                  rowCrossAxisAlignment: CrossAxisAlignment.stretch,
-                  columnSpacing: 10,
-                  rowSpacing: 10,
-                  children: [
-                    //row atas
-                  ResponsiveRowColumnItem(
-                    rowFlex: 2,
-                    child: EventDetails(scaleFactor, isMobile)
-                    ),
-                  ResponsiveRowColumnItem(
-                    rowFlex: 3,
-                    child: ClientInfo(scaleFactor, isMobile)
-                    )
-                  ],
-                  ),
-                    ),
-                  
-                  SizedBox(height: 10,),
-                  // tengah
-                  IntrinsicHeight(
-                    child: 
-                    ResponsiveRowColumn(
-                    layout:  isMobile
-                      ? ResponsiveRowColumnType.COLUMN
-                      : ResponsiveRowColumnType.ROW,
-                    rowMainAxisAlignment: MainAxisAlignment.start,
-                    rowCrossAxisAlignment: CrossAxisAlignment.stretch,
-                    columnCrossAxisAlignment: CrossAxisAlignment.start,
+    if (widget.projectId == null) {
+      return const Center(child: Text("No project selected"));
+    }
+
+    return StreamBuilder(
+      stream: Supabase.instance.client
+          .from('projects')
+          .stream(primaryKey: ['id'])
+          .eq('id', widget.projectId!),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
+        if (snapshot.data!.isEmpty)
+          return const Center(child: Text("Data not found"));
+
+        final project = snapshot.data!.first;
+        final String creatorId = project['created_by'] ?? '';
+
+        return StreamBuilder(
+          stream: Supabase.instance.client
+              .from('budgets')
+              .stream(primaryKey: ['id'])
+              .eq('project_id', widget.projectId!),
+          builder: (context, budgetSnapshot) {
+            // Hitung Budget Logic
+            double totalUsed = 0;
+            if (budgetSnapshot.hasData) {
+              for (var item in budgetSnapshot.data!) {
+                totalUsed += (item['actual_cost'] ?? 0);
+              }
+            }
+            double limit = (project['total_budget_limit'] ?? 0).toDouble();
+            double percent =
+                limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0);
+
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // --- ROW 1: EVENT & CLIENT ---
+                  ResponsiveRowColumn(
+                    layout:
+                        isMobile
+                            ? ResponsiveRowColumnType.COLUMN
+                            : ResponsiveRowColumnType.ROW,
+                    rowCrossAxisAlignment: CrossAxisAlignment.start,
                     columnSpacing: 10,
-                    rowSpacing: 10,
+                    rowSpacing: 20,
                     children: [
                       ResponsiveRowColumnItem(
                         rowFlex: 1,
-                        child: Progres(scaleFactor, isMobile)),
+                        child: _buildCard(
+                          title: 'Event Details',
+                          imagePath: 'images/calendar.png',
+                          scaleFactor: isMobile ? 1.0 : 1.0,
+                          isMobile: isMobile,
+                          onEdit:
+                              () => showDialog(
+                                context: context,
+                                builder:
+                                    (_) => EditEventDetailsDialog(
+                                      projectData: project,
+                                    ),
+                              ),
+                          content: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildInfoRow(
+                                "Ceremony",
+                                "${project['ceremony_venue'] ?? '-'} \n${project['ceremony_time'] ?? '-'}",
+                              ),
+                              const SizedBox(height: 10),
+                              _buildInfoRow(
+                                "Reception",
+                                "${project['reception_venue'] ?? '-'} \n${project['reception_time'] ?? '-'}",
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       ResponsiveRowColumnItem(
-                        rowFlex: 2,
-                        child: budgetSummary(scaleFactor, isMobile),
-                      )
+                        rowFlex: 1,
+                        child: _buildCard(
+                          title: 'Client Information',
+                          imagePath: 'images/profile.jpg',
+                          scaleFactor: isMobile ? 1.0 : 1.0,
+                          isMobile: isMobile,
+                          onEdit:
+                              () => showDialog(
+                                context: context,
+                                builder:
+                                    (_) => EditClientInfoDialog(
+                                      projectData: project,
+                                    ),
+                              ),
+                          content: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildInfoRow(
+                                "Groom",
+                                "${project['groom_name'] ?? '-'} \nParents: ${project['groom_parents'] ?? '-'}",
+                              ),
+                              const SizedBox(height: 10),
+                              _buildInfoRow(
+                                "Bride",
+                                "${project['bride_name'] ?? '-'} \nParents: ${project['bride_parents'] ?? '-'}",
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
-                    
-                    ),
                   ),
 
-                  SizedBox(height: 10,),
-                  //latest activity
-                  latestActivity(scaleFactor, isMobile),
+                  const SizedBox(height: 20),
 
-                  SizedBox(height: 10,),
-                  //active team
-                  teamMember(scaleFactor, isMobile)
-                  
-                  
-                
-                ],)
-              );
-              
-            }
-            )
-    );
-  }
+                  // --- ROW 2: PROGRESS & BUDGET ---
+                  ResponsiveRowColumn(
+                    layout:
+                        isMobile
+                            ? ResponsiveRowColumnType.COLUMN
+                            : ResponsiveRowColumnType.ROW,
+                    rowCrossAxisAlignment: CrossAxisAlignment.start,
+                    columnSpacing: 10,
+                    rowSpacing: 20,
+                    children: [
+                      ResponsiveRowColumnItem(
+                        rowFlex: 1,
+                        child: _buildCard(
+                          title: 'Progress Summary',
+                          imagePath: 'images/task.png',
+                          scaleFactor: 1.0,
+                          isMobile: isMobile,
+                          content: SizedBox(
+                            height: 200,
+                            child: PieChart(
+                              dataMap: const {
+                                "Done": 5,
+                                "On-Progress": 3,
+                                "To-Do": 2,
+                              },
+                              colorList: const [
+                                Colors.green,
+                                Colors.orange,
+                                Colors.grey,
+                              ],
+                              chartType: ChartType.ring,
+                              legendOptions: const LegendOptions(
+                                legendPosition: LegendPosition.bottom,
+                              ),
+                              chartValuesOptions: const ChartValuesOptions(
+                                showChartValuesInPercentage: true,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      ResponsiveRowColumnItem(
+                        rowFlex: 1,
+                        child: _buildCard(
+                          title: 'Budget Summary',
+                          imagePath: 'images/report.png',
+                          scaleFactor: 1.0,
+                          isMobile: isMobile,
+                          content: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)}",
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  value: percent,
+                                  minHeight: 15,
+                                  backgroundColor: Colors.grey[200],
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    percent > 1.0
+                                        ? Colors.red
+                                        : const Color(0xffF799BB),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                "Used: ${(percent * 100).toStringAsFixed(1)}%",
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
 
-//event details
-  Widget EventDetails(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-    return Container(
-      padding: EdgeInsets.all(14 * effectiveScale),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
-      ),
-      width: double.infinity,
-      child: 
-      Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-        Row(children: [
-          Expanded(child: Text('Event Details',
-            style: TextStyle(
-                  fontSize: isMobile ? 12 : 14 * effectiveScale,
-                  fontWeight: FontWeight.bold,),
-                  overflow: TextOverflow.ellipsis,
-            ), 
-          ),
-          SizedBox(width: 10,),
-          GestureDetector(
-            onTap: (){
-              showDialog(
-              context: context,
-              barrierDismissible: true,
-              builder: (context) {
-                return popupEventDdetails(scale, isMobile);
-              },
+                  const SizedBox(height: 20),
+
+                  // --- ROW 3: LATEST ACTIVITY (100% Width) ---
+                  _buildLatestActivitySection(widget.projectId!, isMobile),
+
+                  const SizedBox(height: 20),
+
+                  // --- ROW 4: ACTIVE TEAM (100% Width) ---
+                  _buildActiveTeamSection(
+                    widget.projectId!,
+                    creatorId,
+                    isMobile,
+                  ),
+
+                  const SizedBox(height: 20),
+                ],
+              ),
             );
-            },
-            child: FaIcon(FontAwesomeIcons.pencil,
-            size: isMobile ? 12 : 14 * effectiveScale,)
-          )
-          
-        ],),
-        
-        SizedBox(height: 20),
-        Text('Pemberkatan :',
-          style: TextStyle(
-                  fontSize: isMobile ? 12 : 14 * effectiveScale,
-          ),    
-        ),
-        SizedBox(height: 8),
-        SuperBulletList(
-          isOrdered: false,
-          separator: SizedBox(height: 8 * scale),
-          items: [
-            Text(
-              'Gereja Pantekosta di Indonesia, Magelang',
-              style: TextStyle(
-                fontSize: 14 * scale,
-                color: Colors.black,
-              ),
-            ),
-            Text(
-              '18 Juni 2025 | 10:00 - 12:00',
-              style: TextStyle(
-                fontSize: 14 * scale,
-                color: Colors.black,
-              ),
-            ),
-            
-          ],
-          iconColor: Colors.black,
-          iconSize: 6 * scale,
-        ),
-      
-        SizedBox(height: 20),
-        Text('Resepsi :',
-          style: TextStyle(
-                  fontSize: isMobile ? 12 : 14 * effectiveScale,
-          ),    
-        ),
-        SizedBox(height: 8),
-        SuperBulletList(
-          isOrdered: false,
-          separator: SizedBox(height: 8 * scale),
-          items: [
-            Text(
-              'Gedung Serba Guna, Magelang',
-              style: TextStyle(
-                fontSize: 14 * scale,
-                color: Colors.black,
-              ),
-            ),
-            Text(
-              '18 Juni 2025 | 13:00 - 15:00',
-              style: TextStyle(
-                fontSize: 14 * scale,
-                color: Colors.black,
-              ),
-            ),
-            
-          ],
-          iconColor: Colors.black,
-          iconSize: 6 * scale,
-        ),
-      ]
-        )
-        
-      );
-  }
-
-  //client info
-  Widget ClientInfo (double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-    return Container(
-      padding: EdgeInsets.all(14 * effectiveScale),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
-      ),
-      width: double.infinity,
-      child: 
-        Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-        Row(children: [
-          Expanded(child: Text('Client Information',
-            style: TextStyle(
-                  fontSize: isMobile ? 12 : 14 * effectiveScale,
-                  fontWeight: FontWeight.bold,),
-                  overflow: TextOverflow.ellipsis,
-            ),),
-         
-          SizedBox(width: 10,),
-          FaIcon(FontAwesomeIcons.pencil,
-            size: isMobile ? 12 : 14 * effectiveScale,),
-          
-        ],),
-        SizedBox(height: 20),
-        Text('Mempelai Pria: Adam Adam \nAyah: Adam Ayah \nIbu: Adam Ibu \nAdik: Adam Adik',
-          style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,)
-        ),
-        SizedBox(height: 10),
-        Text('Mempelai Wanita: Eve Vev \nAyah: Vev Ayah \nIbu: Vev Ibu \nKakak: Eve Vev Eve \nAdik: Vev Eve',
-          style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,),
-        ),
-      ]
-      )
-      );
-  }
-
-
-Widget Progres(double scale, bool isMobile){
-  Map<String, double> dataMap = {
-    "Done": 60,
-    "On Progress": 30,
-    "To Do": 10,
-  };
-  final effectiveScale = isMobile ? 1.0 : scale;
-  return Container(
-    padding: EdgeInsets.all(14 * effectiveScale),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
-      ),
-      width: double.infinity,
-      child: 
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-        Text('Progress Summary',
-          style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,
-                fontWeight: FontWeight.bold,),
-                overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: 20),
-          SizedBox(height: 250,
-          child : PieChart(
-              dataMap: dataMap,
-              chartRadius: 180 * effectiveScale,
-              colorList: [
-                Color(0xffDDC1C1),
-                Color(0xffAF9FC1),
-                Color(0xffDB6978),
-              ],
-              initialAngleInDegree: 0,
-              chartType: ChartType.ring,
-              ringStrokeWidth: 30,
-              legendOptions: LegendOptions(
-                legendShape: BoxShape.circle,
-                legendPosition: LegendPosition.bottom,
-                showLegendsInRow: true,
-                legendTextStyle: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-              ),
-              chartValuesOptions: ChartValuesOptions(
-                showChartValues: false
-              ),
-            ),)
-          
-      ],)
-
-  );
-}
-
-//budget summary 
-Widget budgetSummary(double scale, bool isMobile){
-  final effectiveScale = isMobile ? 1.0 : scale;
-   /**untuk formating rupiah nnt kl udh disambungin database
-    * String formatCurrency(double value) {
-    final NumberFormat formatter = NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
+          },
+        );
+      },
     );
-    return formatter.format(value);
-  }**/
-  return Container(
-    padding: EdgeInsets.all(14 * effectiveScale),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
-      ),
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-        Text('Budget Summary',
-          style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,
-                fontWeight: FontWeight.bold,),
-                overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: 80,),
-        Center(
-          
-          child: Column(children: [
-          Text('Rp 80.000.000 / Rp 100.000.000',
-          style: TextStyle(
-                fontSize: isMobile ? 16 : 20 * effectiveScale,
-                fontWeight: FontWeight.bold,),
-                overflow: TextOverflow.ellipsis,
-          ),
-          LinearProgressBar(
-                maxSteps: 10,
-                currentStep: 7,
-                progressType: LinearProgressBar.progressTypeLinear,
-                progressColor: Color(0xff917492),
-                backgroundColor: Color(0xffEDEDED),
-                minHeight: 10 * effectiveScale,
-                borderRadius: BorderRadius.circular(10),
+  }
+
+  // --- WIDGET: LATEST ACTIVITY ---
+  Widget _buildLatestActivitySection(String projectId, bool isMobile) {
+    return StreamBuilder(
+      // Ambil 5 tugas terakhir yang diupdate
+      stream: Supabase.instance.client
+          .from('tasks')
+          .stream(primaryKey: ['id'])
+          .eq('project_id', projectId)
+          .order(
+            'updated_at',
+          ) // Descending diatur via sort di bawah karena stream limit terbatas
+          .limit(10),
+      builder: (context, snapshot) {
+        List<Widget> activityWidgets = [];
+
+        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          // Sorting manual karena Stream order kadang tricky
+          final tasks = snapshot.data!;
+          tasks.sort(
+            (a, b) => (b['updated_at'] ?? '').compareTo(a['updated_at'] ?? ''),
+          );
+
+          // Ambil 5 teratas
+          final recentTasks = tasks.take(5);
+
+          for (var task in recentTasks) {
+            // Format Waktu
+            final date = DateTime.parse(task['updated_at']);
+            final dateStr = DateFormat('dd MMM HH:mm').format(date);
+
+            activityWidgets.add(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8.0),
+                child: Text(
+                  "• Task '${task['title']}' status updated to '${task['status']}' ($dateStr)",
+                  style: GoogleFonts.montserrat(
+                    fontSize: 14,
+                    color: Colors.black87,
+                  ),
+                ),
               ),
-            
+            );
+          }
+        } else {
+          activityWidgets.add(
+            Text(
+              "No recent activity found.",
+              style: GoogleFonts.montserrat(color: Colors.grey),
+            ),
+          );
+        }
 
-          ],),
-          
-        )
-        ,
-        SizedBox(height: 60,),
-        Text('Total Estimasi',
-            style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-                overflow: TextOverflow.ellipsis,
+        return _buildCard(
+          title: "Latest Activity",
+          imagePath: 'images/task.png', // Pake icon task aja sementara
+          scaleFactor: 1.0,
+          isMobile: isMobile,
+          content: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            constraints: const BoxConstraints(
+              maxHeight: 150,
+            ), // Scrollable jika panjang
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: activityWidgets,
+              ),
+            ),
           ),
-            Text('Total Pengeluaran',
-            style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-                overflow: TextOverflow.ellipsis,
-          ),
-            Text('Sisa Anggaran',
-            style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale),
-                overflow: TextOverflow.ellipsis,
-          ),
-        ]
-      )
+        );
+      },
+    );
+  }
 
-  );
-}
+  // --- WIDGET: ACTIVE TEAM ---
+  Widget _buildActiveTeamSection(
+    String projectId,
+    String creatorId,
+    bool isMobile,
+  ) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _fetchActiveTeam(projectId, creatorId),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox(); // Loading silent
 
-Widget latestActivity(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-    return 
-    Container(
-      padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(
-        maxHeight: 200 * effectiveScale,
-      ),
+        final teamMembers = snapshot.data!;
+
+        return _buildCard(
+          title: "Active Team",
+          imagePath: 'images/profile.jpg', // Icon team
+          scaleFactor: 1.0,
+          isMobile: isMobile,
+          content: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children:
+                teamMembers.map((member) {
+                  return Chip(
+                    avatar: CircleAvatar(
+                      backgroundColor: const Color(0xffF799BB),
+                      child: Text(
+                        (member['full_name'] ?? 'U')[0].toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    label: Text(
+                      member['full_name'] ?? 'Unknown',
+                      style: GoogleFonts.montserrat(fontSize: 12),
+                    ),
+                    backgroundColor: const Color(0xffEFE8F3),
+                  );
+                }).toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  // --- HELPER: CARD BUILDER (Sama seperti sebelumnya) ---
+  Widget _buildCard({
+    required String title,
+    required String imagePath,
+    required double scaleFactor,
+    required bool isMobile,
+    required Widget content,
+    VoidCallback? onEdit,
+    Widget? extraAction,
+  }) {
+    return Container(
+      padding: EdgeInsets.all(20 * scaleFactor),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
-      width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Latest Activity',
-             style: TextStyle(
-                fontSize: isMobile ? 12 : 14 * effectiveScale,
-                fontWeight: FontWeight.bold,),
-                overflow: TextOverflow.ellipsis,
-          ),
-          Divider(color: Colors.grey, thickness: 1),
-          Expanded(
-            child: Scrollbar(
-              thumbVisibility: false,
-              child: SingleChildScrollView(
-              child: SuperBulletList(
-                isOrdered: false,
-                separator: Gap(8 * scale), 
-                items: [
-                  Text(
-                    'Completed task "Design Homepage"',
-                    style: TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  // Jika imagePath kosong/error, pakai Icon default
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: Image.asset(
+                      imagePath,
+                      width: 24 * scaleFactor,
+                      height: 24 * scaleFactor,
+                      errorBuilder:
+                          (c, e, s) => const Icon(Icons.info, size: 24),
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Text(
-                    'Added new member to Project Alpha',
-                    style: TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Updated deadline for Project Beta',
-                    style: TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Commented on task "Fix Bug #123"',
-                    style: TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Commented on task "Fix Bug #123"',
-                    style: TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'Commented on task "Fix Bug #123"',
-                    style: TextStyle(
-                      fontSize: 14 * scale,
-                      color: Colors.black,
+                    title,
+                    style: GoogleFonts.montserrat(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
-                iconColor: Colors.black,
-                iconSize: 6 * scale,
               ),
-            ),
-            
-            )
-             
-          ),
-        
-        ],
-      )
-    );
-}
-
-Widget teamMember(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-    return 
-    Container(
-      padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(
-        minHeight: 150 * effectiveScale,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xffA0A0A0), width: 1)
-      ),
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-          Expanded(child: Text('Active Team',
-            style: TextStyle(
-                  fontSize: isMobile ? 12 : 14 * effectiveScale,
-                  fontWeight: FontWeight.bold,),
-                  overflow: TextOverflow.ellipsis,
-            ), 
-          ),
-          SizedBox(width: 10,),
-          GestureDetector(
-            onTap: (){
-              showDialog(
-              context: context,
-              barrierDismissible: true,
-              builder: (context) {
-                return popupProjectTeam(scale, isMobile);
-              },
-            );
-            },
-            child: FaIcon(FontAwesomeIcons.pencil,
-            size: isMobile ? 12 : 14 * effectiveScale,),
-          )
-          
-        ],),
-          
-          Divider(color: Colors.grey, thickness: 1),
-           SuperBulletList(
-                isOrdered: false,
-                separator: Gap(8 * effectiveScale), 
-                items: [
-                  Text(
-                    'sumbul',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      color: Colors.black,
+              Row(
+                children: [
+                  if (extraAction != null) extraAction,
+                  if (onEdit != null)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.edit,
+                        size: 18,
+                        color: Colors.grey,
+                      ),
+                      onPressed: onEdit,
                     ),
-                  ),
-                  Text(
-                    'syahrul',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'sambal',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'joni',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'jini',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      color: Colors.black,
-                    ),
-                  ),
-                  Text(
-                    'jena',
-                    style: TextStyle(
-                      fontSize: 14 * effectiveScale,
-                      color: Colors.black,
-                    ),
-                  ),
                 ],
-                iconColor: Colors.black,
-                iconSize: 6 * effectiveScale,
               ),
-          
-          
-            
-        
+            ],
+          ),
+          const Divider(height: 20, color: Colors.grey),
+          content,
         ],
-      )
+      ),
     );
-}
+  }
 
-Widget popupEventDdetails(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-
-   return Dialog(
-    insetPadding: isMobile 
-        ? EdgeInsets.zero 
-        : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-    child: Container(
-      padding: EdgeInsets.all(20 * effectiveScale),
-      width: isMobile ? double.infinity : 600 * scale,
-      height: isMobile ? double.infinity : null,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: isMobile 
-            ? BorderRadius.zero 
-            : BorderRadius.circular(20),
-      ),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-             Center(
-                    child: Text(
-                      'Edit Event Details',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-               
-            
-            SizedBox(height: 30),
-            
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                      Expanded(
-                        child: Text(
-                      'PEMBERKATAN',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                      ),
-                    ),
-                        
-                        ),
-
-                      
-                       FaIcon(FontAwesomeIcons.pencil, size: 14 *effectiveScale,)
-                      
-                    ],),
-                    
-                    SizedBox(height: 5),
-                    TextFormField(
-                      minLines: 6,
-                      maxLines: null,
-                      controller: eventDetails1,
-                      decoration: InputDecoration(
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        
-                        filled: true,
-                        fillColor: Color(0xffEFE8F3),
-                      ),
-                      onChanged: (value) {},
-                    ),
-
-                    SizedBox( height: 20,),
-
-                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                      'RESEPSI',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                      ),
-                    ),
-                        
-                     ),
-                    FaIcon(FontAwesomeIcons.pencil, size: 14 *effectiveScale,)
-                      
-                    ],),
-                    TextFormField(
-                      minLines: 6,
-                      maxLines: null,
-                      controller: eventDetails2,
-                      decoration: InputDecoration(
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        
-                        filled: true,
-                        fillColor: Color(0xffEFE8F3),
-                      ),
-                      onChanged: (value) {},
-                    ),
-
-                    SizedBox(height: 30,),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffD5D4DF),
-                            padding: isMobile
-                                ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                : EdgeInsets.symmetric(
-                                    vertical: 20 * effectiveScale,
-                                    horizontal: 16 * effectiveScale,
-                                  ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'CANCEL',
-                            style: TextStyle(
-                              fontSize: isMobile ? 12 : 12 * effectiveScale,
-                              color: Color(0xff5E5757)),
-                            ),
-                          ),
-                      
-
-                        SizedBox(width: 10,),
-                          ElevatedButton(
-                          onPressed: () {
-                            //tambahin logic utk simpan ke database
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffE673B2),
-                            padding: isMobile
-                                ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                : EdgeInsets.symmetric(
-                                    vertical: 20 * effectiveScale,
-                                    horizontal: 16 * effectiveScale,
-                                  ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'SAVE CHANGES',
-                            style: TextStyle(
-                              fontSize: isMobile ? 12 : 12 * effectiveScale,
-                              color: Colors.white,
-                            ),
-                          ),
-                        )
-                      ],
-                    )
-                          
-                    
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-}
-
-Widget popupEditClient(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-
-   return Dialog(
-    insetPadding: isMobile 
-        ? EdgeInsets.zero 
-        : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-    child: Container(
-      padding: EdgeInsets.all(20 * effectiveScale),
-      width: isMobile ? double.infinity : 600 * scale,
-      height: isMobile ? double.infinity : null,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: isMobile 
-            ? BorderRadius.zero 
-            : BorderRadius.circular(20),
-      ),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-             Center(
-                    child: Text(
-                      'Edit Event Details',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-               
-            
-            SizedBox(height: 30),
-            
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                      Expanded(
-                        child: Text(
-                      'PEMBERKATAN',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                      ),
-                    ),
-                        
-                        ),
-
-                      
-                       FaIcon(FontAwesomeIcons.pencil, size: 14 *effectiveScale,)
-                      
-                    ],),
-                    
-                    SizedBox(height: 5),
-                    TextFormField(
-                      minLines: 6,
-                      maxLines: null,
-                      controller: eventDetails1,
-                      decoration: InputDecoration(
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        
-                        filled: true,
-                        fillColor: Color(0xffEFE8F3),
-                      ),
-                      onChanged: (value) {},
-                    ),
-
-                    SizedBox( height: 20,),
-
-                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                      'RESEPSI',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                      ),
-                    ),
-                        
-                     ),
-                    FaIcon(FontAwesomeIcons.pencil, size: 14 *effectiveScale,)
-                      
-                    ],),
-                    TextFormField(
-                      minLines: 6,
-                      maxLines: null,
-                      controller: eventDetails2,
-                      decoration: InputDecoration(
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide.none,
-                        ),
-                        
-                        filled: true,
-                        fillColor: Color(0xffEFE8F3),
-                      ),
-                      onChanged: (value) {},
-                    ),
-
-                    SizedBox(height: 30,),
-
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.pop(context);
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffD5D4DF),
-                            padding: isMobile
-                                ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                : EdgeInsets.symmetric(
-                                    vertical: 20 * effectiveScale,
-                                    horizontal: 16 * effectiveScale,
-                                  ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'CANCEL',
-                            style: TextStyle(
-                              fontSize: isMobile ? 12 : 12 * effectiveScale,
-                              color: Color(0xff5E5757)),
-                            ),
-                          ),
-                      
-
-                        SizedBox(width: 10,),
-                          ElevatedButton(
-                          onPressed: () {
-                            //tambahin logic utk simpan ke database
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffE673B2),
-                            padding: isMobile
-                                ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                : EdgeInsets.symmetric(
-                                    vertical: 20 * effectiveScale,
-                                    horizontal: 16 * effectiveScale,
-                                  ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'SAVE CHANGES',
-                            style: TextStyle(
-                              fontSize: isMobile ? 12 : 12 * effectiveScale,
-                              color: Colors.white,
-                            ),
-                          ),
-                        )
-                      ],
-                    )
-                          
-                    
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-}
-
-Widget popupProjectTeam(double scale, bool isMobile){
-    final effectiveScale = isMobile ? 1.0 : scale;
-
-    return Dialog(
-    insetPadding: isMobile 
-        ? EdgeInsets.zero 
-        : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-    child: Container(
-      padding: EdgeInsets.all(20 * effectiveScale),
-      width: isMobile ? double.infinity : 600 * scale,
-      height: isMobile ? double.infinity : 600 *scale,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: isMobile 
-            ? BorderRadius.zero 
-            : BorderRadius.circular(20),
-      ),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-             Center(
-                    child: Text(
-                      "Manage Project' Team",
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-               
-            
-            SizedBox(height: 30),
-            
-            Text('ADD TEAM MEMBERS TO THIS PROJECT',
-            style: TextStyle(
-              fontSize: 14 * effectiveScale,
-              color: Colors.black,
-              fontWeight: FontWeight.w600,
-            ),),
-
-            searchBar(
-            decoration:  BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(5),
-                        boxShadow:[ BoxShadow(
-                          color: Color(0x10000000),
-                          spreadRadius: 0.3,
-                          blurRadius: 5,
-                          offset: Offset(1, 4),
-                        )
-                        ]
-                      ),
-              hintText: 'Search for team members....',
-            ),
-
-            //suggestion nnt deh nunggu database ak malas ganti ganti
-
-            SizedBox(height: 30,),
-
-            Text('MEMBER CURRENTLY ON THIS PROJECT',
-            style: TextStyle(
-              fontSize: 14 * effectiveScale,
-              color: Colors.black,
-              fontWeight: FontWeight.w600,
-            ),),
-
-            member(effectiveScale, isMobile, 'images/silly kitty.jpg', 'Syahrul'),
-            member(effectiveScale, isMobile, 'images/profile.jpg', 'Sumbul'),
-
-
-
-
-
-            
-
-          ],
-        ),
-      ),
-    ),
-    )
-  );
-
-
-}
-
-Widget member(double scale, bool isMobile, String imagePath, String title){
-    final effectiveScale = isMobile ? 1.0 : scale;
-
-    return Container(
-      margin: EdgeInsets.symmetric(vertical: 10),
-      padding: EdgeInsets.all(8),
-      decoration:
-      BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(5),
-        boxShadow:[ BoxShadow(
-          color: Color(0x10000000),
-          spreadRadius: 0.3,
-          blurRadius: 5,
-          offset: Offset(1, 2),
-        )
-        ]
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: Image.asset(imagePath,
-            width: 28 *effectiveScale,
-            height: 28 * effectiveScale,
-
-            ),
+  Widget _buildInfoRow(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.grey,
+            fontSize: 12,
           ),
-           
-          SizedBox(width: 10,),
-          Expanded(
-            child: Text(title,
-          style: TextStyle(
-            fontSize: 14 * effectiveScale,
-
-          ),),
-          ),
-           
-          
-          
-          ElevatedButton(
-            onPressed: () {
-              //tambahin logic utk simpan ke database
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Color(0xffE673B2),
-              padding: isMobile
-                  ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                  : EdgeInsets.symmetric(
-                      vertical: 20 * effectiveScale,
-                      horizontal: 16 * effectiveScale,
-                    ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(5),
-              ),
-            ),
-            child: Text(
-              'Remove',
-              style: TextStyle(
-                fontSize: isMobile ? 12 : 12 * effectiveScale,
-                color: Colors.white,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          )
-
-          
-      ],),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ],
     );
-
+  }
 }
 
+// import 'package:flutter/material.dart';
+// import 'package:responsive_framework/responsive_framework.dart';
+// import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+// import 'package:super_bullet_list/bullet_list.dart';
+// import 'package:gap/gap.dart';
+// import 'package:pie_chart/pie_chart.dart';
+// import 'package:linear_progress_bar/linear_progress_bar.dart';
+// import 'package:supabase_flutter/supabase_flutter.dart';
+// import 'package:intl/intl.dart';
+// import 'package:vow_web/widgets/searchBar.dart';
 
+// import 'package:vow_web/widgets/edit_client_info_dialog.dart';
+// import 'package:vow_web/widgets/edit_event_details_dialog.dart';
+// // import 'package:vow_web/widgets/add_client_modal.dart';
 
-}
+// class Overview extends StatefulWidget {
+//   // Tambahkan parameter projectId agar tahu data mana yang diambil
+//   final String? projectId;
+//   const Overview({super.key, this.projectId});
+
+//   @override
+//   State<Overview> createState() => _OverviewState();
+// }
+
+// class overviewState extends State<Overview> {
+//   late TextEditingController eventDetails1;
+//   late TextEditingController eventDetails2;
+
+//   @override
+//   void initState() {
+//     super.initState();
+//     eventDetails1 = TextEditingController();
+//     eventDetails2 = TextEditingController();
+//   }
+
+//   @override
+//   void dispose() {
+//     eventDetails1.dispose();
+//     eventDetails2.dispose();
+//     super.dispose();
+//   }
+
+//   @override
+//   Widget build(BuildContext context) {
+//     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
+//     return SizedBox(
+//       width: double.infinity,
+//       child: LayoutBuilder(
+//         builder: (context, constraints) {
+//           // Hitung scale factor berdasarkan lebar available
+//           final availableWidth = constraints.maxWidth;
+//           final scaleFactor =
+//               isMobile
+//                   ? 1.0 // Full size untuk mobile
+//                   : (availableWidth / 1200).clamp(0.75, 1.0);
+//           return SingleChildScrollView(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               mainAxisAlignment: MainAxisAlignment.start,
+//               children: [
+//                 //supaya tinggi row sama
+//                 IntrinsicHeight(
+//                   child: ResponsiveRowColumn(
+//                     layout:
+//                         isMobile
+//                             ? ResponsiveRowColumnType.COLUMN
+//                             : ResponsiveRowColumnType.ROW,
+//                     rowMainAxisAlignment: MainAxisAlignment.start,
+//                     rowCrossAxisAlignment: CrossAxisAlignment.stretch,
+//                     columnSpacing: 10,
+//                     rowSpacing: 10,
+//                     children: [
+//                       //row atas
+//                       ResponsiveRowColumnItem(
+//                         rowFlex: 2,
+//                         child: EventDetails(scaleFactor, isMobile),
+//                       ),
+//                       ResponsiveRowColumnItem(
+//                         rowFlex: 3,
+//                         child: ClientInfo(scaleFactor, isMobile),
+//                       ),
+//                     ],
+//                   ),
+//                 ),
+
+//                 SizedBox(height: 10),
+//                 // tengah
+//                 IntrinsicHeight(
+//                   child: ResponsiveRowColumn(
+//                     layout:
+//                         isMobile
+//                             ? ResponsiveRowColumnType.COLUMN
+//                             : ResponsiveRowColumnType.ROW,
+//                     rowMainAxisAlignment: MainAxisAlignment.start,
+//                     rowCrossAxisAlignment: CrossAxisAlignment.stretch,
+//                     columnCrossAxisAlignment: CrossAxisAlignment.start,
+//                     columnSpacing: 10,
+//                     rowSpacing: 10,
+//                     children: [
+//                       ResponsiveRowColumnItem(
+//                         rowFlex: 1,
+//                         child: Progres(scaleFactor, isMobile),
+//                       ),
+//                       ResponsiveRowColumnItem(
+//                         rowFlex: 2,
+//                         child: budgetSummary(scaleFactor, isMobile),
+//                       ),
+//                     ],
+//                   ),
+//                 ),
+
+//                 SizedBox(height: 10),
+//                 //latest activity
+//                 latestActivity(scaleFactor, isMobile),
+
+//                 SizedBox(height: 10),
+//                 //active team
+//                 teamMember(scaleFactor, isMobile),
+//               ],
+//             ),
+//           );
+//         },
+//       ),
+//     );
+//   }
+
+//   //event details
+//   Widget EventDetails(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+//     return Container(
+//       padding: EdgeInsets.all(14 * effectiveScale),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(8),
+//         border: Border.all(color: Color(0xffA0A0A0), width: 1),
+//       ),
+//       width: double.infinity,
+//       child: Column(
+//         mainAxisAlignment: MainAxisAlignment.start,
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         mainAxisSize: MainAxisSize.min,
+//         children: [
+//           Row(
+//             children: [
+//               Expanded(
+//                 child: Text(
+//                   'Event Details',
+//                   style: TextStyle(
+//                     fontSize: isMobile ? 12 : 14 * effectiveScale,
+//                     fontWeight: FontWeight.bold,
+//                   ),
+//                   overflow: TextOverflow.ellipsis,
+//                 ),
+//               ),
+//               SizedBox(width: 10),
+//               GestureDetector(
+//                 onTap: () {
+//                   showDialog(
+//                     context: context,
+//                     barrierDismissible: true,
+//                     builder: (context) {
+//                       return popupEventDdetails(scale, isMobile);
+//                     },
+//                   );
+//                 },
+//                 child: FaIcon(
+//                   FontAwesomeIcons.pencil,
+//                   size: isMobile ? 12 : 14 * effectiveScale,
+//                 ),
+//               ),
+//             ],
+//           ),
+
+//           SizedBox(height: 20),
+//           Text(
+//             'Pemberkatan :',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//           ),
+//           SizedBox(height: 8),
+//           SuperBulletList(
+//             isOrdered: false,
+//             separator: SizedBox(height: 8 * scale),
+//             items: [
+//               Text(
+//                 'Gereja Pantekosta di Indonesia, Magelang',
+//                 style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+//               ),
+//               Text(
+//                 '18 Juni 2025 | 10:00 - 12:00',
+//                 style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+//               ),
+//             ],
+//             iconColor: Colors.black,
+//             iconSize: 6 * scale,
+//           ),
+
+//           SizedBox(height: 20),
+//           Text(
+//             'Resepsi :',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//           ),
+//           SizedBox(height: 8),
+//           SuperBulletList(
+//             isOrdered: false,
+//             separator: SizedBox(height: 8 * scale),
+//             items: [
+//               Text(
+//                 'Gedung Serba Guna, Magelang',
+//                 style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+//               ),
+//               Text(
+//                 '18 Juni 2025 | 13:00 - 15:00',
+//                 style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+//               ),
+//             ],
+//             iconColor: Colors.black,
+//             iconSize: 6 * scale,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   //client info
+//   Widget ClientInfo(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+//     return Container(
+//       padding: EdgeInsets.all(14 * effectiveScale),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(8),
+//         border: Border.all(color: Color(0xffA0A0A0), width: 1),
+//       ),
+//       width: double.infinity,
+//       child: Column(
+//         mainAxisAlignment: MainAxisAlignment.start,
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         mainAxisSize: MainAxisSize.min,
+//         children: [
+//           Row(
+//             children: [
+//               Expanded(
+//                 child: Text(
+//                   'Client Information',
+//                   style: TextStyle(
+//                     fontSize: isMobile ? 12 : 14 * effectiveScale,
+//                     fontWeight: FontWeight.bold,
+//                   ),
+//                   overflow: TextOverflow.ellipsis,
+//                 ),
+//               ),
+
+//               SizedBox(width: 10),
+//               FaIcon(
+//                 FontAwesomeIcons.pencil,
+//                 size: isMobile ? 12 : 14 * effectiveScale,
+//               ),
+//             ],
+//           ),
+//           SizedBox(height: 20),
+//           Text(
+//             'Mempelai Pria: Adam Adam \nAyah: Adam Ayah \nIbu: Adam Ibu \nAdik: Adam Adik',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//           ),
+//           SizedBox(height: 10),
+//           Text(
+//             'Mempelai Wanita: Eve Vev \nAyah: Vev Ayah \nIbu: Vev Ibu \nKakak: Eve Vev Eve \nAdik: Vev Eve',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget Progres(double scale, bool isMobile) {
+//     Map<String, double> dataMap = {"Done": 60, "On Progress": 30, "To Do": 10};
+//     final effectiveScale = isMobile ? 1.0 : scale;
+//     return Container(
+//       padding: EdgeInsets.all(14 * effectiveScale),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(8),
+//         border: Border.all(color: Color(0xffA0A0A0), width: 1),
+//       ),
+//       width: double.infinity,
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Text(
+//             'Progress Summary',
+//             style: TextStyle(
+//               fontSize: isMobile ? 12 : 14 * effectiveScale,
+//               fontWeight: FontWeight.bold,
+//             ),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//           SizedBox(height: 20),
+//           SizedBox(
+//             height: 250,
+//             child: PieChart(
+//               dataMap: dataMap,
+//               chartRadius: 180 * effectiveScale,
+//               colorList: [
+//                 Color(0xffDDC1C1),
+//                 Color(0xffAF9FC1),
+//                 Color(0xffDB6978),
+//               ],
+//               initialAngleInDegree: 0,
+//               chartType: ChartType.ring,
+//               ringStrokeWidth: 30,
+//               legendOptions: LegendOptions(
+//                 legendShape: BoxShape.circle,
+//                 legendPosition: LegendPosition.bottom,
+//                 showLegendsInRow: true,
+//                 legendTextStyle: TextStyle(
+//                   fontSize: isMobile ? 12 : 14 * effectiveScale,
+//                 ),
+//               ),
+//               chartValuesOptions: ChartValuesOptions(showChartValues: false),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   //budget summary
+//   Widget budgetSummary(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+//     /**untuk formating rupiah nnt kl udh disambungin database
+//     * String formatCurrency(double value) {
+//     final NumberFormat formatter = NumberFormat.currency(
+//       locale: 'id_ID',
+//       symbol: 'Rp ',
+//       decimalDigits: 0,
+//     );
+//     return formatter.format(value);
+//   }**/
+//     return Container(
+//       padding: EdgeInsets.all(14 * effectiveScale),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(8),
+//         border: Border.all(color: Color(0xffA0A0A0), width: 1),
+//       ),
+//       width: double.infinity,
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Text(
+//             'Budget Summary',
+//             style: TextStyle(
+//               fontSize: isMobile ? 12 : 14 * effectiveScale,
+//               fontWeight: FontWeight.bold,
+//             ),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//           SizedBox(height: 80),
+//           Center(
+//             child: Column(
+//               children: [
+//                 Text(
+//                   'Rp 80.000.000 / Rp 100.000.000',
+//                   style: TextStyle(
+//                     fontSize: isMobile ? 16 : 20 * effectiveScale,
+//                     fontWeight: FontWeight.bold,
+//                   ),
+//                   overflow: TextOverflow.ellipsis,
+//                 ),
+//                 LinearProgressBar(
+//                   maxSteps: 10,
+//                   currentStep: 7,
+//                   progressType: LinearProgressBar.progressTypeLinear,
+//                   progressColor: Color(0xff917492),
+//                   backgroundColor: Color(0xffEDEDED),
+//                   minHeight: 10 * effectiveScale,
+//                   borderRadius: BorderRadius.circular(10),
+//                 ),
+//               ],
+//             ),
+//           ),
+//           SizedBox(height: 60),
+//           Text(
+//             'Total Estimasi',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//           Text(
+//             'Total Pengeluaran',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//           Text(
+//             'Sisa Anggaran',
+//             style: TextStyle(fontSize: isMobile ? 12 : 14 * effectiveScale),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget latestActivity(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+//     return Container(
+//       padding: EdgeInsets.all(14 * effectiveScale),
+//       constraints: BoxConstraints(maxHeight: 200 * effectiveScale),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(8),
+//         border: Border.all(color: Color(0xffA0A0A0), width: 1),
+//       ),
+//       width: double.infinity,
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Text(
+//             'Latest Activity',
+//             style: TextStyle(
+//               fontSize: isMobile ? 12 : 14 * effectiveScale,
+//               fontWeight: FontWeight.bold,
+//             ),
+//             overflow: TextOverflow.ellipsis,
+//           ),
+//           Divider(color: Colors.grey, thickness: 1),
+//           Expanded(
+//             child: Scrollbar(
+//               thumbVisibility: false,
+//               child: SingleChildScrollView(
+//                 child: SuperBulletList(
+//                   isOrdered: false,
+//                   separator: Gap(8 * scale),
+//                   items: [
+//                     Text(
+//                       'Completed task "Design Homepage"',
+//                       style: TextStyle(
+//                         fontSize: 14 * scale,
+//                         color: Colors.black,
+//                       ),
+//                     ),
+//                     Text(
+//                       'Added new member to Project Alpha',
+//                       style: TextStyle(
+//                         fontSize: 14 * scale,
+//                         color: Colors.black,
+//                       ),
+//                     ),
+//                     Text(
+//                       'Updated deadline for Project Beta',
+//                       style: TextStyle(
+//                         fontSize: 14 * scale,
+//                         color: Colors.black,
+//                       ),
+//                     ),
+//                     Text(
+//                       'Commented on task "Fix Bug #123"',
+//                       style: TextStyle(
+//                         fontSize: 14 * scale,
+//                         color: Colors.black,
+//                       ),
+//                     ),
+//                     Text(
+//                       'Commented on task "Fix Bug #123"',
+//                       style: TextStyle(
+//                         fontSize: 14 * scale,
+//                         color: Colors.black,
+//                       ),
+//                     ),
+//                     Text(
+//                       'Commented on task "Fix Bug #123"',
+//                       style: TextStyle(
+//                         fontSize: 14 * scale,
+//                         color: Colors.black,
+//                       ),
+//                     ),
+//                   ],
+//                   iconColor: Colors.black,
+//                   iconSize: 6 * scale,
+//                 ),
+//               ),
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget teamMember(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+//     return Container(
+//       padding: EdgeInsets.all(14 * effectiveScale),
+//       constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(8),
+//         border: Border.all(color: Color(0xffA0A0A0), width: 1),
+//       ),
+//       width: double.infinity,
+//       child: Column(
+//         crossAxisAlignment: CrossAxisAlignment.start,
+//         children: [
+//           Row(
+//             children: [
+//               Expanded(
+//                 child: Text(
+//                   'Active Team',
+//                   style: TextStyle(
+//                     fontSize: isMobile ? 12 : 14 * effectiveScale,
+//                     fontWeight: FontWeight.bold,
+//                   ),
+//                   overflow: TextOverflow.ellipsis,
+//                 ),
+//               ),
+//               SizedBox(width: 10),
+//               GestureDetector(
+//                 onTap: () {
+//                   showDialog(
+//                     context: context,
+//                     barrierDismissible: true,
+//                     builder: (context) {
+//                       return popupProjectTeam(scale, isMobile);
+//                     },
+//                   );
+//                 },
+//                 child: FaIcon(
+//                   FontAwesomeIcons.pencil,
+//                   size: isMobile ? 12 : 14 * effectiveScale,
+//                 ),
+//               ),
+//             ],
+//           ),
+
+//           Divider(color: Colors.grey, thickness: 1),
+//           SuperBulletList(
+//             isOrdered: false,
+//             separator: Gap(8 * effectiveScale),
+//             items: [
+//               Text(
+//                 'sumbul',
+//                 style: TextStyle(
+//                   fontSize: 14 * effectiveScale,
+//                   color: Colors.black,
+//                 ),
+//               ),
+//               Text(
+//                 'syahrul',
+//                 style: TextStyle(
+//                   fontSize: 14 * effectiveScale,
+//                   color: Colors.black,
+//                 ),
+//               ),
+//               Text(
+//                 'sambal',
+//                 style: TextStyle(
+//                   fontSize: 14 * effectiveScale,
+//                   color: Colors.black,
+//                 ),
+//               ),
+//               Text(
+//                 'joni',
+//                 style: TextStyle(
+//                   fontSize: 14 * effectiveScale,
+//                   color: Colors.black,
+//                 ),
+//               ),
+//               Text(
+//                 'jini',
+//                 style: TextStyle(
+//                   fontSize: 14 * effectiveScale,
+//                   color: Colors.black,
+//                 ),
+//               ),
+//               Text(
+//                 'jena',
+//                 style: TextStyle(
+//                   fontSize: 14 * effectiveScale,
+//                   color: Colors.black,
+//                 ),
+//               ),
+//             ],
+//             iconColor: Colors.black,
+//             iconSize: 6 * effectiveScale,
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+
+//   Widget popupEventDdetails(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+
+//     return Dialog(
+//       insetPadding:
+//           isMobile
+//               ? EdgeInsets.zero
+//               : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+//       child: Container(
+//         padding: EdgeInsets.all(20 * effectiveScale),
+//         width: isMobile ? double.infinity : 600 * scale,
+//         height: isMobile ? double.infinity : null,
+//         decoration: BoxDecoration(
+//           color: Colors.white,
+//           borderRadius:
+//               isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+//         ),
+//         child: SafeArea(
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Center(
+//                 child: Text(
+//                   'Edit Event Details',
+//                   style: TextStyle(
+//                     fontSize: 14 * effectiveScale,
+//                     color: Colors.black,
+//                     fontWeight: FontWeight.w600,
+//                   ),
+//                 ),
+//               ),
+
+//               SizedBox(height: 30),
+
+//               Expanded(
+//                 child: SingleChildScrollView(
+//                   child: Column(
+//                     crossAxisAlignment: CrossAxisAlignment.start,
+//                     children: [
+//                       Row(
+//                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                         children: [
+//                           Expanded(
+//                             child: Text(
+//                               'PEMBERKATAN',
+//                               style: TextStyle(
+//                                 fontSize: 14 * effectiveScale,
+//                                 color: Colors.black,
+//                               ),
+//                             ),
+//                           ),
+
+//                           FaIcon(
+//                             FontAwesomeIcons.pencil,
+//                             size: 14 * effectiveScale,
+//                           ),
+//                         ],
+//                       ),
+
+//                       SizedBox(height: 5),
+//                       TextFormField(
+//                         minLines: 6,
+//                         maxLines: null,
+//                         controller: eventDetails1,
+//                         decoration: InputDecoration(
+//                           enabledBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+//                           focusedBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+
+//                           filled: true,
+//                           fillColor: Color(0xffEFE8F3),
+//                         ),
+//                         onChanged: (value) {},
+//                       ),
+
+//                       SizedBox(height: 20),
+
+//                       Row(
+//                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                         children: [
+//                           Expanded(
+//                             child: Text(
+//                               'RESEPSI',
+//                               style: TextStyle(
+//                                 fontSize: 14 * effectiveScale,
+//                                 color: Colors.black,
+//                               ),
+//                             ),
+//                           ),
+//                           FaIcon(
+//                             FontAwesomeIcons.pencil,
+//                             size: 14 * effectiveScale,
+//                           ),
+//                         ],
+//                       ),
+//                       TextFormField(
+//                         minLines: 6,
+//                         maxLines: null,
+//                         controller: eventDetails2,
+//                         decoration: InputDecoration(
+//                           enabledBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+//                           focusedBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+
+//                           filled: true,
+//                           fillColor: Color(0xffEFE8F3),
+//                         ),
+//                         onChanged: (value) {},
+//                       ),
+
+//                       SizedBox(height: 30),
+
+//                       Row(
+//                         mainAxisAlignment: MainAxisAlignment.end,
+//                         crossAxisAlignment: CrossAxisAlignment.start,
+//                         children: [
+//                           ElevatedButton(
+//                             onPressed: () {
+//                               Navigator.pop(context);
+//                             },
+//                             style: ElevatedButton.styleFrom(
+//                               backgroundColor: Color(0xffD5D4DF),
+//                               padding:
+//                                   isMobile
+//                                       ? EdgeInsets.symmetric(
+//                                         horizontal: 12,
+//                                         vertical: 12,
+//                                       )
+//                                       : EdgeInsets.symmetric(
+//                                         vertical: 20 * effectiveScale,
+//                                         horizontal: 16 * effectiveScale,
+//                                       ),
+//                               shape: RoundedRectangleBorder(
+//                                 borderRadius: BorderRadius.circular(5),
+//                               ),
+//                             ),
+//                             child: Text(
+//                               'CANCEL',
+//                               style: TextStyle(
+//                                 fontSize: isMobile ? 12 : 12 * effectiveScale,
+//                                 color: Color(0xff5E5757),
+//                               ),
+//                             ),
+//                           ),
+
+//                           SizedBox(width: 10),
+//                           ElevatedButton(
+//                             onPressed: () {
+//                               //tambahin logic utk simpan ke database
+//                             },
+//                             style: ElevatedButton.styleFrom(
+//                               backgroundColor: Color(0xffE673B2),
+//                               padding:
+//                                   isMobile
+//                                       ? EdgeInsets.symmetric(
+//                                         horizontal: 12,
+//                                         vertical: 12,
+//                                       )
+//                                       : EdgeInsets.symmetric(
+//                                         vertical: 20 * effectiveScale,
+//                                         horizontal: 16 * effectiveScale,
+//                                       ),
+//                               shape: RoundedRectangleBorder(
+//                                 borderRadius: BorderRadius.circular(5),
+//                               ),
+//                             ),
+//                             child: Text(
+//                               'SAVE CHANGES',
+//                               style: TextStyle(
+//                                 fontSize: isMobile ? 12 : 12 * effectiveScale,
+//                                 color: Colors.white,
+//                               ),
+//                             ),
+//                           ),
+//                         ],
+//                       ),
+//                     ],
+//                   ),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget popupEditClient(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+
+//     return Dialog(
+//       insetPadding:
+//           isMobile
+//               ? EdgeInsets.zero
+//               : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+//       child: Container(
+//         padding: EdgeInsets.all(20 * effectiveScale),
+//         width: isMobile ? double.infinity : 600 * scale,
+//         height: isMobile ? double.infinity : null,
+//         decoration: BoxDecoration(
+//           color: Colors.white,
+//           borderRadius:
+//               isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+//         ),
+//         child: SafeArea(
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Center(
+//                 child: Text(
+//                   'Edit Event Details',
+//                   style: TextStyle(
+//                     fontSize: 14 * effectiveScale,
+//                     color: Colors.black,
+//                     fontWeight: FontWeight.w600,
+//                   ),
+//                 ),
+//               ),
+
+//               SizedBox(height: 30),
+
+//               Expanded(
+//                 child: SingleChildScrollView(
+//                   child: Column(
+//                     crossAxisAlignment: CrossAxisAlignment.start,
+//                     children: [
+//                       Row(
+//                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                         children: [
+//                           Expanded(
+//                             child: Text(
+//                               'PEMBERKATAN',
+//                               style: TextStyle(
+//                                 fontSize: 14 * effectiveScale,
+//                                 color: Colors.black,
+//                               ),
+//                             ),
+//                           ),
+
+//                           FaIcon(
+//                             FontAwesomeIcons.pencil,
+//                             size: 14 * effectiveScale,
+//                           ),
+//                         ],
+//                       ),
+
+//                       SizedBox(height: 5),
+//                       TextFormField(
+//                         minLines: 6,
+//                         maxLines: null,
+//                         controller: eventDetails1,
+//                         decoration: InputDecoration(
+//                           enabledBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+//                           focusedBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+
+//                           filled: true,
+//                           fillColor: Color(0xffEFE8F3),
+//                         ),
+//                         onChanged: (value) {},
+//                       ),
+
+//                       SizedBox(height: 20),
+
+//                       Row(
+//                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                         children: [
+//                           Expanded(
+//                             child: Text(
+//                               'RESEPSI',
+//                               style: TextStyle(
+//                                 fontSize: 14 * effectiveScale,
+//                                 color: Colors.black,
+//                               ),
+//                             ),
+//                           ),
+//                           FaIcon(
+//                             FontAwesomeIcons.pencil,
+//                             size: 14 * effectiveScale,
+//                           ),
+//                         ],
+//                       ),
+//                       TextFormField(
+//                         minLines: 6,
+//                         maxLines: null,
+//                         controller: eventDetails2,
+//                         decoration: InputDecoration(
+//                           enabledBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+//                           focusedBorder: OutlineInputBorder(
+//                             borderRadius: BorderRadius.circular(8),
+//                             borderSide: BorderSide.none,
+//                           ),
+
+//                           filled: true,
+//                           fillColor: Color(0xffEFE8F3),
+//                         ),
+//                         onChanged: (value) {},
+//                       ),
+
+//                       SizedBox(height: 30),
+
+//                       Row(
+//                         mainAxisAlignment: MainAxisAlignment.end,
+//                         crossAxisAlignment: CrossAxisAlignment.start,
+//                         children: [
+//                           ElevatedButton(
+//                             onPressed: () {
+//                               Navigator.pop(context);
+//                             },
+//                             style: ElevatedButton.styleFrom(
+//                               backgroundColor: Color(0xffD5D4DF),
+//                               padding:
+//                                   isMobile
+//                                       ? EdgeInsets.symmetric(
+//                                         horizontal: 12,
+//                                         vertical: 12,
+//                                       )
+//                                       : EdgeInsets.symmetric(
+//                                         vertical: 20 * effectiveScale,
+//                                         horizontal: 16 * effectiveScale,
+//                                       ),
+//                               shape: RoundedRectangleBorder(
+//                                 borderRadius: BorderRadius.circular(5),
+//                               ),
+//                             ),
+//                             child: Text(
+//                               'CANCEL',
+//                               style: TextStyle(
+//                                 fontSize: isMobile ? 12 : 12 * effectiveScale,
+//                                 color: Color(0xff5E5757),
+//                               ),
+//                             ),
+//                           ),
+
+//                           SizedBox(width: 10),
+//                           ElevatedButton(
+//                             onPressed: () {
+//                               //tambahin logic utk simpan ke database
+//                             },
+//                             style: ElevatedButton.styleFrom(
+//                               backgroundColor: Color(0xffE673B2),
+//                               padding:
+//                                   isMobile
+//                                       ? EdgeInsets.symmetric(
+//                                         horizontal: 12,
+//                                         vertical: 12,
+//                                       )
+//                                       : EdgeInsets.symmetric(
+//                                         vertical: 20 * effectiveScale,
+//                                         horizontal: 16 * effectiveScale,
+//                                       ),
+//                               shape: RoundedRectangleBorder(
+//                                 borderRadius: BorderRadius.circular(5),
+//                               ),
+//                             ),
+//                             child: Text(
+//                               'SAVE CHANGES',
+//                               style: TextStyle(
+//                                 fontSize: isMobile ? 12 : 12 * effectiveScale,
+//                                 color: Colors.white,
+//                               ),
+//                             ),
+//                           ),
+//                         ],
+//                       ),
+//                     ],
+//                   ),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget popupProjectTeam(double scale, bool isMobile) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+
+//     return Dialog(
+//       insetPadding:
+//           isMobile
+//               ? EdgeInsets.zero
+//               : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+//       child: Container(
+//         padding: EdgeInsets.all(20 * effectiveScale),
+//         width: isMobile ? double.infinity : 600 * scale,
+//         height: isMobile ? double.infinity : 600 * scale,
+//         decoration: BoxDecoration(
+//           color: Colors.white,
+//           borderRadius:
+//               isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+//         ),
+//         child: SafeArea(
+//           child: SingleChildScrollView(
+//             child: Column(
+//               crossAxisAlignment: CrossAxisAlignment.start,
+//               children: [
+//                 Center(
+//                   child: Text(
+//                     "Manage Project' Team",
+//                     style: TextStyle(
+//                       fontSize: 14 * effectiveScale,
+//                       color: Colors.black,
+//                       fontWeight: FontWeight.w600,
+//                     ),
+//                   ),
+//                 ),
+
+//                 SizedBox(height: 30),
+
+//                 Text(
+//                   'ADD TEAM MEMBERS TO THIS PROJECT',
+//                   style: TextStyle(
+//                     fontSize: 14 * effectiveScale,
+//                     color: Colors.black,
+//                     fontWeight: FontWeight.w600,
+//                   ),
+//                 ),
+
+//                 searchBar(
+//                   decoration: BoxDecoration(
+//                     color: Colors.white,
+//                     borderRadius: BorderRadius.circular(5),
+//                     boxShadow: [
+//                       BoxShadow(
+//                         color: Color(0x10000000),
+//                         spreadRadius: 0.3,
+//                         blurRadius: 5,
+//                         offset: Offset(1, 4),
+//                       ),
+//                     ],
+//                   ),
+//                   hintText: 'Search for team members....',
+//                 ),
+
+//                 //suggestion nnt deh nunggu database ak malas ganti ganti
+//                 SizedBox(height: 30),
+
+//                 Text(
+//                   'MEMBER CURRENTLY ON THIS PROJECT',
+//                   style: TextStyle(
+//                     fontSize: 14 * effectiveScale,
+//                     color: Colors.black,
+//                     fontWeight: FontWeight.w600,
+//                   ),
+//                 ),
+
+//                 member(
+//                   effectiveScale,
+//                   isMobile,
+//                   'images/silly kitty.jpg',
+//                   'Syahrul',
+//                 ),
+//                 member(
+//                   effectiveScale,
+//                   isMobile,
+//                   'images/profile.jpg',
+//                   'Sumbul',
+//                 ),
+//               ],
+//             ),
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+
+//   Widget member(double scale, bool isMobile, String imagePath, String title) {
+//     final effectiveScale = isMobile ? 1.0 : scale;
+
+//     return Container(
+//       margin: EdgeInsets.symmetric(vertical: 10),
+//       padding: EdgeInsets.all(8),
+//       decoration: BoxDecoration(
+//         color: Colors.white,
+//         borderRadius: BorderRadius.circular(5),
+//         boxShadow: [
+//           BoxShadow(
+//             color: Color(0x10000000),
+//             spreadRadius: 0.3,
+//             blurRadius: 5,
+//             offset: Offset(1, 2),
+//           ),
+//         ],
+//       ),
+//       child: Row(
+//         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//         children: [
+//           ClipRRect(
+//             borderRadius: BorderRadius.circular(5),
+//             child: Image.asset(
+//               imagePath,
+//               width: 28 * effectiveScale,
+//               height: 28 * effectiveScale,
+//             ),
+//           ),
+
+//           SizedBox(width: 10),
+//           Expanded(
+//             child: Text(title, style: TextStyle(fontSize: 14 * effectiveScale)),
+//           ),
+
+//           ElevatedButton(
+//             onPressed: () {
+//               //tambahin logic utk simpan ke database
+//             },
+//             style: ElevatedButton.styleFrom(
+//               backgroundColor: Color(0xffE673B2),
+//               padding:
+//                   isMobile
+//                       ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
+//                       : EdgeInsets.symmetric(
+//                         vertical: 20 * effectiveScale,
+//                         horizontal: 16 * effectiveScale,
+//                       ),
+//               shape: RoundedRectangleBorder(
+//                 borderRadius: BorderRadius.circular(5),
+//               ),
+//             ),
+//             child: Text(
+//               'Remove',
+//               style: TextStyle(
+//                 fontSize: isMobile ? 12 : 12 * effectiveScale,
+//                 color: Colors.white,
+//               ),
+//               overflow: TextOverflow.ellipsis,
+//             ),
+//           ),
+//         ],
+//       ),
+//     );
+//   }
+// }

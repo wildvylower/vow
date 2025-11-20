@@ -74,7 +74,9 @@ class ProjectState extends State<Projectnavigator> {
 
     switch (index) {
       case 0:
-        return Overview(); // Nanti Overview juga perlu projectId
+        return Overview(
+          projectId: projectId,
+        ); // Nanti Overview juga perlu projectId
       case 1:
         return Task(); // Nanti Task juga perlu projectId
       case 2:

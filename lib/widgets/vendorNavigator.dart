@@ -50,8 +50,8 @@ class VendorState extends State<Vendornavigator> {
 
   final List<Widget> VendorDetails = [
     
-    documents(),
-    Vendor(),
+    DocumentsPage(),
+    VendorPage(),
   ];
   // List screen project detail
   final List<Map<String, dynamic>> _navItems = [

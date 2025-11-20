@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:super_bullet_list/bullet_list.dart';
-import 'package:gap/gap.dart';
 import 'package:pie_chart/pie_chart.dart';
-import 'package:linear_progress_bar/linear_progress_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'package:vow_web/widgets/edit_client_info_dialog.dart';
 import 'package:vow_web/widgets/edit_event_details_dialog.dart';
@@ -21,23 +16,20 @@ class Overview extends StatefulWidget {
 }
 
 class _OverviewState extends State<Overview> {
-  // --- FUNGSI FETCH ACTIVE TEAM (Unik dari Assignee Tugas) ---
   Future<List<Map<String, dynamic>>> _fetchActiveTeam(
     String projectId,
     String creatorId,
   ) async {
     final supabase = Supabase.instance.client;
     try {
-      // 1. Ambil semua assignee dari task di project ini
       final tasks = await supabase
           .from('tasks')
           .select('assignee_id')
           .eq('project_id', projectId);
 
-      // 2. Kumpulkan ID unik (termasuk Creator/Manager)
+    
       final Set<String> userIds = {creatorId};
       for (var t in tasks) {
-        // Pastikan ID tidak null sebelum ditambahkan
         if (t['assignee_id'] != null) {
           userIds.add(t['assignee_id'] as String);
         }
@@ -45,8 +37,7 @@ class _OverviewState extends State<Overview> {
 
       if (userIds.isEmpty) return [];
 
-      // 3. Ambil Detail Profil dari ID tersebut
-      // PERBAIKAN: Menggunakan .filter() sebagai pengganti .in_()
+      
       final profiles = await supabase
           .from('profiles')
           .select('id, full_name, role')
@@ -54,7 +45,7 @@ class _OverviewState extends State<Overview> {
 
       return List<Map<String, dynamic>>.from(profiles);
     } catch (e) {
-      print("Error fetching team: $e");
+      debugPrint("Error fetching team: $e");
       return [];
     }
   }
@@ -87,7 +78,6 @@ class _OverviewState extends State<Overview> {
               .stream(primaryKey: ['id'])
               .eq('project_id', widget.projectId!),
           builder: (context, budgetSnapshot) {
-            // Hitung Budget Logic
             double totalUsed = 0;
             if (budgetSnapshot.hasData) {
               for (var item in budgetSnapshot.data!) {
@@ -98,12 +88,17 @@ class _OverviewState extends State<Overview> {
             double percent =
                 limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0);
 
-            return SingleChildScrollView(
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final availableWidth = constraints.maxWidth;
+                final scaleFactor =
+                    isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+                return SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- ROW 1: EVENT & CLIENT ---
-                  ResponsiveRowColumn(
+                  IntrinsicHeight(
+                    child:  ResponsiveRowColumn(
                     layout:
                         isMobile
                             ? ResponsiveRowColumnType.COLUMN
@@ -116,8 +111,7 @@ class _OverviewState extends State<Overview> {
                         rowFlex: 1,
                         child: _buildCard(
                           title: 'Event Details',
-                          imagePath: 'images/calendar.png',
-                          scaleFactor: isMobile ? 1.0 : 1.0,
+                          scaleFactor: scaleFactor,
                           isMobile: isMobile,
                           onEdit:
                               () => showDialog(
@@ -133,11 +127,13 @@ class _OverviewState extends State<Overview> {
                               _buildInfoRow(
                                 "Ceremony",
                                 "${project['ceremony_venue'] ?? '-'} \n${project['ceremony_time'] ?? '-'}",
+                                isMobile, scaleFactor,
                               ),
                               const SizedBox(height: 10),
                               _buildInfoRow(
                                 "Reception",
                                 "${project['reception_venue'] ?? '-'} \n${project['reception_time'] ?? '-'}",
+                                isMobile, scaleFactor,
                               ),
                             ],
                           ),
@@ -147,8 +143,7 @@ class _OverviewState extends State<Overview> {
                         rowFlex: 1,
                         child: _buildCard(
                           title: 'Client Information',
-                          imagePath: 'images/profile.jpg',
-                          scaleFactor: isMobile ? 1.0 : 1.0,
+                          scaleFactor: scaleFactor,
                           isMobile: isMobile,
                           onEdit:
                               () => showDialog(
@@ -164,11 +159,13 @@ class _OverviewState extends State<Overview> {
                               _buildInfoRow(
                                 "Groom",
                                 "${project['groom_name'] ?? '-'} \nParents: ${project['groom_parents'] ?? '-'}",
+                                isMobile, scaleFactor,
                               ),
                               const SizedBox(height: 10),
                               _buildInfoRow(
                                 "Bride",
                                 "${project['bride_name'] ?? '-'} \nParents: ${project['bride_parents'] ?? '-'}",
+                                isMobile, scaleFactor,
                               ),
                             ],
                           ),
@@ -176,10 +173,13 @@ class _OverviewState extends State<Overview> {
                       ),
                     ],
                   ),
+                    ),
+                 
 
                   const SizedBox(height: 20),
 
-                  // --- ROW 2: PROGRESS & BUDGET ---
+                  IntrinsicHeight(
+                    child:
                   ResponsiveRowColumn(
                     layout:
                         isMobile
@@ -193,12 +193,12 @@ class _OverviewState extends State<Overview> {
                         rowFlex: 1,
                         child: _buildCard(
                           title: 'Progress Summary',
-                          imagePath: 'images/task.png',
                           scaleFactor: 1.0,
                           isMobile: isMobile,
                           content: SizedBox(
-                            height: 200,
+                            height: 250,
                             child: PieChart(
+                              chartRadius: 180 * scaleFactor,
                               dataMap: const {
                                 "Done": 5,
                                 "On-Progress": 3,
@@ -210,11 +210,14 @@ class _OverviewState extends State<Overview> {
                                 Colors.grey,
                               ],
                               chartType: ChartType.ring,
+                              ringStrokeWidth: 30,
                               legendOptions: const LegendOptions(
                                 legendPosition: LegendPosition.bottom,
+                                showLegendsInRow: true,
+                               
                               ),
                               chartValuesOptions: const ChartValuesOptions(
-                                showChartValuesInPercentage: true,
+                                showChartValues: false,
                               ),
                             ),
                           ),
@@ -224,15 +227,16 @@ class _OverviewState extends State<Overview> {
                         rowFlex: 1,
                         child: _buildCard(
                           title: 'Budget Summary',
-                          imagePath: 'images/report.png',
-                          scaleFactor: 1.0,
+                          scaleFactor: scaleFactor,
                           isMobile: isMobile,
-                          content: Column(
+                          content: Padding(padding: EdgeInsets.symmetric(vertical: 80),
+                           child:
+                            Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)}",
-                                style: GoogleFonts.montserrat(
+                                style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -257,28 +261,27 @@ class _OverviewState extends State<Overview> {
                               ),
                             ],
                           ),
+                           )
+                          
                         ),
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 20),
-
-                  // --- ROW 3: LATEST ACTIVITY (100% Width) ---
-                  _buildLatestActivitySection(widget.projectId!, isMobile),
-
-                  const SizedBox(height: 20),
-
-                  // --- ROW 4: ACTIVE TEAM (100% Width) ---
-                  _buildActiveTeamSection(
-                    widget.projectId!,
-                    creatorId,
-                    isMobile,
                   ),
+
+                  const SizedBox(height: 20),
+
+                  _buildLatestActivitySection(widget.projectId!, isMobile, scaleFactor),
+
+                  const SizedBox(height: 20),
+
+                  _buildActiveTeamSection(widget.projectId!, creatorId, isMobile, scaleFactor),
 
                   const SizedBox(height: 20),
                 ],
               ),
+            );
+              },
             );
           },
         );
@@ -286,33 +289,30 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  // --- WIDGET: LATEST ACTIVITY ---
-  Widget _buildLatestActivitySection(String projectId, bool isMobile) {
+ 
+  Widget _buildLatestActivitySection(String projectId, bool isMobile, double scale) {
+    final effectiveScale = isMobile ? 1.0 : scale;
     return StreamBuilder(
-      // Ambil 5 tugas terakhir yang diupdate
       stream: Supabase.instance.client
           .from('tasks')
           .stream(primaryKey: ['id'])
           .eq('project_id', projectId)
           .order(
-            'updated_at',
-          ) // Descending diatur via sort di bawah karena stream limit terbatas
+            'updated_at',)
           .limit(10),
       builder: (context, snapshot) {
         List<Widget> activityWidgets = [];
 
         if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-          // Sorting manual karena Stream order kadang tricky
           final tasks = snapshot.data!;
           tasks.sort(
             (a, b) => (b['updated_at'] ?? '').compareTo(a['updated_at'] ?? ''),
           );
 
-          // Ambil 5 teratas
           final recentTasks = tasks.take(5);
 
           for (var task in recentTasks) {
-            // Format Waktu
+
             final date = DateTime.parse(task['updated_at']);
             final dateStr = DateFormat('dd MMM HH:mm').format(date);
 
@@ -321,8 +321,8 @@ class _OverviewState extends State<Overview> {
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Text(
                   "• Task '${task['title']}' status updated to '${task['status']}' ($dateStr)",
-                  style: GoogleFonts.montserrat(
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontSize: 14 * effectiveScale,
                     color: Colors.black87,
                   ),
                 ),
@@ -333,22 +333,21 @@ class _OverviewState extends State<Overview> {
           activityWidgets.add(
             Text(
               "No recent activity found.",
-              style: GoogleFonts.montserrat(color: Colors.grey),
+              style: TextStyle(color: Colors.grey, fontSize: 14 * effectiveScale),
             ),
           );
         }
 
         return _buildCard(
           title: "Latest Activity",
-          imagePath: 'images/task.png', // Pake icon task aja sementara
-          scaleFactor: 1.0,
+          scaleFactor: effectiveScale,
           isMobile: isMobile,
           content: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 8),
             constraints: const BoxConstraints(
               maxHeight: 150,
-            ), // Scrollable jika panjang
+            ), 
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,12 +360,8 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  // --- WIDGET: ACTIVE TEAM ---
-  Widget _buildActiveTeamSection(
-    String projectId,
-    String creatorId,
-    bool isMobile,
-  ) {
+  Widget _buildActiveTeamSection(String projectId, String creatorId, bool isMobile, double scale ) {
+    final effectiveScale = isMobile ? 1.0 : scale;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _fetchActiveTeam(projectId, creatorId),
       builder: (context, snapshot) {
@@ -376,8 +371,7 @@ class _OverviewState extends State<Overview> {
 
         return _buildCard(
           title: "Active Team",
-          imagePath: 'images/profile.jpg', // Icon team
-          scaleFactor: 1.0,
+          scaleFactor: effectiveScale,
           isMobile: isMobile,
           content: Wrap(
             spacing: 10,
@@ -397,7 +391,7 @@ class _OverviewState extends State<Overview> {
                     ),
                     label: Text(
                       member['full_name'] ?? 'Unknown',
-                      style: GoogleFonts.montserrat(fontSize: 12),
+                      style: TextStyle(fontSize: 12),
                     ),
                     backgroundColor: const Color(0xffEFE8F3),
                   );
@@ -408,10 +402,9 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  // --- HELPER: CARD BUILDER (Sama seperti sebelumnya) ---
+  
   Widget _buildCard({
     required String title,
-    required String imagePath,
     required double scaleFactor,
     required bool isMobile,
     required Widget content,
@@ -438,29 +431,14 @@ class _OverviewState extends State<Overview> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  // Jika imagePath kosong/error, pakai Icon default
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(5),
-                    child: Image.asset(
-                      imagePath,
-                      width: 24 * scaleFactor,
-                      height: 24 * scaleFactor,
-                      errorBuilder:
-                          (c, e, s) => const Icon(Icons.info, size: 24),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    title,
-                    style: GoogleFonts.montserrat(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16 * scaleFactor,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
+     
               Row(
                 children: [
                   if (extraAction != null) extraAction,
@@ -484,22 +462,25 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, bool isMobile, double scale) {
+    final effectiveScale = isMobile? 1.0 : scale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.grey,
-            fontSize: 12,
+            fontSize: 12 * effectiveScale,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          style: TextStyle(
+            fontSize: 14 * effectiveScale, 
+            fontWeight: FontWeight.w500),
         ),
       ],
     );

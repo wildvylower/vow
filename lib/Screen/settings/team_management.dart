@@ -91,28 +91,45 @@ class _TeamManagementPageState extends State<TeamManagementPage> {
                 itemCount: users.length,
                 itemBuilder: (context, index) {
                   final user = users[index];
+                  final bool isManager =
+                      user['role'] == 'MANAJEMEN_WO'; // Cek apakah dia Manager
+
                   return Card(
-                    // Pakai Card agar lebih rapi
                     margin: const EdgeInsets.only(bottom: 10),
                     child: ListTile(
                       leading: CircleAvatar(
+                        backgroundColor:
+                            isManager
+                                ? const Color(0xff917492)
+                                : Colors.blue, // Pembeda warna
                         child: Text(
                           (user['full_name'] ?? 'U')[0].toUpperCase(),
-                        ), // Inisial Nama
+                          style: const TextStyle(color: Colors.white),
+                        ),
                       ),
                       title: Text(user['full_name'] ?? 'No Name'),
-                      subtitle: Text("Role: ${user['role'] ?? '-'}"),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () {
-                          // Bisa ditambahkan fitur delete nanti
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Delete feature coming soon"),
-                            ),
-                          );
-                        },
-                      ),
+                      subtitle: Text(user['role'] ?? '-'),
+
+                      // LOGIKA PROTEKSI TOMBOL DELETE
+                      trailing:
+                          isManager
+                              ? null // Jika Manager, tombol hapus hilang
+                              : IconButton(
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                onPressed: () {
+                                  // Logika hapus member (Coming Soon / Implementasi Delete)
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        "Fitur delete member akan datang",
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
                     ),
                   );
                 },

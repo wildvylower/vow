@@ -3,7 +3,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:pie_chart/pie_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-
+import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
 import 'package:vow_web/widgets/edit_client_info_dialog.dart';
 import 'package:vow_web/widgets/edit_event_details_dialog.dart';
 
@@ -22,30 +22,40 @@ class _OverviewState extends State<Overview> {
   ) async {
     final supabase = Supabase.instance.client;
     try {
-      final tasks = await supabase
-          .from('tasks')
-          .select('assignee_id')
+      // 1. Ambil Member dari tabel project_members
+      final members = await supabase
+          .from('project_members')
+          .select('user_id, profiles(full_name)')
           .eq('project_id', projectId);
 
-    
-      final Set<String> userIds = {creatorId};
-      for (var t in tasks) {
-        if (t['assignee_id'] != null) {
-          userIds.add(t['assignee_id'] as String);
-        }
+      // 2. Ambil Creator (Manager)
+      final project =
+          await supabase
+              .from('projects')
+              .select('created_by, profiles:created_by(full_name)')
+              .eq('id', projectId)
+              .single();
+
+      List<Map<String, dynamic>> result = [];
+
+      // Masukkan Manager
+      if (project['profiles'] != null) {
+        result.add({'full_name': project['profiles']['full_name']});
       }
 
-      if (userIds.isEmpty) return [];
-
-      
-      final profiles = await supabase
-          .from('profiles')
-          .select('id, full_name, role')
-          .filter('id', 'in', userIds.toList());
-
-      return List<Map<String, dynamic>>.from(profiles);
+      // Masukkan Member Lain
+      for (var m in members) {
+        if (m['profiles'] != null) {
+          // Cek duplikasi
+          if (!result.any(
+            (r) => r['full_name'] == m['profiles']['full_name'],
+          )) {
+            result.add({'full_name': m['profiles']['full_name']});
+          }
+        }
+      }
+      return result;
     } catch (e) {
-      debugPrint("Error fetching team: $e");
       return [];
     }
   }
@@ -94,193 +104,205 @@ class _OverviewState extends State<Overview> {
                 final scaleFactor =
                     isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
                 return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  IntrinsicHeight(
-                    child:  ResponsiveRowColumn(
-                    layout:
-                        isMobile
-                            ? ResponsiveRowColumnType.COLUMN
-                            : ResponsiveRowColumnType.ROW,
-                    rowCrossAxisAlignment: CrossAxisAlignment.start,
-                    columnSpacing: 10,
-                    rowSpacing: 20,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ResponsiveRowColumnItem(
-                        rowFlex: 1,
-                        child: _buildCard(
-                          title: 'Event Details',
-                          scaleFactor: scaleFactor,
-                          isMobile: isMobile,
-                          onEdit:
-                              () => showDialog(
-                                context: context,
-                                builder:
-                                    (_) => EditEventDetailsDialog(
-                                      projectData: project,
+                      IntrinsicHeight(
+                        child: ResponsiveRowColumn(
+                          layout:
+                              isMobile
+                                  ? ResponsiveRowColumnType.COLUMN
+                                  : ResponsiveRowColumnType.ROW,
+                          rowCrossAxisAlignment: CrossAxisAlignment.start,
+                          columnSpacing: 10,
+                          rowSpacing: 20,
+                          children: [
+                            ResponsiveRowColumnItem(
+                              rowFlex: 1,
+                              child: _buildCard(
+                                title: 'Event Details',
+                                scaleFactor: scaleFactor,
+                                isMobile: isMobile,
+                                onEdit:
+                                    () => showDialog(
+                                      context: context,
+                                      builder:
+                                          (_) => EditEventDetailsDialog(
+                                            projectData: project,
+                                          ),
                                     ),
-                              ),
-                          content: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildInfoRow(
-                                "Ceremony",
-                                "${project['ceremony_venue'] ?? '-'} \n${project['ceremony_time'] ?? '-'}",
-                                isMobile, scaleFactor,
-                              ),
-                              const SizedBox(height: 10),
-                              _buildInfoRow(
-                                "Reception",
-                                "${project['reception_venue'] ?? '-'} \n${project['reception_time'] ?? '-'}",
-                                isMobile, scaleFactor,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      ResponsiveRowColumnItem(
-                        rowFlex: 1,
-                        child: _buildCard(
-                          title: 'Client Information',
-                          scaleFactor: scaleFactor,
-                          isMobile: isMobile,
-                          onEdit:
-                              () => showDialog(
-                                context: context,
-                                builder:
-                                    (_) => EditClientInfoDialog(
-                                      projectData: project,
+                                content: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildInfoRow(
+                                      "Ceremony",
+                                      "${project['ceremony_venue'] ?? '-'} \n${project['ceremony_time'] ?? '-'}",
+                                      isMobile,
+                                      scaleFactor,
                                     ),
-                              ),
-                          content: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildInfoRow(
-                                "Groom",
-                                "${project['groom_name'] ?? '-'} \nParents: ${project['groom_parents'] ?? '-'}",
-                                isMobile, scaleFactor,
-                              ),
-                              const SizedBox(height: 10),
-                              _buildInfoRow(
-                                "Bride",
-                                "${project['bride_name'] ?? '-'} \nParents: ${project['bride_parents'] ?? '-'}",
-                                isMobile, scaleFactor,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                    ),
-                 
-
-                  const SizedBox(height: 20),
-
-                  IntrinsicHeight(
-                    child:
-                  ResponsiveRowColumn(
-                    layout:
-                        isMobile
-                            ? ResponsiveRowColumnType.COLUMN
-                            : ResponsiveRowColumnType.ROW,
-                    rowCrossAxisAlignment: CrossAxisAlignment.start,
-                    columnSpacing: 10,
-                    rowSpacing: 20,
-                    children: [
-                      ResponsiveRowColumnItem(
-                        rowFlex: 1,
-                        child: _buildCard(
-                          title: 'Progress Summary',
-                          scaleFactor: 1.0,
-                          isMobile: isMobile,
-                          content: SizedBox(
-                            height: 250,
-                            child: PieChart(
-                              chartRadius: 180 * scaleFactor,
-                              dataMap: const {
-                                "Done": 5,
-                                "On-Progress": 3,
-                                "To-Do": 2,
-                              },
-                              colorList: const [
-                                Colors.green,
-                                Colors.orange,
-                                Colors.grey,
-                              ],
-                              chartType: ChartType.ring,
-                              ringStrokeWidth: 30,
-                              legendOptions: const LegendOptions(
-                                legendPosition: LegendPosition.bottom,
-                                showLegendsInRow: true,
-                               
-                              ),
-                              chartValuesOptions: const ChartValuesOptions(
-                                showChartValues: false,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      ResponsiveRowColumnItem(
-                        rowFlex: 1,
-                        child: _buildCard(
-                          title: 'Budget Summary',
-                          scaleFactor: scaleFactor,
-                          isMobile: isMobile,
-                          content: Padding(padding: EdgeInsets.symmetric(vertical: 80),
-                           child:
-                            Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)}",
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
+                                    const SizedBox(height: 10),
+                                    _buildInfoRow(
+                                      "Reception",
+                                      "${project['reception_venue'] ?? '-'} \n${project['reception_time'] ?? '-'}",
+                                      isMobile,
+                                      scaleFactor,
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: percent,
-                                  minHeight: 15,
-                                  backgroundColor: Colors.grey[200],
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    percent > 1.0
-                                        ? Colors.red
-                                        : const Color(0xffF799BB),
+                            ),
+                            ResponsiveRowColumnItem(
+                              rowFlex: 1,
+                              child: _buildCard(
+                                title: 'Client Information',
+                                scaleFactor: scaleFactor,
+                                isMobile: isMobile,
+                                onEdit:
+                                    () => showDialog(
+                                      context: context,
+                                      builder:
+                                          (_) => EditClientInfoDialog(
+                                            projectData: project,
+                                          ),
+                                    ),
+                                content: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildInfoRow(
+                                      "Groom",
+                                      "${project['groom_name'] ?? '-'} \nParents: ${project['groom_parents'] ?? '-'}",
+                                      isMobile,
+                                      scaleFactor,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    _buildInfoRow(
+                                      "Bride",
+                                      "${project['bride_name'] ?? '-'} \nParents: ${project['bride_parents'] ?? '-'}",
+                                      isMobile,
+                                      scaleFactor,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      IntrinsicHeight(
+                        child: ResponsiveRowColumn(
+                          layout:
+                              isMobile
+                                  ? ResponsiveRowColumnType.COLUMN
+                                  : ResponsiveRowColumnType.ROW,
+                          rowCrossAxisAlignment: CrossAxisAlignment.start,
+                          columnSpacing: 10,
+                          rowSpacing: 20,
+                          children: [
+                            ResponsiveRowColumnItem(
+                              rowFlex: 1,
+                              child: _buildCard(
+                                title: 'Progress Summary',
+                                scaleFactor: 1.0,
+                                isMobile: isMobile,
+                                content: SizedBox(
+                                  height: 250,
+                                  child: PieChart(
+                                    chartRadius: 180 * scaleFactor,
+                                    dataMap: const {
+                                      "Done": 5,
+                                      "On-Progress": 3,
+                                      "To-Do": 2,
+                                    },
+                                    colorList: const [
+                                      Colors.green,
+                                      Colors.orange,
+                                      Colors.grey,
+                                    ],
+                                    chartType: ChartType.ring,
+                                    ringStrokeWidth: 30,
+                                    legendOptions: const LegendOptions(
+                                      legendPosition: LegendPosition.bottom,
+                                      showLegendsInRow: true,
+                                    ),
+                                    chartValuesOptions:
+                                        const ChartValuesOptions(
+                                          showChartValues: false,
+                                        ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                "Used: ${(percent * 100).toStringAsFixed(1)}%",
+                            ),
+                            ResponsiveRowColumnItem(
+                              rowFlex: 1,
+                              child: _buildCard(
+                                title: 'Budget Summary',
+                                scaleFactor: scaleFactor,
+                                isMobile: isMobile,
+                                content: Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 80),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)}",
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: LinearProgressIndicator(
+                                          value: percent,
+                                          minHeight: 15,
+                                          backgroundColor: Colors.grey[200],
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                percent > 1.0
+                                                    ? Colors.red
+                                                    : const Color(0xffF799BB),
+                                              ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        "Used: ${(percent * 100).toStringAsFixed(1)}%",
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),
-                           )
-                          
+                            ),
+                          ],
                         ),
                       ),
+
+                      const SizedBox(height: 20),
+
+                      _buildLatestActivitySection(
+                        widget.projectId!,
+                        isMobile,
+                        scaleFactor,
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      _buildActiveTeamSection(
+                        widget.projectId!,
+                        creatorId,
+                        isMobile,
+                        scaleFactor,
+                      ),
+
+                      const SizedBox(height: 20),
                     ],
                   ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  _buildLatestActivitySection(widget.projectId!, isMobile, scaleFactor),
-
-                  const SizedBox(height: 20),
-
-                  _buildActiveTeamSection(widget.projectId!, creatorId, isMobile, scaleFactor),
-
-                  const SizedBox(height: 20),
-                ],
-              ),
-            );
+                );
               },
             );
           },
@@ -289,16 +311,18 @@ class _OverviewState extends State<Overview> {
     );
   }
 
- 
-  Widget _buildLatestActivitySection(String projectId, bool isMobile, double scale) {
+  Widget _buildLatestActivitySection(
+    String projectId,
+    bool isMobile,
+    double scale,
+  ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return StreamBuilder(
       stream: Supabase.instance.client
           .from('tasks')
           .stream(primaryKey: ['id'])
           .eq('project_id', projectId)
-          .order(
-            'updated_at',)
+          .order('updated_at')
           .limit(10),
       builder: (context, snapshot) {
         List<Widget> activityWidgets = [];
@@ -312,7 +336,6 @@ class _OverviewState extends State<Overview> {
           final recentTasks = tasks.take(5);
 
           for (var task in recentTasks) {
-
             final date = DateTime.parse(task['updated_at']);
             final dateStr = DateFormat('dd MMM HH:mm').format(date);
 
@@ -333,7 +356,10 @@ class _OverviewState extends State<Overview> {
           activityWidgets.add(
             Text(
               "No recent activity found.",
-              style: TextStyle(color: Colors.grey, fontSize: 14 * effectiveScale),
+              style: TextStyle(
+                color: Colors.grey,
+                fontSize: 14 * effectiveScale,
+              ),
             ),
           );
         }
@@ -345,9 +371,7 @@ class _OverviewState extends State<Overview> {
           content: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 8),
-            constraints: const BoxConstraints(
-              maxHeight: 150,
-            ), 
+            constraints: const BoxConstraints(maxHeight: 150),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,7 +384,12 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  Widget _buildActiveTeamSection(String projectId, String creatorId, bool isMobile, double scale ) {
+  Widget _buildActiveTeamSection(
+    String projectId,
+    String creatorId,
+    bool isMobile,
+    double scale,
+  ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _fetchActiveTeam(projectId, creatorId),
@@ -373,6 +402,17 @@ class _OverviewState extends State<Overview> {
           title: "Active Team",
           scaleFactor: effectiveScale,
           isMobile: isMobile,
+          extraAction: IconButton(
+            icon: const Icon(Icons.add_circle_outline),
+            onPressed: () async {
+              await showDialog(
+                context: context,
+                // Gunakan projectId dari parameter fungsi ini agar aman
+                builder: (_) => AddTeamToProjectDialog(projectId: projectId),
+              );
+              setState(() {}); // Refresh UI
+            },
+          ),
           content: Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -402,7 +442,6 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  
   Widget _buildCard({
     required String title,
     required double scaleFactor,
@@ -438,7 +477,7 @@ class _OverviewState extends State<Overview> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-     
+
               Row(
                 children: [
                   if (extraAction != null) extraAction,
@@ -462,8 +501,13 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  Widget _buildInfoRow(String label, String value, bool isMobile, double scale) {
-    final effectiveScale = isMobile? 1.0 : scale;
+  Widget _buildInfoRow(
+    String label,
+    String value,
+    bool isMobile,
+    double scale,
+  ) {
+    final effectiveScale = isMobile ? 1.0 : scale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -479,8 +523,9 @@ class _OverviewState extends State<Overview> {
         Text(
           value,
           style: TextStyle(
-            fontSize: 14 * effectiveScale, 
-            fontWeight: FontWeight.w500),
+            fontSize: 14 * effectiveScale,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ],
     );

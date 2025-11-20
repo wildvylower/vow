@@ -234,6 +234,12 @@ class LoginState extends State<Login> {
                                 borderSide: BorderSide.none,
                               ),
                             ),
+                            textInputAction:
+                                TextInputAction
+                                    .done, // Ubah tombol keyboard jadi 'Done'
+                            onFieldSubmitted: (value) {
+                              _signIn(); // Panggil fungsi login Anda saat Enter ditekan
+                            },
                           ),
                           SizedBox(height: 30 * scaleFactor),
 

@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
 import 'package:vow_web/widgets/edit_client_info_dialog.dart';
-import 'package:vow_web/widgets/edit_event_details_dialog.dart';
 
 class Overview extends StatefulWidget {
   final String? projectId;
@@ -127,7 +126,7 @@ class _OverviewState extends State<Overview> {
                                     () => showDialog(
                                       context: context,
                                       builder:
-                                          (_) => EditEventDetailsDialog(
+                                          (_) => editEvent(
                                             projectData: project,
                                           ),
                                     ),
@@ -161,7 +160,7 @@ class _OverviewState extends State<Overview> {
                                     () => showDialog(
                                       context: context,
                                       builder:
-                                          (_) => EditClientInfoDialog(
+                                          (_) => clientInfo(
                                             projectData: project,
                                           ),
                                     ),
@@ -205,7 +204,7 @@ class _OverviewState extends State<Overview> {
                               rowFlex: 1,
                               child: _buildCard(
                                 title: 'Progress Summary',
-                                scaleFactor: 1.0,
+                                scaleFactor: scaleFactor,
                                 isMobile: isMobile,
                                 content: SizedBox(
                                   height: 250,
@@ -316,7 +315,6 @@ class _OverviewState extends State<Overview> {
     bool isMobile,
     double scale,
   ) {
-    final effectiveScale = isMobile ? 1.0 : scale;
     return StreamBuilder(
       stream: Supabase.instance.client
           .from('tasks')
@@ -345,7 +343,7 @@ class _OverviewState extends State<Overview> {
                 child: Text(
                   "• Task '${task['title']}' status updated to '${task['status']}' ($dateStr)",
                   style: TextStyle(
-                    fontSize: 14 * effectiveScale,
+                    fontSize: 14 * scale,
                     color: Colors.black87,
                   ),
                 ),
@@ -358,7 +356,7 @@ class _OverviewState extends State<Overview> {
               "No recent activity found.",
               style: TextStyle(
                 color: Colors.grey,
-                fontSize: 14 * effectiveScale,
+                fontSize: 14 * scale,
               ),
             ),
           );
@@ -366,7 +364,7 @@ class _OverviewState extends State<Overview> {
 
         return _buildCard(
           title: "Latest Activity",
-          scaleFactor: effectiveScale,
+          scaleFactor: scale,
           isMobile: isMobile,
           content: Container(
             width: double.infinity,
@@ -390,7 +388,6 @@ class _OverviewState extends State<Overview> {
     bool isMobile,
     double scale,
   ) {
-    final effectiveScale = isMobile ? 1.0 : scale;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _fetchActiveTeam(projectId, creatorId),
       builder: (context, snapshot) {
@@ -400,7 +397,7 @@ class _OverviewState extends State<Overview> {
 
         return _buildCard(
           title: "Active Team",
-          scaleFactor: effectiveScale,
+          scaleFactor: scale,
           isMobile: isMobile,
           extraAction: IconButton(
             icon: const Icon(Icons.add_circle_outline),
@@ -423,15 +420,15 @@ class _OverviewState extends State<Overview> {
                       backgroundColor: const Color(0xffF799BB),
                       child: Text(
                         (member['full_name'] ?? 'U')[0].toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: 12 * scale,
                         ),
                       ),
                     ),
                     label: Text(
                       member['full_name'] ?? 'Unknown',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: 12 * scale),
                     ),
                     backgroundColor: const Color(0xffEFE8F3),
                   );
@@ -507,7 +504,6 @@ class _OverviewState extends State<Overview> {
     bool isMobile,
     double scale,
   ) {
-    final effectiveScale = isMobile ? 1.0 : scale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -516,20 +512,451 @@ class _OverviewState extends State<Overview> {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             color: Colors.grey,
-            fontSize: 12 * effectiveScale,
+            fontSize: 12 * scale,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           value,
           style: TextStyle(
-            fontSize: 14 * effectiveScale,
+            fontSize: 14 * scale,
             fontWeight: FontWeight.w500,
           ),
         ),
       ],
     );
   }
+}
+
+class editEvent extends StatefulWidget {
+  final Map<String, dynamic> projectData;
+  const editEvent({super.key, required this.projectData});
+  @override
+  State<editEvent> createState() => _editEventState();
+}
+
+class _editEventState extends State<editEvent> {
+  final _ceremonyVenue = TextEditingController();
+  final _ceremonyTime = TextEditingController();
+  final _receptionVenue = TextEditingController();
+  final _receptionTime = TextEditingController();
+  bool _isLoading = false;
+
+   @override
+  void initState() {
+    super.initState();
+    _ceremonyVenue.text =
+        widget.projectData['ceremony_venue'] ??
+        widget.projectData['venue_location'] ??
+        '';
+    _ceremonyTime.text = widget.projectData['ceremony_time'] ?? '';
+    _receptionVenue.text = widget.projectData['reception_venue'] ?? '';
+    _receptionTime.text = widget.projectData['reception_time'] ?? '';
+  }
+
+  Future<void> _save() async {
+    setState(() => _isLoading = true);
+    try {
+      await Supabase.instance.client
+          .from('projects')
+          .update({
+            'ceremony_venue': _ceremonyVenue.text,
+            'ceremony_time': _ceremonyTime.text,
+            'reception_venue': _receptionVenue.text,
+            'reception_time': _receptionTime.text,
+          })
+          .eq('id', widget.projectData['id']);
+
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final availableWidth = MediaQuery.of(context).size.width;
+      final scale =
+          isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+
+      return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * scale),
+        width: isMobile ? double.infinity : 600 * scale,
+        height: isMobile ? double.infinity : null,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius:
+              isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: _labelText('Edit Project Details', scale)
+              ),
+
+              SizedBox(height: 30),
+
+                _labelText('HOLY MATRIMONY / AKAD', scale),
+              SizedBox(height: 5),
+              _inputText(_ceremonyVenue, 'Venue', scale),
+
+              SizedBox(height: 10),
+              _inputText(_ceremonyTime, 'Time (e.g. 08:00 - 10:00)', scale),
+
+              SizedBox(height: 20),
+
+              _labelText('RECEPTION', scale),
+              SizedBox(height: 5),
+              _inputText(_receptionVenue, 'Venue', scale),
+              SizedBox(height: 10),
+              _inputText(_receptionTime, 'Time (e.g. 11:00 - 13:00)', scale),
+
+              SizedBox(height: 30),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffD5D4DF),
+                      padding:
+                          isMobile
+                              ? EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              )
+                              : EdgeInsets.symmetric(
+                                vertical: 20 * scale,
+                                horizontal: 16 * scale,
+                              ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'CANCEL',
+                      style: TextStyle(
+                        fontSize: isMobile ? 12 : 12 * scale,
+                        color: Color(0xff5E5757),
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed:
+                      _isLoading ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffE673B2),
+                      padding:
+                          isMobile
+                              ? EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              )
+                              : EdgeInsets.symmetric(
+                                vertical: 20 * scale,
+                                horizontal: 16 * scale,
+                              ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'SAVE CHANGES',
+                      style: TextStyle(
+                        fontSize: isMobile ? 12 : 12 * scale,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    });
+ 
+  }
+
+  Widget _labelText(String text, double scale) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 14 * scale,
+        color: Colors.black,
+      ),
+    );
+  }
+
+  Widget _inputText(TextEditingController controller, String hintText, double scale) {
+    return TextFormField(
+      controller: controller,
+      decoration: InputDecoration(
+      hintText: hintText,
+      hintStyle: TextStyle(
+        color: Colors.grey,
+        fontSize: 14 * scale,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+
+      filled: true,
+      fillColor: Color(0xffEFE8F3),
+      )
+    );
+  }
+
+}
+
+class clientInfo extends StatefulWidget {
+  final Map<String, dynamic> projectData;
+  const clientInfo({super.key, required this.projectData});
+
+  @override
+  State<clientInfo> createState() => _clientInfoState();
+}
+
+class _clientInfoState extends State<clientInfo> {
+  final _groomName = TextEditingController();
+  final _brideName = TextEditingController();
+  final _groomParents = TextEditingController();
+  final _brideParents = TextEditingController();
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _groomName.text = widget.projectData['groom_name'] ?? '';
+    _brideName.text = widget.projectData['bride_name'] ?? '';
+    _groomParents.text = widget.projectData['groom_parents'] ?? '';
+    _brideParents.text = widget.projectData['bride_parents'] ?? '';
+  }
+
+  Future<void> _save() async {
+    setState(() => _isLoading = true);
+    try {
+      await Supabase.instance.client
+          .from('projects')
+          .update({
+            'groom_name': _groomName.text,
+            'bride_name': _brideName.text,
+            'groom_parents': _groomParents.text,
+            'bride_parents': _brideParents.text,
+          })
+          .eq('id', widget.projectData['id']);
+
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final availableWidth = MediaQuery.of(context).size.width;
+      final scale =
+          isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+
+      return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * scale),
+        width: isMobile ? double.infinity : 600 * scale,
+        height: isMobile ? double.infinity : null,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius:
+              isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: _labelText('Edit Client Information', scale)
+              ),
+
+              SizedBox(height: 30),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      _labelText('Groom Name', scale),
+                      _inputText(_groomName, 'Groom Name', scale),
+                  ],)
+                  
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _labelText('Bride Name', scale),
+                      _inputText(_brideName, 'Bride Name', scale),
+                  ],)
+                ),
+              ],),
+
+              SizedBox(height: 30),
+              _labelText('GROOM PARENTS', scale),
+              SizedBox(height: 5),
+              _inputText(_groomParents, 'Groom Parents', scale),
+          
+              SizedBox(height: 30),
+              _labelText('BRIDE PARENTS', scale),
+              SizedBox(height: 5),
+              _inputText(_brideParents, 'Bride Parents', scale),
+              SizedBox(height: 30),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffD5D4DF),
+                      padding:
+                          isMobile
+                              ? EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              )
+                              : EdgeInsets.symmetric(
+                                vertical: 20 * scale,
+                                horizontal: 16 * scale,
+                              ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'CANCEL',
+                      style: TextStyle(
+                        fontSize: isMobile ? 12 : 12 * scale,
+                        color: Color(0xff5E5757),
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed:
+                      _isLoading ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffE673B2),
+                      padding:
+                          isMobile
+                              ? EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              )
+                              : EdgeInsets.symmetric(
+                                vertical: 20 * scale,
+                                horizontal: 16 * scale,
+                              ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'SAVE CHANGES',
+                      style: TextStyle(
+                        fontSize: isMobile ? 12 : 12 * scale,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    });
+ 
+  }
+
+  Widget _labelText(String text, double scale) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 14 * scale,
+        color: Colors.black,
+      ),
+    );
+  }
+
+  Widget _inputText(TextEditingController controller, String hintText, double scale) {
+    return TextFormField(
+      controller: controller,
+      decoration: InputDecoration(
+      hintText: hintText,
+      hintStyle: TextStyle(
+        color: Colors.grey,
+        fontSize: 14 * scale,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+
+      filled: true,
+      fillColor: Color(0xffEFE8F3),
+      )
+    );
+  }
+
 }
 
 // import 'package:flutter/material.dart';

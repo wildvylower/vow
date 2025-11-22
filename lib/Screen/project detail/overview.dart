@@ -4,7 +4,6 @@ import 'package:pie_chart/pie_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
-import 'package:vow_web/widgets/edit_client_info_dialog.dart';
 
 class Overview extends StatefulWidget {
   final String? projectId;

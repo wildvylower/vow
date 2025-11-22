@@ -213,7 +213,7 @@ List<RowWidgetModel> getBudgetTableData({
             columnHeaderModel: columnWidgetModel.columnsList[4],
             value: currencyFormatter.format(difference),
             style: GoogleFonts.montserrat(
-              color: difference >= 0 ? Colors.green : Colors.red,
+              color: difference >= 0 ? Color(0xffE673B2) : Color(0xffA40000),
               fontSize: 12 * effectiveScale,
               fontWeight: FontWeight.bold
             ),

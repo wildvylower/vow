@@ -23,6 +23,8 @@ class Budgetnavigator extends StatefulWidget {
 
 class BudgetState extends State<Budgetnavigator> {
   filterBudget selectedStatus = filterBudget.noFilter;
+  
+  //setting index page utk pindah pindah di navigator
   int budget_index = 0;
 
   final List<Map<String, dynamic>> _navItems = [
@@ -55,6 +57,7 @@ class BudgetState extends State<Budgetnavigator> {
               final availableWidth = constraints.maxWidth;
               final scaleFactor = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
+              //backend logic ambil data budget summary
               return StreamBuilder(
                 stream: Supabase.instance.client
                     .from('projects')
@@ -65,7 +68,6 @@ class BudgetState extends State<Budgetnavigator> {
                   if (snapshotProject.hasData && snapshotProject.data!.isNotEmpty) {
                     limit = (snapshotProject.data!.first['total_budget_limit'] ?? 0).toDouble();
                   }
-
                   return StreamBuilder(
                     stream: Supabase.instance.client
                         .from('budgets')
@@ -81,6 +83,7 @@ class BudgetState extends State<Budgetnavigator> {
                       }
                       double percentage = limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0);
 
+                      //frontend
                       return SingleChildScrollView(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -141,7 +144,7 @@ class BudgetState extends State<Budgetnavigator> {
       ),
     );
   }
-
+//navbar navigator frontend
   Widget _buildNavbarRow(double scaleFactor, bool isMobile) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -173,7 +176,7 @@ class BudgetState extends State<Budgetnavigator> {
       }).toList(),
     );
   }
-
+//frontend filter
   Widget filterButton(double scale, bool isMobile) {
     return FilterDropdown<filterBudget>(
       selectedValue: selectedStatus,
@@ -189,7 +192,7 @@ class BudgetState extends State<Budgetnavigator> {
       onChanged: (value) => setState(() => selectedStatus = value),
     );
   }
-
+//frontend add button
   Widget addButton(double scale, bool isMobile, int budget_index) {
     final effectiveScale = isMobile ? 1.0 : scale;
     final isDetailsPage = budget_index == 0;
@@ -225,6 +228,7 @@ class BudgetState extends State<Budgetnavigator> {
   }
 }
 
+//class untuk tampilin budget summary
 class _budgetSummary extends StatelessWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -344,6 +348,7 @@ class _budgetSummary extends StatelessWidget {
   }
 }
 
+//class untuk edit budget limit
 class editBudgetLimit extends StatefulWidget {
   final String projectId;
   final double currentLimit;
@@ -363,7 +368,7 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
     super.initState();
     _controller = TextEditingController(text: widget.currentLimit.toInt().toString());
   }
-
+  //backend logic save budget limit 
   Future<void> _saveLimit() async {
     setState(() => _isLoading = true);
     try {
@@ -382,7 +387,7 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
     }
   }
 
-
+//frontend budget limit
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -421,7 +426,7 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
     );
   }
 }
-
+//class untuk tampilin form add budget
 class addBudget extends StatefulWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -441,7 +446,7 @@ class addBudget extends StatefulWidget {
 class _addBudgetState extends State<addBudget> {
   Category _selectedCategory = Category.catering;
   budgetStatus _selectedBudgetStatus = budgetStatus.DP;
-
+  //controllers untuk form input
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _itemName;
   late TextEditingController _estimatedCost;
@@ -463,7 +468,7 @@ class _addBudgetState extends State<addBudget> {
     _actualCost.dispose();
     super.dispose();
   }
-
+//backend logic save budget item
   Future<void> _saveBudgetItem() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
@@ -483,7 +488,7 @@ class _addBudgetState extends State<addBudget> {
       if (mounted) setState(() => _isSaving = false);
     }
   }
-
+//dari sini frontend form add budget
   Widget _buildLabel(String text, double scale) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
@@ -603,6 +608,7 @@ class _addBudgetState extends State<addBudget> {
   }
 }
 
+//class add invoice
 class addInvoice extends StatefulWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -618,6 +624,7 @@ class addInvoice extends StatefulWidget {
 }
 
 class _addInvoiceState extends State<addInvoice> {
+  //controllers untuk form input
   late TextEditingController _recepient;
   late TextEditingController _invoiceNumber;
   late TextEditingController _amount;
@@ -853,7 +860,7 @@ class _addInvoiceState extends State<addInvoice> {
                           ),
                           SizedBox(width: 10),
                           ElevatedButton(
-                            onPressed: () {},
+                            onPressed: () {}, //nah ini logic save nya blm ada nnt tolong dibuat.
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Color(0xffE673B2),
                               padding: isMobile ? EdgeInsets.all(12) : EdgeInsets.symmetric(vertical: 20 * effectiveScale, horizontal: 16 * effectiveScale),

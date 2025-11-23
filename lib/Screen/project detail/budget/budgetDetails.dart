@@ -3,10 +3,8 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:vow_web/models/budgetTable.dart';
-import 'package:vow_web/widgets/budgetNavigator.dart';
 import 'package:vow_web/models/enumBudget.dart';
 import 'package:flutter/services.dart';
-import 'package:vow_web/widgets/vendorNavigator.dart';
 
 class Budgets extends StatefulWidget {
   final String projectId;
@@ -19,31 +17,11 @@ class Budgets extends StatefulWidget {
 
 
 class BudgetsState extends State<Budgets> {
-
-  late TextEditingController itemName;
-  late TextEditingController estimatedCost;
-  late TextEditingController actualCost;
-
-  @override
-  void initState() {
-    super.initState();
-    itemName = TextEditingController();
-    estimatedCost = TextEditingController();
-    actualCost = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    itemName.dispose();
-    estimatedCost.dispose();
-    actualCost.dispose();
-    super.dispose();
-  }
-  
+ 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-
+   //backend logic utk fetch data 
     return StreamBuilder(
       stream: Supabase.instance.client
           .from('projects')
@@ -64,7 +42,7 @@ class BudgetsState extends State<Budgets> {
             if (snapshotBudgets.hasData) {
               budgetList = snapshotBudgets.data!;
               
-              // PENTING: Transform data dari Supabase ke format yang diharapkan
+             
               budgetList = budgetList.map((item) {
               
                 
@@ -74,11 +52,12 @@ class BudgetsState extends State<Budgets> {
                   'category': item['description'] ?? '-',
                   'estimatedCost': item['estimated_cost'] ?? 0,
                   'actualCost': item['actual_cost'] ?? 0,
-                  'paymentStatus': item['status'] ?? 'pending', // Data dari Supabase (lowercase)
+                  'paymentStatus': item['status'] ?? 'pending', 
                 };
               }).toList();
             }
 
+            //frontend pls jangan digonta ganti lg ak capek
             return SizedBox(
               width: double.infinity,
               child: LayoutBuilder(
@@ -106,7 +85,8 @@ class BudgetsState extends State<Budgets> {
                 
               
             
-                    ),                  ],
+                    ),  
+                  ],
                     ),
         );
       },
@@ -118,16 +98,17 @@ class BudgetsState extends State<Budgets> {
     );
       }
 
-
+  //table budget
   Widget BudgetTable(
     double scale,
     bool isMobile,
     List<Map<String, dynamic>> data,
   ) {
+    //logic backend utk table ini ada di file table di model ya, jd jgn utak atik frontendnya!
     List<RowWidgetModel> rows = getBudgetTableData(
       effectiveScale: scale,
       context: context,
-      budgetData: data, // Pass data dari Supabase
+      budgetData: data, 
       onEdit: (item) {
         print('Edit item: ${item['item']}');
         showDialog(
@@ -182,6 +163,7 @@ class BudgetsState extends State<Budgets> {
   }
 }
 
+//untuk dialog edit budget
 class EditBudgets extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -194,6 +176,7 @@ class EditBudgets extends StatefulWidget {
 }
 
 class _EditBudgetState extends State<EditBudgets> {
+  //ini controller untuk edit text di form form edit
   late Category _selectedCategory;
   late budgetStatus _selectedBudgetStatus;
   final _formKey = GlobalKey<FormState>();
@@ -201,6 +184,8 @@ class _EditBudgetState extends State<EditBudgets> {
   late TextEditingController _estimatedCost;
   late TextEditingController _actualCost;
   bool _isSaving = false;
+
+  //backend untuk ambil data yg udah ada di add budget
 
   @override
   void initState() {
@@ -220,6 +205,7 @@ class _EditBudgetState extends State<EditBudgets> {
     );
 
   }
+  //dispose utk hancurin controller supaya ga memory leak
     @override
     void dispose() {
       _itemName.dispose();
@@ -227,7 +213,7 @@ class _EditBudgetState extends State<EditBudgets> {
       _actualCost.dispose();
       super.dispose();
     }
-
+ //backend logic update data 
   Future<void> _update() async {
     setState(() => _isSaving = true);
     try {
@@ -247,6 +233,8 @@ class _EditBudgetState extends State<EditBudgets> {
       if (mounted) setState(() => _isSaving = false);
     }
   }
+
+  //start dr sini frontend form edit budget jgn diubah ubah layoutnya.
 
    Widget _buildLabel(String text, double scale) {
     return Padding(

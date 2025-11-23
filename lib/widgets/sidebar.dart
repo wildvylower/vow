@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vow_web/Screen/dashboard.dart';
 import 'package:vow_web/Screen/vendors.dart';
 import 'package:vow_web/Screen/activeTask.dart';
-import 'package:vow_web/Screen/guidebook.dart';
 import 'package:vow_web/Screen/myProjects.dart';
 import 'package:vow_web/Screen/login.dart';
 import 'package:responsive_framework/responsive_framework.dart';

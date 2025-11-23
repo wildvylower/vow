@@ -12,7 +12,7 @@ import 'package:vow_web/Screen/project detail/overview.dart';
 import 'package:vow_web/Screen/project detail/task.dart';
 import 'package:vow_web/widgets/budgetNavigator.dart';
 import 'package:vow_web/widgets/vendorNavigator.dart';
-import 'package:vow_web/Screen/project detail/guidebook.dart';
+import 'package:vow_web/widgets/guidebookNavigator.dart';
 
 class Projectnavigator extends StatefulWidget {
   final String? selectedEvent;
@@ -84,7 +84,7 @@ class ProjectState extends State<Projectnavigator> {
       case 3:
         return Vendornavigator(projectId: projectId);
       case 4:
-        return Guidebook();
+        return GuidebookNavigator(projectId: projectId,);
       default:
         return Container();
     }

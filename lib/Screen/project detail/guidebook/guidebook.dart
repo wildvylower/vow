@@ -606,7 +606,7 @@ class _PageListState extends State<PageList> {
                 SizedBox(height: 12 * scale),
                 ElevatedButton.icon(
                   onPressed: _addNewPage,
-                  icon: Icon(Icons.add, size: 16 * scale),
+                  icon: Icon(Icons.add, size: 16 * scale, color: Colors.white,),
                   label: Text("Tambah Halaman",
                   style: TextStyle(fontSize: 14 * scale, color: Colors.white),
                   ),

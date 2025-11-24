@@ -3,6 +3,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vow_web/widgets/sidebar.dart';
+import 'package:url_launcher/url_launcher.dart';
 // Pastikan import halaman Dashboard Client jika sudah ada, atau kita pakai Sidebar dgn parameter
 
 class Login extends StatefulWidget {
@@ -110,6 +111,19 @@ class LoginState extends State<Login> {
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _launchWhatsApp() async {
+    // Ganti nomor ini dengan nomor Superadmin Anda (gunakan kode negara, misal 62)
+    const String phoneNumber = '6281227670029';
+    const String message = 'Aku meminta akses manager di aplikasi Vow';
+    final Uri url = Uri.parse(
+      'https://wa.me/$phoneNumber?text=${Uri.encodeComponent(message)}',
+    );
+
+    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      throw Exception('Could not launch $url');
     }
   }
 
@@ -301,7 +315,7 @@ class LoginState extends State<Login> {
                             child: Divider(color: Colors.grey, thickness: 1),
                           ),
 
-                          const SizedBox(height: 30),
+                          const SizedBox(height: 20),
                           Text(
                             'Request manager account',
                             style: TextStyle(
@@ -318,22 +332,7 @@ class LoginState extends State<Login> {
                             child: ElevatedButton(
                               onPressed: () {
                                 // Tampilkan Dialog Informasi karena Create Manual
-                                showDialog(
-                                  context: context,
-                                  builder:
-                                      (ctx) => AlertDialog(
-                                        title: const Text("Hubungi Admin"),
-                                        content: const Text(
-                                          "Untuk keamanan, akun Manager hanya bisa dibuat oleh Administrator sistem. Silakan hubungi IT Support.",
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () => Navigator.pop(ctx),
-                                            child: const Text("OK"),
-                                          ),
-                                        ],
-                                      ),
-                                );
+                                _launchWhatsApp();
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xffF799BB),

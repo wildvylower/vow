@@ -125,9 +125,8 @@ class _OverviewState extends State<Overview> {
                                     () => showDialog(
                                       context: context,
                                       builder:
-                                          (_) => editEvent(
-                                            projectData: project,
-                                          ),
+                                          (_) =>
+                                              editEvent(projectData: project),
                                     ),
                                 content: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,9 +158,8 @@ class _OverviewState extends State<Overview> {
                                     () => showDialog(
                                       context: context,
                                       builder:
-                                          (_) => clientInfo(
-                                            projectData: project,
-                                          ),
+                                          (_) =>
+                                              clientInfo(projectData: project),
                                     ),
                                 content: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -341,10 +339,7 @@ class _OverviewState extends State<Overview> {
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Text(
                   "• Task '${task['title']}' status updated to '${task['status']}' ($dateStr)",
-                  style: TextStyle(
-                    fontSize: 14 * scale,
-                    color: Colors.black87,
-                  ),
+                  style: TextStyle(fontSize: 14 * scale, color: Colors.black87),
                 ),
               ),
             );
@@ -353,10 +348,7 @@ class _OverviewState extends State<Overview> {
           activityWidgets.add(
             Text(
               "No recent activity found.",
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 14 * scale,
-              ),
+              style: TextStyle(color: Colors.grey, fontSize: 14 * scale),
             ),
           );
         }
@@ -517,10 +509,7 @@ class _OverviewState extends State<Overview> {
         const SizedBox(height: 4),
         Text(
           value,
-          style: TextStyle(
-            fontSize: 14 * scale,
-            fontWeight: FontWeight.w500,
-          ),
+          style: TextStyle(fontSize: 14 * scale, fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -541,7 +530,7 @@ class _editEventState extends State<editEvent> {
   final _receptionTime = TextEditingController();
   bool _isLoading = false;
 
-   @override
+  @override
   void initState() {
     super.initState();
     _ceremonyVenue.text =
@@ -576,164 +565,161 @@ class _editEventState extends State<editEvent> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final availableWidth = MediaQuery.of(context).size.width;
-      final scale =
-          isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = MediaQuery.of(context).size.width;
+        final scale = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
-      return Dialog(
-      insetPadding:
-          isMobile
-              ? EdgeInsets.zero
-              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: Container(
-        padding: EdgeInsets.all(20 * scale),
-        width: isMobile ? double.infinity : 600 * scale,
-        height: isMobile ? double.infinity : null,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius:
-              isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: _labelText('Edit Project Details', scale)
-              ),
-
-              SizedBox(height: 30),
-
-                _labelText('HOLY MATRIMONY / AKAD', scale),
-              SizedBox(height: 5),
-              _inputText(_ceremonyVenue, 'Venue', scale),
-
-              SizedBox(height: 10),
-              _inputText(_ceremonyTime, 'Time (e.g. 08:00 - 10:00)', scale),
-
-              SizedBox(height: 20),
-
-              _labelText('RECEPTION', scale),
-              SizedBox(height: 5),
-              _inputText(_receptionVenue, 'Venue', scale),
-              SizedBox(height: 10),
-              _inputText(_receptionTime, 'Time (e.g. 11:00 - 13:00)', scale),
-
-              SizedBox(height: 30),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+        return Dialog(
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Container(
+            padding: EdgeInsets.all(20 * scale),
+            width: isMobile ? double.infinity : 600 * scale,
+            height: isMobile ? double.infinity : null,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+            ),
+            child: SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xffD5D4DF),
-                      padding:
-                          isMobile
-                              ? EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              )
-                              : EdgeInsets.symmetric(
-                                vertical: 20 * scale,
-                                horizontal: 16 * scale,
-                              ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                    ),
-                    child: Text(
-                      'CANCEL',
-                      style: TextStyle(
-                        fontSize: isMobile ? 12 : 12 * scale,
-                        color: Color(0xff5E5757),
-                      ),
-                    ),
+                  Center(child: _labelText('Edit Project Details', scale)),
+
+                  SizedBox(height: 30),
+
+                  _labelText('HOLY MATRIMONY / AKAD', scale),
+                  SizedBox(height: 5),
+                  _inputText(_ceremonyVenue, 'Venue', scale),
+
+                  SizedBox(height: 10),
+                  _inputText(_ceremonyTime, 'Time (e.g. 08:00 - 10:00)', scale),
+
+                  SizedBox(height: 20),
+
+                  _labelText('RECEPTION', scale),
+                  SizedBox(height: 5),
+                  _inputText(_receptionVenue, 'Venue', scale),
+                  SizedBox(height: 10),
+                  _inputText(
+                    _receptionTime,
+                    'Time (e.g. 11:00 - 13:00)',
+                    scale,
                   ),
 
-                  SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed:
-                      _isLoading ? null : _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xffE673B2),
-                      padding:
-                          isMobile
-                              ? EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              )
-                              : EdgeInsets.symmetric(
-                                vertical: 20 * scale,
-                                horizontal: 16 * scale,
-                              ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
+                  SizedBox(height: 30),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Color(0xffD5D4DF),
+                          padding:
+                              isMobile
+                                  ? EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  )
+                                  : EdgeInsets.symmetric(
+                                    vertical: 20 * scale,
+                                    horizontal: 16 * scale,
+                                  ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                        child: Text(
+                          'CANCEL',
+                          style: TextStyle(
+                            fontSize: isMobile ? 12 : 12 * scale,
+                            color: Color(0xff5E5757),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      'SAVE CHANGES',
-                      style: TextStyle(
-                        fontSize: isMobile ? 12 : 12 * scale,
-                        color: Colors.white,
+
+                      SizedBox(width: 10),
+                      ElevatedButton(
+                        onPressed: _isLoading ? null : _save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Color(0xffE673B2),
+                          padding:
+                              isMobile
+                                  ? EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  )
+                                  : EdgeInsets.symmetric(
+                                    vertical: 20 * scale,
+                                    horizontal: 16 * scale,
+                                  ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                        child: Text(
+                          'SAVE CHANGES',
+                          style: TextStyle(
+                            fontSize: isMobile ? 12 : 12 * scale,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
-    });
- 
   }
 
   Widget _labelText(String text, double scale) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 14 * scale,
-        color: Colors.black,
-      ),
+      style: TextStyle(fontSize: 14 * scale, color: Colors.black),
     );
   }
 
-  Widget _inputText(TextEditingController controller, String hintText, double scale) {
+  Widget _inputText(
+    TextEditingController controller,
+    String hintText,
+    double scale,
+  ) {
     return TextFormField(
       controller: controller,
       decoration: InputDecoration(
-      hintText: hintText,
-      hintStyle: TextStyle(
-        color: Colors.grey,
-        fontSize: 14 * scale,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
-      ),
+        hintText: hintText,
+        hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * scale),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
 
-      filled: true,
-      fillColor: Color(0xffEFE8F3),
-      )
+        filled: true,
+        fillColor: Color(0xffEFE8F3),
+      ),
     );
   }
-
 }
 
 class clientInfo extends StatefulWidget {
@@ -783,179 +769,174 @@ class _clientInfoState extends State<clientInfo> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final availableWidth = MediaQuery.of(context).size.width;
-      final scale =
-          isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = MediaQuery.of(context).size.width;
+        final scale = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
-      return Dialog(
-      insetPadding:
-          isMobile
-              ? EdgeInsets.zero
-              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: Container(
-        padding: EdgeInsets.all(20 * scale),
-        width: isMobile ? double.infinity : 600 * scale,
-        height: isMobile ? double.infinity : null,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius:
-              isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: _labelText('Edit Client Information', scale)
-              ),
-
-              SizedBox(height: 30),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      _labelText('Groom Name', scale),
-                      _inputText(_groomName, 'Groom Name', scale),
-                  ],)
-                  
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _labelText('Bride Name', scale),
-                      _inputText(_brideName, 'Bride Name', scale),
-                  ],)
-                ),
-              ],),
-
-              SizedBox(height: 30),
-              _labelText('GROOM PARENTS', scale),
-              SizedBox(height: 5),
-              _inputText(_groomParents, 'Groom Parents', scale),
-          
-              SizedBox(height: 30),
-              _labelText('BRIDE PARENTS', scale),
-              SizedBox(height: 5),
-              _inputText(_brideParents, 'Bride Parents', scale),
-              SizedBox(height: 30),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+        return Dialog(
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Container(
+            padding: EdgeInsets.all(20 * scale),
+            width: isMobile ? double.infinity : 600 * scale,
+            height: isMobile ? double.infinity : null,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+            ),
+            child: SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xffD5D4DF),
-                      padding:
-                          isMobile
-                              ? EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              )
-                              : EdgeInsets.symmetric(
-                                vertical: 20 * scale,
-                                horizontal: 16 * scale,
-                              ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
+                  Center(child: _labelText('Edit Client Information', scale)),
+
+                  SizedBox(height: 30),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _labelText('Groom Name', scale),
+                            _inputText(_groomName, 'Groom Name', scale),
+                          ],
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      'CANCEL',
-                      style: TextStyle(
-                        fontSize: isMobile ? 12 : 12 * scale,
-                        color: Color(0xff5E5757),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _labelText('Bride Name', scale),
+                            _inputText(_brideName, 'Bride Name', scale),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
 
-                  SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed:
-                      _isLoading ? null : _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Color(0xffE673B2),
-                      padding:
-                          isMobile
-                              ? EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              )
-                              : EdgeInsets.symmetric(
-                                vertical: 20 * scale,
-                                horizontal: 16 * scale,
-                              ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
+                  SizedBox(height: 30),
+                  _labelText('GROOM PARENTS', scale),
+                  SizedBox(height: 5),
+                  _inputText(_groomParents, 'Groom Parents', scale),
+
+                  SizedBox(height: 30),
+                  _labelText('BRIDE PARENTS', scale),
+                  SizedBox(height: 5),
+                  _inputText(_brideParents, 'Bride Parents', scale),
+                  SizedBox(height: 30),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Color(0xffD5D4DF),
+                          padding:
+                              isMobile
+                                  ? EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  )
+                                  : EdgeInsets.symmetric(
+                                    vertical: 20 * scale,
+                                    horizontal: 16 * scale,
+                                  ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                        child: Text(
+                          'CANCEL',
+                          style: TextStyle(
+                            fontSize: isMobile ? 12 : 12 * scale,
+                            color: Color(0xff5E5757),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      'SAVE CHANGES',
-                      style: TextStyle(
-                        fontSize: isMobile ? 12 : 12 * scale,
-                        color: Colors.white,
+
+                      SizedBox(width: 10),
+                      ElevatedButton(
+                        onPressed: _isLoading ? null : _save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Color(0xffE673B2),
+                          padding:
+                              isMobile
+                                  ? EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  )
+                                  : EdgeInsets.symmetric(
+                                    vertical: 20 * scale,
+                                    horizontal: 16 * scale,
+                                  ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                        child: Text(
+                          'SAVE CHANGES',
+                          style: TextStyle(
+                            fontSize: isMobile ? 12 : 12 * scale,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
-    });
- 
   }
 
   Widget _labelText(String text, double scale) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 14 * scale,
-        color: Colors.black,
-      ),
+      style: TextStyle(fontSize: 14 * scale, color: Colors.black),
     );
   }
 
-  Widget _inputText(TextEditingController controller, String hintText, double scale) {
+  Widget _inputText(
+    TextEditingController controller,
+    String hintText,
+    double scale,
+  ) {
     return TextFormField(
       controller: controller,
       decoration: InputDecoration(
-      hintText: hintText,
-      hintStyle: TextStyle(
-        color: Colors.grey,
-        fontSize: 14 * scale,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
-      ),
+        hintText: hintText,
+        hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * scale),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
 
-      filled: true,
-      fillColor: Color(0xffEFE8F3),
-      )
+        filled: true,
+        fillColor: Color(0xffEFE8F3),
+      ),
     );
   }
-
 }
 
 // import 'package:flutter/material.dart';

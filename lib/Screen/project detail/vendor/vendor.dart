@@ -4,44 +4,42 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:vow_web/widgets/vendorNavigator.dart'; // Import untuk akses enum filterVendor
 
 class VendorPage extends StatefulWidget {
-  final String projectId; // Update: Terima Project ID
-  const VendorPage({super.key, required this.projectId});
+  final String projectId;
+  final String searchQuery; // Terima Search dari Parent
+  final filterVendor filter; // Terima Filter dari Parent
+
+  const VendorPage({
+    super.key,
+    required this.projectId,
+    required this.searchQuery,
+    required this.filter,
+  });
 
   @override
   State<VendorPage> createState() => _VendorPageState();
 }
 
 class _VendorPageState extends State<VendorPage> {
-  // Fetch data JOIN: project_vendors -> vendors
-  Future<List<Map<String, dynamic>>> _fetchProjectVendors() async {
-    try {
-      final response = await Supabase.instance.client
-          .from('project_vendors')
-          .select('*, vendors(*)') // Syntax Join Supabase
-          .eq('project_id', widget.projectId);
-      return List<Map<String, dynamic>>.from(response);
-    } catch (e) {
-      print('Error fetching vendors: $e');
-      return [];
-    }
-  }
+  final supabase = Supabase.instance.client;
 
+  // Hapus Vendor
   Future<void> _removeVendor(String vendorId) async {
     try {
-      await Supabase.instance.client
-          .from('project_vendors')
-          .delete()
-          .eq('project_id', widget.projectId)
-          .eq('vendor_id', vendorId);
-      setState(() {}); // Refresh UI
-      if (mounted)
+      await supabase.from('project_vendors').delete().match({
+        'project_id': widget.projectId,
+        'vendor_id': vendorId,
+      });
+
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Vendor removed.")));
+      }
     } catch (e) {
-      print(e);
+      debugPrint('Error deleting vendor: $e');
     }
   }
 
@@ -49,72 +47,139 @@ class _VendorPageState extends State<VendorPage> {
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _fetchProjectVendors(),
+    // Menggunakan StreamBuilder untuk memantau tabel relasi project_vendors
+    // Ini ringan karena hanya memantau ID, bukan data besar
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: supabase
+          .from('project_vendors')
+          .stream(primaryKey: ['project_id', 'vendor_id'])
+          .eq('project_id', widget.projectId)
+          .map((data) => List<Map<String, dynamic>>.from(data)),
       builder: (context, snapshot) {
+        // 1. Handle Loading & Error Stream
+        if (snapshot.hasError) return Text('Error: ${snapshot.error}');
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final vendorList = snapshot.data ?? [];
+        final projectVendors = snapshot.data ?? [];
+        if (projectVendors.isEmpty) return _buildEmptyState();
 
-        if (vendorList.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.only(top: 40),
-            width: double.infinity,
-            child: Column(
-              children: [
-                const Icon(
-                  FontAwesomeIcons.boxOpen,
-                  size: 50,
-                  color: Colors.grey,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  "No vendors added yet.",
-                  style: GoogleFonts.montserrat(color: Colors.grey),
-                ),
-              ],
-            ),
-          );
-        }
+        // 2. Ambil Detail Vendor Berdasarkan ID
+        // Kita kumpulkan semua vendor_id
+        final vendorIds = projectVendors.map((e) => e['vendor_id']).toList();
 
-        return SizedBox(
-          width: double.infinity,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final scaleFactor =
-                  isMobile
-                      ? 1.0
-                      : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
-              return SingleChildScrollView(
-                child: ResponsiveGridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: ResponsiveGridDelegate(
-                    minCrossAxisExtent: isMobile ? 300 : 350,
-                    maxCrossAxisExtent: isMobile ? 400 : 500,
-                    mainAxisSpacing: 15,
-                    crossAxisSpacing: 15,
-                    childAspectRatio: isMobile ? 1.4 : 1.6,
+        // Gunakan FutureBuilder untuk fetch detail data vendor
+        // Future ini akan dipanggil ulang jika list ID berubah (misal ada add/remove)
+        return FutureBuilder(
+          future: supabase.from('vendors').select().inFilter('id', vendorIds),
+          builder: (context, vendorSnapshot) {
+            if (!vendorSnapshot.hasData)
+              return const Center(child: CircularProgressIndicator());
+
+            final vendors = List<Map<String, dynamic>>.from(
+              vendorSnapshot.data as List,
+            );
+
+            // 3. LOGIKA FILTERING LOKAL (Anti-Freeze)
+            // Kita filter list yang SUDAH didownload di memori
+            final filteredList =
+                vendors.where((v) {
+                  // Filter Search (Case Insensitive)
+                  final name = (v['name'] ?? '').toString().toLowerCase();
+                  final matchesSearch = name.contains(
+                    widget.searchQuery.toLowerCase(),
+                  );
+
+                  // Filter Kategori
+                  bool matchesCategory = true;
+                  if (widget.filter != filterVendor.noFilter) {
+                    final cat = (v['category'] ?? '').toString().toLowerCase();
+                    // Mapping enum ke string database (pastikan string di DB cocok, misal 'catering')
+                    String targetCat = widget.filter.name.toLowerCase();
+                    // Handling khusus jika nama enum beda dengan DB, tapi biasanya sama
+                    if (widget.filter == filterVendor.others && cat == 'other')
+                      targetCat = 'other';
+
+                    matchesCategory = cat.contains(targetCat);
+                  }
+
+                  return matchesSearch && matchesCategory;
+                }).toList();
+
+            if (filteredList.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Text(
+                    "No vendors match your search.",
+                    style: GoogleFonts.montserrat(color: Colors.grey),
                   ),
-                  shrinkWrap: true,
-                  itemCount: vendorList.length,
-                  itemBuilder: (context, index) {
-                    final item = vendorList[index];
-                    final vendorData = item['vendors'];
-                    return VendorGridItem(
-                      vendorData: vendorData,
-                      notes: item['notes'],
-                      onDelete: () => _removeVendor(vendorData['id']),
-                      scale: scaleFactor,
-                    );
-                  },
                 ),
               );
-            },
-          ),
+            }
+
+            // 4. Render Grid
+            return SizedBox(
+              width: double.infinity,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final scaleFactor =
+                      isMobile
+                          ? 1.0
+                          : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
+
+                  return ResponsiveGridView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    shrinkWrap: true,
+                    gridDelegate: ResponsiveGridDelegate(
+                      minCrossAxisExtent: isMobile ? 300 : 350,
+                      maxCrossAxisExtent: isMobile ? 400 : 500,
+                      mainAxisSpacing: 15,
+                      crossAxisSpacing: 15,
+                      childAspectRatio: isMobile ? 1.4 : 1.6,
+                    ),
+                    itemCount: filteredList.length,
+                    itemBuilder: (context, index) {
+                      final vendorData = filteredList[index];
+
+                      // Ambil notes dari data relasi awal
+                      final relasi = projectVendors.firstWhere(
+                        (pv) => pv['vendor_id'] == vendorData['id'],
+                        orElse: () => {},
+                      );
+
+                      return VendorGridItem(
+                        vendorData: vendorData,
+                        notes: relasi['notes'],
+                        onDelete: () => _removeVendor(vendorData['id']),
+                        scale: scaleFactor,
+                      );
+                    },
+                  );
+                },
+              ),
+            );
+          },
         );
       },
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.only(top: 40),
+      width: double.infinity,
+      child: Column(
+        children: [
+          const Icon(FontAwesomeIcons.boxOpen, size: 50, color: Colors.grey),
+          const SizedBox(height: 10),
+          Text(
+            "No vendors added yet.",
+            style: GoogleFonts.montserrat(color: Colors.grey),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -135,15 +200,8 @@ class VendorGridItem extends StatelessWidget {
 
   Future<void> _launchWA(String? phone) async {
     if (phone == null || phone.isEmpty) return;
-
-    // Bersihkan nomor dari karakter non-angka
     String number = phone.replaceAll(RegExp(r'\D'), '');
-
-    // Ubah 08 jadi 628
-    if (number.startsWith('0')) {
-      number = '62${number.substring(1)}';
-    }
-
+    if (number.startsWith('0')) number = '62${number.substring(1)}';
     final Uri url = Uri.parse("https://wa.me/$number");
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
       throw Exception('Could not launch $url');
@@ -170,7 +228,6 @@ class VendorGridItem extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header (Nama & Kategori)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -215,20 +272,14 @@ class VendorGridItem extends StatelessWidget {
             ],
           ),
           SizedBox(height: 15 * scale),
-
-          // Info Kontak
           _buildInfo("Contact", vendorData['contact_person'], scale),
           _buildInfo("Phone", vendorData['phone'], scale),
           _buildInfo("Email", vendorData['email'], scale),
           if (notes != null && notes!.isNotEmpty)
             _buildInfo("Note", notes, scale, isItalic: true),
-
           const Spacer(),
-
-          // Tombol Aksi (WA & Email)
           Row(
             children: [
-              // TOMBOL WHATSAPP (Update Disini)
               GestureDetector(
                 onTap: () => _launchWA(vendorData['phone']),
                 child: FaIcon(
@@ -238,14 +289,10 @@ class VendorGridItem extends StatelessWidget {
                 ),
               ),
               SizedBox(width: 20 * scale),
-              // Tombol Email (Opsional jika mau diaktifkan juga)
-              GestureDetector(
-                onTap: () {},
-                child: FaIcon(
-                  FontAwesomeIcons.envelope,
-                  size: 24 * scale,
-                  color: Colors.blue,
-                ),
+              const FaIcon(
+                FontAwesomeIcons.envelope,
+                size: 24,
+                color: Colors.blue,
               ),
             ],
           ),

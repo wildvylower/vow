@@ -23,9 +23,9 @@ final List<CustomTableDropDownModel> paymentStatus = [
 // Helper function untuk normalize status dari Supabase
 String normalizeStatusFromSupabase(dynamic status) {
   if (status == null) return "Pending";
-  
+
   String statusStr = status.toString().toLowerCase().trim();
-  
+
   // Map lowercase ke proper case
   switch (statusStr) {
     case 'dp':
@@ -42,7 +42,7 @@ String normalizeStatusFromSupabase(dynamic status) {
 // Helper function untuk convert ke CustomTableDropDownModel
 CustomTableDropDownModel getPaymentStatusModel(dynamic status) {
   final normalizedStatus = normalizeStatusFromSupabase(status);
-  
+
   // Find matching dropdown option
   try {
     return paymentStatus.firstWhere(
@@ -107,12 +107,12 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       fixedWidth: 20,
     ),
     ColumnHeaderModel(
-      slug: "more", 
+      slug: "more",
       label: '',
       orderNumber: 7,
       columnType: RowFieldWidgetType.customWidget,
-      fixedWidth: 20
-    )
+      fixedWidth: 20,
+    ),
   ];
 
   return ColumnWidgetModel(
@@ -120,10 +120,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
     backgroundColor: Color(0xffF799BB),
     headerBorder: true,
     headerBorderColor: Colors.black,
-    style: GoogleFonts.montserrat(
-      color: Colors.white,
-      fontSize: 12,
-    )
+    style: GoogleFonts.montserrat(color: Colors.white, fontSize: 12),
   );
 }
 
@@ -159,134 +156,113 @@ int calculateDifference(int estimatedCost, int actualCost) {
 List<RowWidgetModel> getBudgetTableData({
   required BuildContext context,
   required double effectiveScale,
-  List<Map<String, dynamic>>? budgetData, // PARAMETER BARU
+  List<Map<String, dynamic>>? budgetData,
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
   Function(Map<String, dynamic>)? onDelete,
+  Function(Map<String, dynamic> item, String newStatus)?
+  onStatusChange, // <--- BARU
 }) {
   final columnWidgetModel = getColumnList(effectiveScale);
-
   List<RowWidgetModel> rows = [];
-
-  // Gunakan budgetData jika ada, jika tidak gunakan dummyList
   final dataToUse = budgetData ?? dummyList;
 
   for (var item in dataToUse) {
-    final estimatedCost = item['estimatedCost'] as int;
-    final actualCost = item['actualCost'] as int;
+    final estimatedCost = (item['estimatedCost'] as num).toInt();
+    final actualCost = (item['actualCost'] as num).toInt();
     final difference = calculateDifference(estimatedCost, actualCost);
-
-    // PENTING: Convert payment status menggunakan helper function
     final selectedPaymentOption = getPaymentStatusModel(item['paymentStatus']);
-    
-    print('Processing item: ${item['item']}, status: ${item['paymentStatus']}, converted: ${selectedPaymentOption.label}');
-    
+
     rows.add(
       RowWidgetModel(
         rowFieldList: [
-          // Item Name (Index 0)
+          // ... (Kolom 0-4 Sama persis seperti sebelumnya: Name, Category, Cost, Diff) ...
           RowFieldWidgetModel(
-            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale),
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
             columnHeaderModel: columnWidgetModel.columnsList[0],
             value: item['item'],
           ),
-          // Category (Index 1)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
             value: item['category'],
-            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale)
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
           ),
-          // Estimated Cost (Index 2)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
             value: currencyFormatter.format(estimatedCost),
-            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale)
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
           ),
-          // Actual Cost (Index 3)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[3],
             value: currencyFormatter.format(actualCost),
-            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12 * effectiveScale)
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
           ),
-          // Difference (Index 4)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[4],
             value: currencyFormatter.format(difference),
             style: GoogleFonts.montserrat(
               color: difference >= 0 ? Color(0xffE673B2) : Color(0xffA40000),
               fontSize: 12 * effectiveScale,
-              fontWeight: FontWeight.bold
+              fontWeight: FontWeight.bold,
             ),
           ),
-          
-          // Payment Status (Index 5) - Kolom Dropdown
+
+          // Payment Status (Index 5) - UPDATED LOGIC
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
-            
-            // GUNAKAN CustomTableDropDownModel yang sudah dikonversi
-            value: selectedPaymentOption, 
-            
-            // MENGIRIM LIST SEMUA PILIHAN:
-            dropDownOptionsList: paymentStatus, 
-
+            value: selectedPaymentOption,
+            dropDownOptionsList: paymentStatus,
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
-            onDropDownValueChange: (newValue, rowField) async {
+            onDropDownValueChange: (newValue, rowField) {
               if (newValue != null && newValue is CustomTableDropDownModel) {
-                // Perbarui nilai di baris secara lokal:
-                rowField.value = newValue;
-                
-                // Get status string untuk update ke Supabase
-                final statusString = newValue.label.toLowerCase();
-                
-                print('Status changed to: ${newValue.label} (DB value: $statusString)');
-                
-                // TODO: Update ke Supabase dengan lowercase
-                try {
-                  // Contoh update ke Supabase:
-                  // await Supabase.instance.client
-                  //   .from('budgets')
-                  //   .update({'status': statusString})
-                  //   .eq('id', item['id']);
-                  
-                  // Update item jika ada
-                  item['paymentStatus'] = newValue.label;
-                  
-                } catch (e) {
-                  print('Error updating status: $e');
-                  // Rollback jika gagal
-                  rowField.value = selectedPaymentOption;
+                rowField.value = newValue; // Update UI lokal tabel
+
+                // Panggil callback update ke database
+                if (onStatusChange != null) {
+                  onStatusChange(item, newValue.label);
                 }
               }
             },
           ),
 
-          // More actions (Index 6)
+          // Actions (Index 6) - Tetap sama
           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[6], 
+            columnHeaderModel: columnWidgetModel.columnsList[6],
             value: moreButton(
-              item, 
-              context, 
+              item,
+              context,
               effectiveScale,
               onEdit: onEdit,
               onDuplicate: onDuplicate,
               onDelete: onDelete,
-            )
-          )
+            ),
+          ),
         ],
       ),
     );
   }
-
   return rows;
 }
 
-// More button 
+// More button
 Widget moreButton(
-  Map<String, dynamic> item, 
-  BuildContext context, 
+  Map<String, dynamic> item,
+  BuildContext context,
   double effectiveScale, {
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
@@ -298,9 +274,9 @@ Widget moreButton(
     children: [
       IconButton(
         icon: FaIcon(
-          FontAwesomeIcons.pen, 
-          size: 12 * effectiveScale, 
-          color: Colors.black
+          FontAwesomeIcons.pen,
+          size: 12 * effectiveScale,
+          color: Colors.black,
         ),
         padding: EdgeInsets.zero,
         constraints: BoxConstraints(),
@@ -315,9 +291,9 @@ Widget moreButton(
       SizedBox(width: 8 * effectiveScale),
       IconButton(
         icon: FaIcon(
-          FontAwesomeIcons.copy, 
-          size: 12 * effectiveScale, 
-          color: Colors.black
+          FontAwesomeIcons.copy,
+          size: 12 * effectiveScale,
+          color: Colors.black,
         ),
         padding: EdgeInsets.zero,
         constraints: BoxConstraints(),
@@ -332,9 +308,9 @@ Widget moreButton(
       SizedBox(width: 8 * effectiveScale),
       IconButton(
         icon: FaIcon(
-          FontAwesomeIcons.trash, 
-          size: 12 * effectiveScale, 
-          color: Color(0xffDE6060)
+          FontAwesomeIcons.trash,
+          size: 12 * effectiveScale,
+          color: Color(0xffDE6060),
         ),
         padding: EdgeInsets.zero,
         constraints: BoxConstraints(),

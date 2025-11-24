@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
+import 'package:vow_web/main.dart';
 
 class Event extends StatefulWidget {
   const Event({super.key});
@@ -22,11 +23,26 @@ enum filterOptions { all, ongoing, done, cancelled }
 
 class _EventState extends State<Event> {
   filterOptions selectedSort = filterOptions.all;
+  Stream<List<Map<String, dynamic>>>? _projectStream;
 
-  final _projectStream = Supabase.instance.client
-      .from('projects')
-      .stream(primaryKey: ['id'])
-      .order('created_at');
+  @override
+  void initState() {
+    super.initState();
+    _initStream();
+  }
+
+  Future<void> _initStream() async {
+    final managerId = await getActiveManagerId(); // Fungsi dari main.dart
+    if (managerId.isEmpty) return;
+
+    setState(() {
+      _projectStream = Supabase.instance.client
+          .from('projects')
+          .stream(primaryKey: ['id'])
+          .eq('created_by', managerId) // Filter milik manager
+          .order('created_at');
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,10 +124,15 @@ class _EventState extends State<Event> {
                         // Filter logika (Opsional, bisa dikembangkan nanti)
                         final filteredProjects =
                             projects.where((project) {
+                              // Normalize status ke lower case
+                              final status =
+                                  (project['status'] ?? '')
+                                      .toString()
+                                      .toLowerCase();
+
                               if (selectedSort == filterOptions.all)
                                 return true;
-                              String status =
-                                  (project['status'] ?? '').toLowerCase();
+
                               if (selectedSort == filterOptions.ongoing &&
                                   status == 'on_going')
                                 return true;
@@ -121,6 +142,7 @@ class _EventState extends State<Event> {
                               if (selectedSort == filterOptions.cancelled &&
                                   status == 'cancelled')
                                 return true;
+
                               return false;
                             }).toList();
 
@@ -220,15 +242,13 @@ class _EventState extends State<Event> {
 
 class GridItem extends StatelessWidget {
   final Map<String, dynamic> project;
-
   const GridItem({super.key, required this.project});
 
   @override
   Widget build(BuildContext context) {
-    // Ambil data dari map project
+    final String projectId = project['id'];
     final String projectName = project['project_name'] ?? 'Untitled Project';
     final String status = project['status'] ?? 'Unknown';
-    final String projectId = project['id'];
 
     // Hitung Progress (Misal dari budget atau task - sementara dummy dulu)
     // Nanti bisa diupdate dengan query tambahan jika perlu
@@ -473,7 +493,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
   final _clientEmailController = TextEditingController();
   final _clientPhoneController = TextEditingController();
   final _clientPasswordController = TextEditingController(
-    text: 'vow12345',
+    text: 'password123',
   ); // Default password
 
   bool _isLoading = false;
@@ -563,20 +583,28 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
           insetPadding:
               isMobile
                   ? EdgeInsets.zero
-                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+                  : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          backgroundColor:
+              Colors.transparent, // Transparan agar radius terlihat
           child: Container(
-            padding: EdgeInsets.all(20 * scaleFactor),
             width: isMobile ? double.infinity : 600 * scaleFactor,
-            height: isMobile ? double.infinity : null,
+            // Hapus height fix agar menyesuaikan konten, tapi beri batas maksimal
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.9,
+            ),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius:
                   isMobile ? BorderRadius.zero : BorderRadius.circular(20),
             ),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  Text(
+            child: Column(
+              // Ganti jadi Column biasa, jangan SafeArea langsung kalau di Dialog
+              mainAxisSize: MainAxisSize.min, // Penting!
+              children: [
+                // Header
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
                     'Create New Project',
                     style: TextStyle(
                       fontSize: 20 * scaleFactor,
@@ -584,39 +612,52 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                       color: Colors.black,
                     ),
                   ),
-                  SingleChildScrollView(
+                ),
+
+                // Scrollable Content
+                Flexible(
+                  // Gunakan Flexible agar sisanya bisa di-scroll
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(horizontal: 20 * scaleFactor),
                     child: Form(
                       key: _formKey,
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // --- FORM SECTION 1: PROJECT ---
                           Text(
                             "PROJECT DETAILS",
                             style: TextStyle(
-                              color: Colors.white,
+                              color:
+                                  Colors.grey[700], // Ubah warna agar terbaca
                               fontWeight: FontWeight.bold,
+                              fontSize: 14 * scaleFactor,
                             ),
                           ),
-                          SizedBox(height: 20),
+                          const SizedBox(height: 10),
                           _buildLabel("PROJECT NAME", scaleFactor, isMobile),
                           _buildTextField(
                             _projectNameController,
-                            "Ex: Adam & Eve Wedding",
+                            "Wedding - Adam & Eve",
                             scaleFactor,
                             isMobile,
                           ),
-                          SizedBox(height: 20),
                           _buildLabel("EVENT DATE", scaleFactor, isMobile),
                           _buildDateFormField(
                             scaleFactor,
                             isMobile,
                             initialDate: null,
                             onChanged: (date) {
-                              setState(() {});
+                              if (date != null) {
+                                setState(() {
+                                  _selectedDate = date;
+                                  _dateController.text = DateFormat(
+                                    'yyyy-MM-dd',
+                                  ).format(date);
+                                });
+                              }
                             },
                           ),
-                          SizedBox(height: 20),
                           _buildLabel("VENUE LOCATION", scaleFactor, isMobile),
                           _buildTextField(
                             _venueController,
@@ -624,15 +665,21 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                             scaleFactor,
                             isMobile,
                           ),
-                          SizedBox(height: 30),
+
+                          const SizedBox(height: 30),
+                          const Divider(),
+                          const SizedBox(height: 10),
+
+                          // --- FORM SECTION 2: CLIENT ---
                           Text(
                             "CLIENT ACCOUNT & CONTACT",
                             style: TextStyle(
-                              color: Colors.white,
+                              color: Colors.grey[700],
                               fontWeight: FontWeight.bold,
+                              fontSize: 14 * scaleFactor,
                             ),
                           ),
-                          SizedBox(height: 20),
+                          const SizedBox(height: 10),
                           _buildLabel("CLIENT NAME", scaleFactor, isMobile),
                           _buildTextField(
                             _clientNameController,
@@ -664,7 +711,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                             scaleFactor,
                             isMobile,
                             isObscure: false,
-                          ), // Biar manager liat
+                          ),
 
                           _buildLabel("PHONE NUMBER", scaleFactor, isMobile),
                           _buildTextField(
@@ -673,49 +720,57 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                             scaleFactor,
                             isMobile,
                           ),
-
-                          SizedBox(height: 30),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text(
-                                  "CANCEL",
-                                  style: TextStyle(color: Colors.white),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              ElevatedButton(
-                                onPressed:
-                                    _isLoading ? null : _saveProjectAndClient,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFD9D9D9),
-                                  foregroundColor: Colors.black,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 32,
-                                    vertical: 20,
-                                  ),
-                                ),
-                                child:
-                                    _isLoading
-                                        ? const SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                        : const Text("CREATE PROJECT"),
-                              ),
-                            ],
-                          ),
+                          const SizedBox(
+                            height: 20,
+                          ), // Jarak bawah agar tidak mepet
                         ],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+
+                // Footer Buttons (Fixed at bottom)
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text(
+                          "CANCEL",
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      ElevatedButton(
+                        onPressed: _isLoading ? null : _saveProjectAndClient,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(
+                            0xff917492,
+                          ), // Warna tema
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 32,
+                            vertical: 16,
+                          ),
+                        ),
+                        child:
+                            _isLoading
+                                ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                                : const Text("CREATE PROJECT"),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         );

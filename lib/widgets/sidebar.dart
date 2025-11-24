@@ -86,7 +86,7 @@ class _SidebarState extends State<Sidebar> {
       case 2:
         return Progress();
       case 3:
-        return Vendors();
+        return const VendorsScreen();
       case 4:
         return const ReportPage(); // <--- (Halaman Report)
       case 5:

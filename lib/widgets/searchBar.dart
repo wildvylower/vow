@@ -20,7 +20,7 @@ class searchBar extends StatefulWidget {
     this.hintText = 'Search...',
     this.onChanged,
     this.onSubmitted,
-    this.decoration
+    this.decoration,
   });
 
   @override
@@ -40,18 +40,17 @@ class _searchBarState extends State<searchBar> {
       padding: EdgeInsets.symmetric(horizontal: 12 * sf, vertical: 12 * sf),
       decoration: widget.decoration,
       child: TextField(
-              controller: _controller,
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
-              style: TextStyle(fontSize: 13 * sf),
-              decoration: InputDecoration(
-                hintText: widget.hintText,
-                hintStyle: TextStyle(color: Colors.grey, fontSize: 12 * sf),
-                border: InputBorder.none,
-                isDense: true,
-              ),
-            ),
-
+        controller: _controller,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        style: TextStyle(fontSize: 13 * sf),
+        decoration: InputDecoration(
+          hintText: widget.hintText,
+          hintStyle: TextStyle(color: Colors.grey, fontSize: 12 * sf),
+          border: InputBorder.none,
+          isDense: true,
+        ),
+      ),
     );
   }
 }

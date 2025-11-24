@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
 import 'package:vow_web/widgets/header.dart';
+import 'package:vow_web/widgets/sidebar.dart';
 import 'package:super_bullet_list/bullet_list.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:gap/gap.dart';
+import 'package:vow_web/main.dart';
 
 class Dashboard extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
@@ -25,6 +28,8 @@ class _DashboardState extends State<Dashboard> {
   String? dropdownValue;
   List<Map<String, dynamic>> projectList = []; // Data project asli
 
+  Map<String, dynamic>? currentProjectData;
+
   @override
   void initState() {
     super.initState();
@@ -35,26 +40,44 @@ class _DashboardState extends State<Dashboard> {
   Future<void> _fetchProjects() async {
     final supabase = Supabase.instance.client;
     try {
-      // RLS Database akan otomatis memfilter:
-      // Manager -> Lihat semua
-      // Client -> Lihat punya sendiri
+      // 1. Ambil ID Manager aktif menggunakan fungsi dari main.dart
+      final managerId = await getActiveManagerId();
+
+      if (managerId.isEmpty) return; // Stop jika tidak ada ID valid
+
+      // 2. Fetch project milik manager tersebut
       final data = await supabase
           .from('projects')
-          .select('id, project_name')
+          .select('id, project_name, event_date') // <--- Wajib ada event_date
           .order('created_at');
 
       if (mounted) {
         setState(() {
           projectList = List<Map<String, dynamic>>.from(data);
-          // Auto-select project pertama jika ada
           if (projectList.isNotEmpty && dropdownValue == null) {
             dropdownValue = projectList[0]['id'];
+            // Simpan data project pertama ke currentProjectData
+            currentProjectData = projectList[0];
           }
         });
       }
     } catch (e) {
       print("Error fetching projects: $e");
     }
+  }
+
+  String _calculateDDay(String? eventDateString) {
+    if (eventDateString == null) return '-';
+    final DateTime eventDate = DateTime.parse(
+      currentProjectData?['event_date'],
+    );
+    final now = DateTime.now();
+    final difference = eventDate.difference(now).inDays;
+    if (difference < 0)
+      return 'Done';
+    else if (difference == 0)
+      return 'Today';
+    return "$difference Days";
   }
 
   @override
@@ -188,6 +211,12 @@ class _DashboardState extends State<Dashboard> {
                                         onChanged: (value) {
                                           setState(() {
                                             dropdownValue = value;
+                                            // Cari data lengkap project berdasarkan ID yang dipilih
+                                            currentProjectData = projectList
+                                                .firstWhere(
+                                                  (element) =>
+                                                      element['id'] == value,
+                                                );
                                           });
                                         },
                                       ),
@@ -200,103 +229,212 @@ class _DashboardState extends State<Dashboard> {
                           SizedBox(height: 20 * scaleFactor),
 
                           // Main Content Area
-                          ResponsiveRowColumn(
-                            layout:
-                                isMobile
-                                    ? ResponsiveRowColumnType.COLUMN
-                                    : ResponsiveRowColumnType.ROW,
-                            rowMainAxisAlignment: MainAxisAlignment.start,
-                            rowCrossAxisAlignment: CrossAxisAlignment.start,
-                            columnSpacing: 10,
-                            rowSpacing: 10,
-                            children: [
-                              // Left Section
-                              ResponsiveRowColumnItem(
-                                rowFlex: 3,
-                                child: Column(
-                                  children: [
-                                    // Row 1: Task Card + Book Venue
-                                    ResponsiveRowColumn(
-                                      layout:
-                                          isMobile
-                                              ? ResponsiveRowColumnType.COLUMN
-                                              : ResponsiveRowColumnType.ROW,
-                                      rowMainAxisAlignment:
-                                          MainAxisAlignment.start,
-                                      rowCrossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      columnSpacing: 10,
-                                      rowSpacing: 10,
-                                      children: [
-                                        ResponsiveRowColumnItem(
-                                          rowFlex: 1,
-                                          child: Task(scaleFactor, isMobile),
-                                        ),
-                                        ResponsiveRowColumnItem(
-                                          rowFlex: 2,
-                                          child: TaskList(
-                                            scaleFactor,
-                                            isMobile,
+                          dropdownValue == null
+                              ? const Center(child: Text("No project selected"))
+                              : StreamBuilder<List<Map<String, dynamic>>>(
+                                stream: Supabase.instance.client
+                                    .from('tasks')
+                                    .stream(primaryKey: ['id'])
+                                    .eq('project_id', dropdownValue!),
+                                builder: (context, snapshot) {
+                                  if (!snapshot.hasData) {
+                                    return const Center(
+                                      child: CircularProgressIndicator(),
+                                    );
+                                  }
+
+                                  final tasks = snapshot.data!;
+                                  final now = DateTime.now();
+
+                                  // 1. Hitung Total Task
+                                  final totalTaskCount = tasks.length;
+
+                                  // 2. Hitung Overdue
+                                  final overdueCount =
+                                      tasks.where((t) {
+                                        if (t['due_date'] == null) return false;
+                                        final due = DateTime.parse(
+                                          t['due_date'],
+                                        );
+                                        return t['status'] != 'Completed' &&
+                                            due.isBefore(
+                                              now.subtract(
+                                                const Duration(days: 1),
+                                              ),
+                                            );
+                                      }).length;
+
+                                  // 3. Hitung D-Day
+                                  final dDay = _calculateDDay(
+                                    currentProjectData?['event_date'],
+                                  );
+
+                                  // 4. List Tugas "Need Attention" (Deadline terdekat yg belum kelar)
+                                  final pendingTasks =
+                                      tasks
+                                          .where(
+                                            (t) =>
+                                                t['status'] != 'Completed' &&
+                                                t['due_date'] != null,
+                                          )
+                                          .toList()
+                                        ..sort(
+                                          (a, b) => DateTime.parse(
+                                            a['due_date'],
+                                          ).compareTo(
+                                            DateTime.parse(b['due_date']),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    SizedBox(height: 8 * scaleFactor),
+                                        );
+                                  final attentionList =
+                                      pendingTasks
+                                          .take(2)
+                                          .toList(); // Ambil 2 teratas
 
-                                    // Row 2: Three Cards
-                                    ResponsiveRowColumn(
-                                      layout:
-                                          isMobile
-                                              ? ResponsiveRowColumnType.COLUMN
-                                              : ResponsiveRowColumnType.ROW,
-                                      rowMainAxisAlignment:
-                                          MainAxisAlignment.start,
-                                      rowCrossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      columnSpacing: 10,
-                                      rowSpacing: 10,
-                                      children: [
-                                        ResponsiveRowColumnItem(
-                                          rowFlex: 1,
-                                          child: Overdue(scaleFactor, isMobile),
-                                        ),
-                                        ResponsiveRowColumnItem(
-                                          rowFlex: 1,
-                                          child: Dday(scaleFactor, isMobile),
-                                        ),
-                                        ResponsiveRowColumnItem(
-                                          rowFlex: 1,
-                                          child: Details(scaleFactor, isMobile),
-                                        ),
-                                      ],
-                                    ),
-                                    SizedBox(height: 8 * scaleFactor),
+                                  // 5. Latest Activity (Task update terakhir)
+                                  final recentTasks =
+                                      List<Map<String, dynamic>>.from(
+                                        tasks,
+                                      )..sort((a, b) {
+                                        final dateA =
+                                            a['updated_at'] ?? a['created_at'];
+                                        final dateB =
+                                            b['updated_at'] ?? b['created_at'];
+                                        return DateTime.parse(
+                                          dateB,
+                                        ).compareTo(DateTime.parse(dateA));
+                                      });
+                                  final activityList =
+                                      recentTasks.take(3).toList();
 
-                                    // Row 3: Timeline Card (Sembunyikan jika Client, opsional)
-                                    if (widget.userRole == 'MANAJEMEN_WO')
-                                      ResponsiveRowColumn(
-                                        layout: ResponsiveRowColumnType.ROW,
-                                        children: [
-                                          ResponsiveRowColumnItem(
-                                            rowFlex: 1,
-                                            child: Attention(
-                                              scaleFactor,
-                                              isMobile,
+                                  // --- MULAI UI ASLI ANDA (Dimasukkan ke dalam builder) ---
+                                  return ResponsiveRowColumn(
+                                    layout:
+                                        isMobile
+                                            ? ResponsiveRowColumnType.COLUMN
+                                            : ResponsiveRowColumnType.ROW,
+                                    rowMainAxisAlignment:
+                                        MainAxisAlignment.start,
+                                    rowCrossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    columnSpacing: 10,
+                                    rowSpacing: 10,
+                                    children: [
+                                      // Left Section
+                                      ResponsiveRowColumnItem(
+                                        rowFlex: 3,
+                                        child: Column(
+                                          children: [
+                                            // Row 1: Task Card + List (Pass data real ke widget)
+                                            ResponsiveRowColumn(
+                                              layout:
+                                                  isMobile
+                                                      ? ResponsiveRowColumnType
+                                                          .COLUMN
+                                                      : ResponsiveRowColumnType
+                                                          .ROW,
+                                              rowMainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              rowCrossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              columnSpacing: 10,
+                                              rowSpacing: 10,
+                                              children: [
+                                                ResponsiveRowColumnItem(
+                                                  rowFlex: 1,
+                                                  child: Task(
+                                                    scaleFactor,
+                                                    isMobile,
+                                                    totalTaskCount.toString(),
+                                                  ), // Update param
+                                                ),
+                                                ResponsiveRowColumnItem(
+                                                  rowFlex: 2,
+                                                  child: TaskList(
+                                                    scaleFactor,
+                                                    isMobile,
+                                                    pendingTasks,
+                                                  ), // Update param
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                              ),
+                                            SizedBox(height: 8 * scaleFactor),
 
-                              // Right Section
-                              ResponsiveRowColumnItem(
-                                rowFlex: 1,
-                                child: LatestActivity(scaleFactor, isMobile),
+                                            // Row 2: Three Cards
+                                            ResponsiveRowColumn(
+                                              layout:
+                                                  isMobile
+                                                      ? ResponsiveRowColumnType
+                                                          .COLUMN
+                                                      : ResponsiveRowColumnType
+                                                          .ROW,
+                                              rowMainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              rowCrossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              columnSpacing: 10,
+                                              rowSpacing: 10,
+                                              children: [
+                                                ResponsiveRowColumnItem(
+                                                  rowFlex: 1,
+                                                  child: Overdue(
+                                                    scaleFactor,
+                                                    isMobile,
+                                                    overdueCount.toString(),
+                                                  ), // Update param
+                                                ),
+                                                ResponsiveRowColumnItem(
+                                                  rowFlex: 1,
+                                                  child: Dday(
+                                                    scaleFactor,
+                                                    isMobile,
+                                                    dDay,
+                                                  ), // Update param
+                                                ),
+                                                ResponsiveRowColumnItem(
+                                                  rowFlex: 1,
+                                                  child: Details(
+                                                    scaleFactor,
+                                                    isMobile,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            SizedBox(height: 8 * scaleFactor),
+
+                                            // Row 3: Timeline Card
+                                            if (widget.userRole ==
+                                                'MANAJEMEN_WO')
+                                              ResponsiveRowColumn(
+                                                layout:
+                                                    ResponsiveRowColumnType.ROW,
+                                                children: [
+                                                  ResponsiveRowColumnItem(
+                                                    rowFlex: 1,
+                                                    child: Attention(
+                                                      scaleFactor,
+                                                      isMobile,
+                                                      attentionList,
+                                                    ), // Update param
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+
+                                      // Right Section
+                                      ResponsiveRowColumnItem(
+                                        rowFlex: 1,
+                                        child: LatestActivity(
+                                          scaleFactor,
+                                          isMobile,
+                                          activityList,
+                                        ), // Update param
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
-                            ],
-                          ),
                           const SizedBox(height: 20),
                         ],
                       ),
@@ -311,7 +449,7 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Task(double scale, bool isMobile) {
+  Widget Task(double scale, bool isMobile, String count) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
@@ -334,7 +472,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           SizedBox(height: 3 * scale),
           Text(
-            '99', // Nanti bisa diganti data real
+            count, // Menggunakan parameter count yang baru ditambahkan
             style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
@@ -396,7 +534,11 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget TaskList(double scale, bool isMobile) {
+  Widget TaskList(
+    double scale,
+    bool isMobile,
+    List<Map<String, dynamic>> tasks,
+  ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
@@ -412,21 +554,42 @@ class _DashboardState extends State<Dashboard> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Tugas yang belum selesai',
+            'Pending Tasks',
             style: TextStyle(
               fontSize: 16 * scale,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.bold,
               color: Colors.black,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
+          const Divider(),
+          if (tasks.isEmpty)
+            Text(
+              "No pending tasks",
+              style: TextStyle(fontSize: 14 * scale, color: Colors.grey),
+            )
+          else
+            ...tasks
+                .take(3)
+                .map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    child: Text(
+                      "• ${t['title'] ?? 'Untitled'}",
+                      style: TextStyle(
+                        fontSize: 14 * scale,
+                        color: Colors.black87,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
         ],
       ),
     );
   }
 
-  Widget Overdue(double scale, bool isMobile) {
+  Widget Overdue(double scale, bool isMobile, String count) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
@@ -450,7 +613,7 @@ class _DashboardState extends State<Dashboard> {
             ),
           ),
           Text(
-            '1',
+            count, // Menggunakan parameter count
             style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
@@ -472,7 +635,7 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Dday(double scale, bool isMobile) {
+  Widget Dday(double scale, bool isMobile, String dayLeft) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
@@ -495,9 +658,12 @@ class _DashboardState extends State<Dashboard> {
           ),
           SizedBox(height: 3 * scale),
           Text(
-            '15',
+            dayLeft, // Menggunakan parameter dayLeft
             style: TextStyle(
-              fontSize: 32 * scale,
+              fontSize:
+                  dayLeft.length > 3
+                      ? 20 * scale
+                      : 32 * scale, // Adjust font size
               fontWeight: FontWeight.bold,
               color: Colors.white,
             ),
@@ -517,7 +683,12 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Attention(double scale, bool isMobile) {
+  // 6. Update Widget Attention (Terima List tasks)
+  Widget Attention(
+    double scale,
+    bool isMobile,
+    List<Map<String, dynamic>> tasks,
+  ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
@@ -545,22 +716,33 @@ class _DashboardState extends State<Dashboard> {
           const Divider(color: Colors.grey, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
-              child: SuperBulletList(
-                isOrdered: false,
-                separator: Gap(8 * scale),
-                items: [
-                  Text(
-                    'Book Venue - 12 days left',
-                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
-                  ),
-                  Text(
-                    'Contact Vendor - 10 days left',
-                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
-                  ),
-                ],
-                iconColor: Colors.black,
-                iconSize: 6 * scale,
-              ),
+              child:
+                  tasks.isEmpty
+                      ? Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Text(
+                          "No urgent tasks",
+                          style: TextStyle(fontSize: 14 * scale),
+                        ),
+                      )
+                      : SuperBulletList(
+                        isOrdered: false,
+                        separator: Gap(8 * scale),
+                        items:
+                            tasks.map((t) {
+                              final due = DateTime.parse(t['due_date']);
+                              final dateStr = "${due.day}/${due.month}";
+                              return Text(
+                                '${t['title']} - Due: $dateStr',
+                                style: TextStyle(
+                                  fontSize: 14 * scale,
+                                  color: Colors.black,
+                                ),
+                              );
+                            }).toList(),
+                        iconColor: Colors.black,
+                        iconSize: 6 * scale,
+                      ),
             ),
           ),
         ],
@@ -568,7 +750,12 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget LatestActivity(double scale, bool isMobile) {
+  // 7. Update Widget LatestActivity (Terima List activities)
+  Widget LatestActivity(
+    double scale,
+    bool isMobile,
+    List<Map<String, dynamic>> activities,
+  ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
@@ -598,26 +785,31 @@ class _DashboardState extends State<Dashboard> {
           const Divider(color: Colors.grey, thickness: 1),
           Flexible(
             child: SingleChildScrollView(
-              child: SuperBulletList(
-                isOrdered: false,
-                separator: Gap(8 * scale),
-                items: [
-                  Text(
-                    'Completed task "Design Homepage"',
-                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
-                  ),
-                  Text(
-                    'Added new member to Project Alpha',
-                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
-                  ),
-                  Text(
-                    'Updated deadline for Project Beta',
-                    style: TextStyle(fontSize: 14 * scale, color: Colors.black),
-                  ),
-                ],
-                iconColor: Colors.black,
-                iconSize: 6 * scale,
-              ),
+              child:
+                  activities.isEmpty
+                      ? Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Text(
+                          "No activity yet",
+                          style: TextStyle(fontSize: 14 * scale),
+                        ),
+                      )
+                      : SuperBulletList(
+                        isOrdered: false,
+                        separator: Gap(8 * scale),
+                        items:
+                            activities.map((t) {
+                              return Text(
+                                'Task "${t['title']}" updated',
+                                style: TextStyle(
+                                  fontSize: 14 * scale,
+                                  color: Colors.black,
+                                ),
+                              );
+                            }).toList(),
+                        iconColor: Colors.black,
+                        iconSize: 6 * scale,
+                      ),
             ),
           ),
         ],

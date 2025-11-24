@@ -1,60 +1,172 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:vow_web/widgets/header.dart';
-import 'package:vow_web/widgets/searchBar.dart';
-import 'package:vow_web/models/taskTable.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
+import 'package:google_fonts/google_fonts.dart'; // TAMBAHAN: Import ini wajib untuk GoogleFonts
+import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
-
+import 'package:vow_web/main.dart';
 
 class Progress extends StatefulWidget {
   const Progress({super.key});
 
-@override
+  @override
   State<Progress> createState() => _ProgressState();
 }
-enum filterOptions { todo, inProgress, completed, overdue }
+
+enum filterOptions { all, todo, inProgress, completed, overdue }
 
 class _ProgressState extends State<Progress> {
-  filterOptions selectedSort = filterOptions.todo;
+  final _supabase = Supabase.instance.client;
+
+  List<Map<String, dynamic>> _allTasks = [];
+  List<Map<String, dynamic>> _filteredTasks = [];
+  bool _isLoading = true;
+
+  filterOptions selectedSort = filterOptions.all;
+  String _searchQuery = "";
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchTasks();
+  }
+
+  Future<void> _fetchTasks() async {
+    try {
+      setState(() => _isLoading = true);
+
+      final managerId = await getActiveManagerId();
+      if (managerId.isEmpty) {
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      // 1. Ambil Project IDs
+      final projectsData = await _supabase
+          .from('projects')
+          .select('id, project_name')
+          .eq('created_by', managerId)
+          .eq('status', 'on_going');
+
+      if (projectsData.isEmpty) {
+        setState(() {
+          _allTasks = [];
+          _filteredTasks = [];
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final projectIds = (projectsData as List).map((e) => e['id']).toList();
+      final Map<String, String> projectNameMap = {
+        for (var p in projectsData)
+          p['id'].toString(): p['project_name'].toString(),
+      };
+
+      // 2. Ambil Tasks
+      final tasksData = await _supabase
+          .from('tasks')
+          .select()
+          .filter('project_id', 'in', projectIds)
+          .order('due_date', ascending: true);
+
+      final List<Map<String, dynamic>> formattedTasks = [];
+
+      for (var task in tasksData) {
+        final t = Map<String, dynamic>.from(task);
+        t['project_name'] = projectNameMap[t['project_id']] ?? '-';
+        formattedTasks.add(t);
+      }
+
+      setState(() {
+        _allTasks = formattedTasks;
+        _applyFilter();
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint("Error fetching tasks: $e");
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _applyFilter() {
+    final now = DateTime.now();
+
+    setState(() {
+      _filteredTasks =
+          _allTasks.where((task) {
+            final title = (task['title'] ?? '').toString().toLowerCase();
+            final project =
+                (task['project_name'] ?? '').toString().toLowerCase();
+            final matchesSearch =
+                title.contains(_searchQuery.toLowerCase()) ||
+                project.contains(_searchQuery.toLowerCase());
+
+            if (!matchesSearch) return false;
+
+            if (selectedSort == filterOptions.all) return true;
+
+            final status = (task['status'] ?? '').toString().toLowerCase();
+            final isCompleted = status == 'completed';
+            final isTodo = status == 'to do' || status == 'todo';
+            final isInProgress =
+                status == 'in progress' ||
+                status == 'on progress' ||
+                status == 'in_progress';
+
+            final dueDateStr = task['due_date'];
+            bool isOverdue = false;
+            if (dueDateStr != null) {
+              final due = DateTime.parse(dueDateStr);
+              isOverdue =
+                  !isCompleted &&
+                  due.isBefore(now.subtract(const Duration(days: 1)));
+            }
+
+            if (selectedSort == filterOptions.completed) return isCompleted;
+            if (selectedSort == filterOptions.todo) return isTodo;
+            if (selectedSort == filterOptions.inProgress) return isInProgress;
+            if (selectedSort == filterOptions.overdue) return isOverdue;
+
+            return true;
+          }).toList();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
     final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-    
-    // Responsive padding
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
-
-     return Scaffold(
+    return Scaffold(
       backgroundColor: Colors.white,
-      body:  SafeArea(
-        child : 
-        SizedBox(
+      body: SafeArea(
+        child: SizedBox(
           width: double.infinity,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Hitung scale factor berdasarkan lebar available
               final availableWidth = constraints.maxWidth;
-              final scaleFactor = isMobile 
-                  ? 1.0  // Full size untuk mobile
-                  : (availableWidth / 1200).clamp(0.75, 1.0);
-              
+              final scaleFactor =
+                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+
               return Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Header(),
+                  const Header(),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
-                  
-                  // Title
+
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
+                    ),
                     child: Text(
                       "Active Project's Task",
-                      style:TextStyle(
+                      style: TextStyle(
                         fontSize: isMobile ? 28 : 28 * scaleFactor,
                         fontWeight: FontWeight.w500,
                         color: Colors.black,
@@ -62,124 +174,269 @@ class _ProgressState extends State<Progress> {
                     ),
                   ),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
-                  //filter dan search button
+
                   Padding(
-                    padding : EdgeInsets.symmetric(horizontal : horizontalPadding),
-                    child :
-                      Row(children: [
-                    filterButton(scaleFactor, isMobile),
-                    SizedBox(width: 20,),
-                    Expanded(child: 
-                    searchBar(
-                      decoration:  BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: Color(0xffBCBCCB), width: 1),
-                        
-                      ),
-                      scaleFactor: scaleFactor,
-                      width: 500 * scaleFactor,
-
-                    ))
-                    
-                  ],)
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
                     ),
-                    SizedBox(height: 20,),
+                    child: Row(
+                      children: [
+                        filterButton(scaleFactor, isMobile),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Container(
+                            height: 45 * scaleFactor,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: const Color(0xffBCBCCB),
+                                width: 1,
+                              ),
+                            ),
+                            child: TextField(
+                              controller: _searchController,
+                              onChanged: (value) {
+                                _searchQuery = value;
+                                _applyFilter();
+                              },
+                              style: TextStyle(fontSize: 14 * scaleFactor),
+                              decoration: InputDecoration(
+                                hintText: "Search task or project...",
+                                hintStyle: TextStyle(
+                                  color: const Color(0xffBCBCCB),
+                                  fontSize: 14 * scaleFactor,
+                                ),
+                                prefixIcon: Icon(
+                                  Icons.search,
+                                  size: 20 * scaleFactor,
+                                  color: const Color(0xffBCBCCB),
+                                ),
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 10 * scaleFactor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
-                    //table konten
-                    Expanded(child:  Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                    child: 
-                    taskTable(),
-                    ))
-                   
-                     
-                  
-                 
-
-                ]
+                  Expanded(
+                    child:
+                        _isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: horizontalPadding,
+                              ),
+                              child: _buildTaskTable(scaleFactor),
+                            ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
               );
-            }
-          )
-        )
-      )
-
+            },
+          ),
+        ),
+      ),
     );
-      
-        
   }
 
- String getFilterText(filterOptions option) {
-  switch (option) {
-    case filterOptions.todo:
-      return 'Filter : To Do';
-    case filterOptions.inProgress:
-      return 'Filter : In Progress';
-    case filterOptions.completed:
-      return 'Filter : Completed';
-    case filterOptions.overdue:
-      return 'Filter : Overdue';
+  String getFilterText(filterOptions option) {
+    switch (option) {
+      case filterOptions.all:
+        return 'Filter : All';
+      case filterOptions.todo:
+        return 'Filter : To Do';
+      case filterOptions.inProgress:
+        return 'Filter : In Progress';
+      case filterOptions.completed:
+        return 'Filter : Completed';
+      case filterOptions.overdue:
+        return 'Filter : Overdue';
+    }
   }
-}
 
- Widget filterButton(double scale, bool isMobile) {
-  return FilterDropdown<filterOptions>(
-    selectedValue: selectedSort,
-    scale: scale,
-    isMobile: isMobile,
-    getDisplayText: getFilterText,
-    options: const [
-      FilterOption(label: 'To Do', value: filterOptions.todo),
-      FilterOption(label: 'In Progress', value: filterOptions.inProgress),
-      FilterOption(label: 'Completed', value: filterOptions.completed),
-      FilterOption(label: 'Overdue', value: filterOptions.overdue),
-    ],
-    onChanged: (value) {
-      setState(() {
-        selectedSort = value;
-      });
-    },
-  );
-}
+  Widget filterButton(double scale, bool isMobile) {
+    return FilterDropdown<filterOptions>(
+      selectedValue: selectedSort,
+      scale: scale,
+      isMobile: isMobile,
+      getDisplayText: getFilterText,
+      options: const [
+        FilterOption(label: 'All Tasks', value: filterOptions.all),
+        FilterOption(label: 'To Do', value: filterOptions.todo),
+        FilterOption(label: 'In Progress', value: filterOptions.inProgress),
+        FilterOption(label: 'Completed', value: filterOptions.completed),
+        FilterOption(label: 'Overdue', value: filterOptions.overdue),
+      ],
+      onChanged: (value) {
+        setState(() {
+          selectedSort = value;
+          _applyFilter();
+        });
+      },
+    );
+  }
 
+  Widget _buildTaskTable(double scale) {
+    // Definisi Lebar Kolom Proporsional (Total base width ~1000)
+    // Project: 35% -> 350
+    // Task: 40% -> 400
+    // Deadline: 15% -> 150
+    // Status: 10% -> 100
 
-  Widget taskTable() {
-    final columnModel = getColumnList();
-    final rowData = getDummyData();
- 
+    List<ColumnHeaderModel> columnList = [
+      ColumnHeaderModel(
+        id: 1,
+        slug: "project",
+        label: "Project",
+        orderNumber: 1,
+        columnType: RowFieldWidgetType.textWidget,
+        fixedWidth: 40, // 35%
+      ),
+      ColumnHeaderModel(
+        id: 2,
+        slug: "task",
+        label: "Task",
+        orderNumber: 2,
+        columnType: RowFieldWidgetType.textWidget,
+        fixedWidth: 55, // 40% (Lebih lebar agar teks wrap aman)
+      ),
+      ColumnHeaderModel(
+        id: 3,
+        slug: "deadline",
+        label: "Deadline",
+        orderNumber: 3,
+        columnType: RowFieldWidgetType.textWidget,
+        fixedWidth: 25, // 15%
+      ),
+      ColumnHeaderModel(
+        id: 4,
+        slug: "status",
+        label: "Status",
+        orderNumber: 4,
+        columnType: RowFieldWidgetType.textWidget,
+        fixedWidth: 22, // 10%
+      ),
+    ];
+
+    ColumnWidgetModel columnWidgetModel = ColumnWidgetModel(
+      columnsList: columnList,
+      backgroundColor: const Color(0xffF799BB),
+      headerBorder: true,
+      headerBorderColor: Colors.black,
+      style: GoogleFonts.montserrat(
+        color: Colors.white,
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+
+    List<RowWidgetModel> rows =
+        _filteredTasks.map((task) {
+          // Normalisasi Status
+          String rawStatus =
+              (task['status'] ?? 'todo').toString().toLowerCase();
+          String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
+
+          final dueDateStr =
+              task['due_date'] != null
+                  ? DateFormat(
+                    'dd MMM yyyy',
+                  ).format(DateTime.parse(task['due_date']))
+                  : '-';
+
+          return RowWidgetModel(
+            rowFieldList: [
+              // 1. Project Name
+              RowFieldWidgetModel(
+                columnHeaderModel: columnList[0],
+                value: task['project_name'] ?? '-',
+                style: GoogleFonts.montserrat(
+                  color: Colors.black,
+                  fontSize: 12,
+                ),
+              ),
+
+              // 2. Task Name (Otomatis wrap jika panjang)
+              RowFieldWidgetModel(
+                columnHeaderModel: columnList[1],
+                value: task['title'] ?? 'Untitled',
+                style: GoogleFonts.montserrat(
+                  color: Colors.black,
+                  fontSize: 12,
+                ),
+              ),
+
+              // 3. Deadline
+              RowFieldWidgetModel(
+                columnHeaderModel: columnList[2],
+                value: dueDateStr,
+                style: GoogleFonts.montserrat(
+                  color: Colors.black,
+                  fontSize: 12,
+                ),
+              ),
+
+              // 4. Status (Teks Berwarna)
+              RowFieldWidgetModel(
+                columnHeaderModel: columnList[3],
+                value: displayStatus,
+                style: GoogleFonts.montserrat(
+                  color: _getStatusColor(
+                    rawStatus,
+                    task['due_date'],
+                  ), // Warna teks dinamis
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          );
+        }).toList();
+
     return Container(
       width: double.infinity,
-      foregroundDecoration: BoxDecoration(
-        border: Border.all(color:  Color(0xffA0A0A0), width: 1),
-        
-        borderRadius: BorderRadius.circular(8),
-        
-      ),
       decoration: BoxDecoration(
-        color: Colors.white
-      ),
-
-      clipBehavior : Clip.hardEdge,
-      child : ClipRRect(
-        
+        color: Colors.white,
+        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
         borderRadius: BorderRadius.circular(8),
-        child:  FlutterDataTable(
-          columnModel: columnModel,
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: FlutterDataTable(
+          columnModel: columnWidgetModel,
           headerHeight: 50,
           tableDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(8),
           ),
-          rowsData: rowData,
-          colors: RowColor(
-              color1: Colors.white,
-              color2: Colors.white
-          ),
-
-
-        
+          rowsData: rows,
+          colors: RowColor(color1: Colors.white, color2: Colors.white),
+        ),
       ),
-      )
-    
     );
   }
- 
- }
+
+  // Logic Warna Teks Status
+  Color _getStatusColor(String rawStatus, String? dueDateStr) {
+    if (rawStatus == 'completed') return Colors.green;
+    if (rawStatus == 'overdue') return Colors.red;
+    if (rawStatus.contains('progress')) return Colors.blue;
+
+    // Cek Tanggal Lewat (Overdue implisit)
+    if (dueDateStr != null && rawStatus != 'completed') {
+      final due = DateTime.parse(dueDateStr);
+      if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
+        return Colors.red;
+      }
+    }
+
+    return Colors.grey; // Todo
+  }
+}

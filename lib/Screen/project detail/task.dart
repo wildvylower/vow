@@ -7,21 +7,26 @@ import 'package:vow_web/widgets/addButton.dart';
 import 'package:vow_web/models/projectTaskTable.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:date_field/date_field.dart';
-import 'package:intl/intl.dart'; 
+import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class Task extends StatefulWidget {
-  const Task({super.key});
+  final String projectId; // Tambahkan projectId agar bisa filter data
 
-  @override 
+  // Update constructor
+  const Task({super.key, this.projectId = ''});
+
+  @override
   State<Task> createState() => taskState();
 }
 
-enum filterOptions{todo, inProgress, completed, overdue}
-enum priorityOptions{high, medium, low}
-enum statusOptions{toDo, inProgress, completed, overdue}
+enum filterOptions { todo, inProgress, completed, overdue }
 
-class taskState extends State<Task>{
+enum priorityOptions { high, medium, low }
+
+enum statusOptions { toDo, inProgress, completed, overdue }
+
+class taskState extends State<Task> {
   filterOptions selectedSort = filterOptions.todo;
   priorityOptions selectedPriority = priorityOptions.high;
   statusOptions selectedStatus = statusOptions.toDo;
@@ -52,43 +57,43 @@ class taskState extends State<Task>{
       child: LayoutBuilder(
         builder: (context, constraints) {
           final availableWidth = constraints.maxWidth;
-          final scaleFactor = isMobile 
-              ? 1.0
-              : (availableWidth / 1200).clamp(0.75, 1.0);
-          
+          final scaleFactor =
+              isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+
           return Column(
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   filterButton(scaleFactor, isMobile),
-                  if(!isMobile)...{
+                  if (!isMobile) ...{
                     SizedBox(width: 10),
-                  Expanded(
-                    child: searchBar(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: Color(0xffBCBCCB), width: 1),
+                    Expanded(
+                      child: searchBar(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                            color: Color(0xffBCBCCB),
+                            width: 1,
+                          ),
+                        ),
+                        scaleFactor: scaleFactor,
+                        width: 500 * scaleFactor,
                       ),
-                      scaleFactor: scaleFactor,
-                      width: 500 * scaleFactor,
-                    )
-                  ),
+                    ),
                   },
-                  
+
                   SizedBox(width: 10),
-                  addButton(scaleFactor, isMobile)
+                  addButton(scaleFactor, isMobile),
                 ],
               ),
               SizedBox(height: 20),
-              Expanded(
-                child: taskTable(scaleFactor, isMobile),
-              )
+              Expanded(child: taskTable(scaleFactor, isMobile)),
             ],
           );
-        }
-      )
+        },
+      ),
     );
   }
 
@@ -167,18 +172,18 @@ class taskState extends State<Task>{
 
   Widget taskTable(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    
+
     final columnModel = getColumnList(effectiveScale);
     final rowData = getTaskTableData(
       context: context,
       effectiveScale: effectiveScale,
       onEdit: (item) {
         showDialog(
-           context: context,
-              barrierDismissible: true,
-              builder: (context) {
-                return popupEditTask(scale, isMobile);
-              }
+          context: context,
+          barrierDismissible: true,
+          builder: (context) {
+            return popupEditTask(scale, isMobile);
+          },
         );
       },
       onDuplicate: (item) {
@@ -202,36 +207,31 @@ class taskState extends State<Task>{
       child: FlutterDataTable(
         columnModel: columnModel,
         headerHeight: 50,
-        tableDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        tableDecoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
         rowsData: rowData,
-        colors: RowColor(
-          color1: Colors.white,
-          color2: Colors.white
-        ),
+        colors: RowColor(color1: Colors.white, color2: Colors.white),
       ),
     );
   }
 
   Widget popupAddTask(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    
+
     return StatefulBuilder(
       builder: (context, setDialogState) {
         return Dialog(
-          insetPadding: isMobile 
-              ? EdgeInsets.zero 
-              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
           child: Container(
             padding: EdgeInsets.all(20 * effectiveScale),
             width: isMobile ? double.infinity : 600 * scale,
             height: isMobile ? double.infinity : null,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: isMobile 
-                  ? BorderRadius.zero 
-                  : BorderRadius.circular(20),
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
             ),
             child: SafeArea(
               child: Column(
@@ -248,7 +248,7 @@ class taskState extends State<Task>{
                     ),
                   ),
                   SizedBox(height: 30),
-                  
+
                   Expanded(
                     child: SingleChildScrollView(
                       child: Column(
@@ -286,7 +286,6 @@ class taskState extends State<Task>{
                           SizedBox(height: 20),
 
                           // ROW: ASSIGNED TO & DEADLINE
-                          
                           Text(
                             'ASSIGNED TO',
                             style: GoogleFonts.montserrat(
@@ -315,9 +314,9 @@ class taskState extends State<Task>{
                               fillColor: Color(0xffEFE8F3),
                             ),
                           ),
-                              
+
                           SizedBox(width: 20),
-                              
+
                           Text(
                             'DEADLINE',
                             style: GoogleFonts.montserrat(
@@ -351,8 +350,12 @@ class taskState extends State<Task>{
                             ),
                             mode: DateTimeFieldPickerMode.date,
                             firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(const Duration(days: 365)),
-                            initialPickerDateTime: DateTime.now().add(const Duration(days: 7)),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                            initialPickerDateTime: DateTime.now().add(
+                              const Duration(days: 7),
+                            ),
                             dateFormat: DateFormat('dd MMM yyyy'),
                           ),
 
@@ -384,23 +387,41 @@ class taskState extends State<Task>{
                                         color: Colors.white,
                                         offset: Offset(0, 40),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
-                                        itemBuilder: (context) => [
-                                          priorityMenuItem('High', priorityOptions.high, setDialogState),
-                                          priorityMenuItem('Medium', priorityOptions.medium, setDialogState),
-                                          priorityMenuItem('Low', priorityOptions.low, setDialogState),
-                                        ],
+                                        itemBuilder:
+                                            (context) => [
+                                              priorityMenuItem(
+                                                'High',
+                                                priorityOptions.high,
+                                                setDialogState,
+                                              ),
+                                              priorityMenuItem(
+                                                'Medium',
+                                                priorityOptions.medium,
+                                                setDialogState,
+                                              ),
+                                              priorityMenuItem(
+                                                'Low',
+                                                priorityOptions.low,
+                                                setDialogState,
+                                              ),
+                                            ],
                                         child: Container(
                                           padding: EdgeInsets.symmetric(
                                             horizontal: 12,
                                             vertical: 14,
                                           ),
                                           child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
                                             children: [
                                               Text(
-                                                getPriorityText(selectedPriority),
+                                                getPriorityText(
+                                                  selectedPriority,
+                                                ),
                                                 style: GoogleFonts.montserrat(
                                                   fontSize: 14 * effectiveScale,
                                                   color: Colors.black,
@@ -419,7 +440,7 @@ class taskState extends State<Task>{
                                 ),
                               ),
                               SizedBox(width: 20),
-                              
+
                               // STATUS DROPDOWN
                               Expanded(
                                 child: Column(
@@ -442,21 +463,41 @@ class taskState extends State<Task>{
                                         color: Colors.white,
                                         offset: Offset(0, 40),
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
-                                        itemBuilder: (context) => [
-                                          statusMenuItem('To Do', statusOptions.toDo, setDialogState),
-                                          statusMenuItem('In Progress', statusOptions.inProgress, setDialogState),
-                                          statusMenuItem('Completed', statusOptions.completed, setDialogState),
-                                          statusMenuItem('Overdue', statusOptions.overdue, setDialogState),
-                                        ],
+                                        itemBuilder:
+                                            (context) => [
+                                              statusMenuItem(
+                                                'To Do',
+                                                statusOptions.toDo,
+                                                setDialogState,
+                                              ),
+                                              statusMenuItem(
+                                                'In Progress',
+                                                statusOptions.inProgress,
+                                                setDialogState,
+                                              ),
+                                              statusMenuItem(
+                                                'Completed',
+                                                statusOptions.completed,
+                                                setDialogState,
+                                              ),
+                                              statusMenuItem(
+                                                'Overdue',
+                                                statusOptions.overdue,
+                                                setDialogState,
+                                              ),
+                                            ],
                                         child: Container(
                                           padding: EdgeInsets.symmetric(
                                             horizontal: 12,
                                             vertical: 14,
                                           ),
                                           child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
                                             children: [
                                               Text(
                                                 getStatusText(selectedStatus),
@@ -491,12 +532,16 @@ class taskState extends State<Task>{
                                 },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Color(0xffD5D4DF),
-                                  padding: isMobile
-                                      ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                      : EdgeInsets.symmetric(
-                                          vertical: 20 * effectiveScale,
-                                          horizontal: 16 * effectiveScale,
-                                        ),
+                                  padding:
+                                      isMobile
+                                          ? EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 12,
+                                          )
+                                          : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(5),
                                   ),
@@ -511,16 +556,19 @@ class taskState extends State<Task>{
                               ),
                               SizedBox(width: 10),
                               ElevatedButton(
-                                onPressed: () {
-                                },
+                                onPressed: () {},
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Color(0xffE673B2),
-                                  padding: isMobile
-                                      ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                      : EdgeInsets.symmetric(
-                                          vertical: 20 * effectiveScale,
-                                          horizontal: 16 * effectiveScale,
-                                        ),
+                                  padding:
+                                      isMobile
+                                          ? EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 12,
+                                          )
+                                          : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(5),
                                   ),
@@ -532,9 +580,9 @@ class taskState extends State<Task>{
                                     color: Colors.white,
                                   ),
                                 ),
-                              )
+                              ),
                             ],
-                          )
+                          ),
                         ],
                       ),
                     ),
@@ -548,19 +596,16 @@ class taskState extends State<Task>{
     );
   }
 
- PopupMenuItem<priorityOptions> priorityMenuItem(
-    String title, 
-    priorityOptions option, 
-    StateSetter setDialogState
+  PopupMenuItem<priorityOptions> priorityMenuItem(
+    String title,
+    priorityOptions option,
+    StateSetter setDialogState,
   ) {
     return PopupMenuItem<priorityOptions>(
       value: option,
       child: Text(
         title,
-        style: GoogleFonts.montserrat(
-          color: Colors.black,
-          fontSize: 14,
-        ),
+        style: GoogleFonts.montserrat(color: Colors.black, fontSize: 14),
       ),
       onTap: () {
         setDialogState(() {
@@ -571,18 +616,15 @@ class taskState extends State<Task>{
   }
 
   PopupMenuItem<statusOptions> statusMenuItem(
-    String title, 
-    statusOptions option, 
-    StateSetter setDialogState
+    String title,
+    statusOptions option,
+    StateSetter setDialogState,
   ) {
     return PopupMenuItem<statusOptions>(
       value: option,
       child: Text(
         title,
-        style: GoogleFonts.montserrat(
-          color: Colors.black,
-          fontSize: 14,
-        ),
+        style: GoogleFonts.montserrat(color: Colors.black, fontSize: 14),
       ),
       onTap: () {
         setDialogState(() {
@@ -592,24 +634,24 @@ class taskState extends State<Task>{
     );
   }
 
-  Widget popupEditTask(double scale, bool isMobile){
+  Widget popupEditTask(double scale, bool isMobile) {
     final effectiveScale = isMobile ? 1.0 : scale;
 
-     return StatefulBuilder(
+    return StatefulBuilder(
       builder: (context, setDialogState) {
         return Dialog(
-          insetPadding: isMobile 
-              ? EdgeInsets.zero 
-              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
           child: Container(
             padding: EdgeInsets.all(20 * effectiveScale),
             width: isMobile ? double.infinity : 600 * scale,
             height: isMobile ? double.infinity : null,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: isMobile 
-                  ? BorderRadius.zero 
-                  : BorderRadius.circular(20),
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
             ),
             child: SafeArea(
               child: Column(
@@ -626,7 +668,7 @@ class taskState extends State<Task>{
                     ),
                   ),
                   SizedBox(height: 30),
-                  
+
                   Expanded(
                     child: SingleChildScrollView(
                       child: Column(
@@ -664,7 +706,6 @@ class taskState extends State<Task>{
                           SizedBox(height: 20),
 
                           // ROW: ASSIGNED TO & DEADLINE
-                          
                           Text(
                             'ASSIGNED TO',
                             style: GoogleFonts.montserrat(
@@ -693,9 +734,9 @@ class taskState extends State<Task>{
                               fillColor: Color(0xffEFE8F3),
                             ),
                           ),
-                              
+
                           SizedBox(height: 20),
-                              
+
                           Text(
                             'DEADLINE',
                             style: GoogleFonts.montserrat(
@@ -729,14 +770,17 @@ class taskState extends State<Task>{
                             ),
                             mode: DateTimeFieldPickerMode.date,
                             firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(const Duration(days: 365)),
-                            initialPickerDateTime: DateTime.now().add(const Duration(days: 7)),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                            initialPickerDateTime: DateTime.now().add(
+                              const Duration(days: 7),
+                            ),
                             dateFormat: DateFormat('dd MMM yyyy'),
                           ),
 
                           SizedBox(height: 20),
 
-                        
                           Text(
                             'PRIORITY',
                             style: GoogleFonts.montserrat(
@@ -756,18 +800,32 @@ class taskState extends State<Task>{
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              itemBuilder: (context) => [
-                                priorityMenuItem('High', priorityOptions.high, setDialogState),
-                                priorityMenuItem('Medium', priorityOptions.medium, setDialogState),
-                                priorityMenuItem('Low', priorityOptions.low, setDialogState),
-                              ],
+                              itemBuilder:
+                                  (context) => [
+                                    priorityMenuItem(
+                                      'High',
+                                      priorityOptions.high,
+                                      setDialogState,
+                                    ),
+                                    priorityMenuItem(
+                                      'Medium',
+                                      priorityOptions.medium,
+                                      setDialogState,
+                                    ),
+                                    priorityMenuItem(
+                                      'Low',
+                                      priorityOptions.low,
+                                      setDialogState,
+                                    ),
+                                  ],
                               child: Container(
                                 padding: EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 14,
                                 ),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       getPriorityText(selectedPriority),
@@ -797,12 +855,16 @@ class taskState extends State<Task>{
                                 },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Color(0xffD5D4DF),
-                                  padding: isMobile
-                                      ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                      : EdgeInsets.symmetric(
-                                          vertical: 20 * effectiveScale,
-                                          horizontal: 16 * effectiveScale,
-                                        ),
+                                  padding:
+                                      isMobile
+                                          ? EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 12,
+                                          )
+                                          : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(5),
                                   ),
@@ -817,16 +879,19 @@ class taskState extends State<Task>{
                               ),
                               SizedBox(width: 10),
                               ElevatedButton(
-                                onPressed: () {
-                                },
+                                onPressed: () {},
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Color(0xffE673B2),
-                                  padding: isMobile
-                                      ? EdgeInsets.symmetric(horizontal: 12, vertical: 12)
-                                      : EdgeInsets.symmetric(
-                                          vertical: 20 * effectiveScale,
-                                          horizontal: 16 * effectiveScale,
-                                        ),
+                                  padding:
+                                      isMobile
+                                          ? EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 12,
+                                          )
+                                          : EdgeInsets.symmetric(
+                                            vertical: 20 * effectiveScale,
+                                            horizontal: 16 * effectiveScale,
+                                          ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(5),
                                   ),
@@ -838,9 +903,9 @@ class taskState extends State<Task>{
                                     color: Colors.white,
                                   ),
                                 ),
-                              )
+                              ),
                             ],
-                          )
+                          ),
                         ],
                       ),
                     ),
@@ -852,7 +917,5 @@ class taskState extends State<Task>{
         );
       },
     );
-
-
   }
 }

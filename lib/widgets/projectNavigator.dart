@@ -84,7 +84,7 @@ class ProjectState extends State<Projectnavigator> {
       case 3:
         return Vendornavigator(projectId: projectId);
       case 4:
-        return GuidebookNavigator(projectId: projectId,);
+        return GuidebookNavigator(projectId: projectId);
       default:
         return Container();
     }

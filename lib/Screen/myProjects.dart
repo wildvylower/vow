@@ -11,9 +11,11 @@ import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:vow_web/main.dart';
+import 'package:phone_form_field/phone_form_field.dart';
 
 class Event extends StatefulWidget {
-  const Event({super.key});
+  final Function(Widget, {int? menuIndex})? onNavigate;
+  const Event({super.key, this.onNavigate,});
 
   @override
   State<Event> createState() => _EventState();
@@ -173,7 +175,7 @@ class _EventState extends State<Event> {
                               itemCount: filteredProjects.length,
                               itemBuilder: (context, index) {
                                 final project = filteredProjects[index];
-                                return GridItem(project: project);
+                                return GridItem(project: project, onNavigate: widget.onNavigate,);
                               },
                             ),
                           ),
@@ -242,7 +244,8 @@ class _EventState extends State<Event> {
 
 class GridItem extends StatelessWidget {
   final Map<String, dynamic> project;
-  const GridItem({super.key, required this.project});
+  final Function(Widget, {int? menuIndex})? onNavigate;
+  const GridItem({super.key, required this.project, required this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
@@ -263,13 +266,10 @@ class GridItem extends StatelessWidget {
           onTap: () {
             // NAVIGASI KE DETAIL PROYEK
             // Kita kirim ID Proyek ke ProjectNavigator
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder:
-                    (context) => Projectnavigator(selectedEvent: projectId),
-              ),
-            );
+            onNavigate?.call(
+            Projectnavigator(selectedEvent: projectId, onNavigate: onNavigate,),
+          );
+            
           },
           child: Container(
             decoration: BoxDecoration(
@@ -487,6 +487,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
   final _projectNameController = TextEditingController();
   final _venueController = TextEditingController();
   final _dateController = TextEditingController();
+  late PhoneController _phoneController;
 
   // Controllers untuk Client (Sekaligus Akun)
   final _clientNameController = TextEditingController();
@@ -496,6 +497,27 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
     text: 'password123',
   ); // Default password
 
+  @override
+  void initState() {
+    super.initState();
+    // Inisialisasi PhoneController dengan default Indonesia (+62)
+    _phoneController = PhoneController(
+      initialValue: const PhoneNumber(isoCode: IsoCode.ID, nsn: ''),
+    );
+  }
+
+@override
+  void dispose() {
+    // Jangan lupa dispose controller
+    _projectNameController.dispose();
+    _venueController.dispose();
+    _dateController.dispose();
+    _clientNameController.dispose();
+    _clientEmailController.dispose();
+    _phoneController.dispose();
+    _clientPasswordController.dispose();
+    super.dispose();
+  }
   bool _isLoading = false;
   DateTime? _selectedDate;
 
@@ -513,6 +535,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
       });
     }
   }
+
 
   Future<void> _saveProjectAndClient() async {
     if (!_formKey.currentState!.validate()) return;
@@ -543,7 +566,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         // Data Client (Text)
         'client_name': _clientNameController.text.trim(),
         'client_email': _clientEmailController.text.trim(),
-        'client_phone': _clientPhoneController.text.trim(),
+        'client_phone': _phoneController.value.international,
         // Link ke Akun Client (Foreign Key)
         'linked_client_id': newClientId,
         // Link ke Pembuat (Manager yang sedang login)
@@ -714,11 +737,44 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                           ),
 
                           _buildLabel("PHONE NUMBER", scaleFactor, isMobile),
-                          _buildTextField(
-                            _clientPhoneController,
-                            "+62...",
-                            scaleFactor,
-                            isMobile,
+
+                          // Widget PhoneFormField Baru
+                          PhoneFormField(
+                            controller: _phoneController,
+                            validator: PhoneValidator.compose([
+                              PhoneValidator.required(context),
+                              PhoneValidator.validMobile(context),
+                            ]),
+                            countrySelectorNavigator:
+                                const CountrySelectorNavigator.bottomSheet(),
+                            decoration: InputDecoration(
+                              hintText:
+                                  '812...', // Hint tanpa +62 karena sudah ada flag
+                              hintStyle: TextStyle(
+                                fontSize: 14 * (isMobile ? 1.0 : scaleFactor),
+                                color: const Color(0xffCBC5CF),
+                              ),
+                              filled: true,
+                              fillColor: const Color(
+                                0xffEFE8F3,
+                              ), // Warna background sama
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide.none,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 14,
+                              ),
+                            ),
                           ),
                           const SizedBox(
                             height: 20,
@@ -734,25 +790,69 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                   padding: const EdgeInsets.all(20),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start, // Mengikuti desain target
                     children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text(
-                          "CANCEL",
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
+                      // --- TOMBOL CANCEL ---
+                      // Logika: Navigator.pop (Asli)
+                      // Desain: ElevatedButton Abu-abu, Radius 5 (Target)
                       ElevatedButton(
-                        onPressed: _isLoading ? null : _saveProjectAndClient,
+                        onPressed: () {
+                          Navigator.pop(context); // Logika asli dipertahankan
+                        },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(
-                            0xff917492,
-                          ), // Warna tema
-                          foregroundColor: Colors.white,
+                            0xffD5D4DF,
+                          ), // Warna abu-abu target
+                          foregroundColor: const Color(
+                            0xff5E5757,
+                          ), // Warna teks target
+                          elevation:
+                              0, // Opsional: biasanya desain flat tidak ada bayangan
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 32,
-                            vertical: 16,
+                            horizontal: 24,
+                            vertical: 20,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              5,
+                            ), // Radius target
+                          ),
+                        ),
+                        child: const Text(
+                          "CANCEL",
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            // Ukuran font standar agar aman tanpa variabel 'scale'
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(
+                        width: 10,
+                      ), // Jarak mengikuti desain target
+                      // --- TOMBOL ACTION (CREATE PROJECT) ---
+                      // Logika: _isLoading check & _saveProjectAndClient (Asli)
+                      // Desain: Warna Pink, Radius 5 (Target)
+                      ElevatedButton(
+                        onPressed:
+                            _isLoading
+                                ? null
+                                : _saveProjectAndClient, // Logika asli
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(
+                            0xffE673B2,
+                          ), // Warna Pink target
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 20,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              5,
+                            ), // Radius target
                           ),
                         ),
                         child:
@@ -765,11 +865,21 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                                : const Text("CREATE PROJECT"),
+                                : const Text(
+                                  "CREATE PROJECT", // Teks asli
+                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                ),
                       ),
-                    ],
-                  ),
-                ),
+                 
+              
+                  
+                        ],
+                      ),
+                    ),
+                  
+                
+
+                
               ],
             ),
           ),

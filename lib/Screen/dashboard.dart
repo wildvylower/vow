@@ -500,7 +500,7 @@ class _DashboardState extends State<Dashboard> {
       onTap: () {
         if (dropdownValue != null) {
           widget.onNavigate?.call(
-            Projectnavigator(selectedEvent: dropdownValue!),
+            Projectnavigator(selectedEvent: dropdownValue!, onNavigate: widget.onNavigate,),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(

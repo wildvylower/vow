@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -72,7 +71,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
 
         // 1. Upload ke Supabase
         await Supabase.instance.client.storage
-            .from('guidebook_images') 
+            .from('image guidebook') 
             .uploadBinary(
               filePath,
               bytes,
@@ -81,7 +80,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
 
         // 2. Dapatkan URL
         final String imageUrl = Supabase.instance.client.storage
-            .from('guidebook_images')
+            .from('image guidebook')
             .getPublicUrl(filePath);
 
         // 3. Masukkan ke Editor
@@ -186,8 +185,17 @@ class GuidebookEditState extends State<GuidebookEdit> {
                             scrollable: false, 
                             padding: EdgeInsets.zero,
                             placeholder:
-                                'Mulai menulis isi buku panduan...',
-                            embedBuilders: FlutterQuillEmbeds.editorBuilders()
+                                'Tulis isi guidebook ....',
+                            embedBuilders: FlutterQuillEmbeds.editorBuilders(
+                              imageEmbedConfig: QuillEditorImageEmbedConfig(
+                                onImageClicked: (String imagePath) {
+       // Biarkan kosong. 
+       // Dengan ini, saat gambar diklik, TIDAK AKAN ada popup yang muncul.
+       debugPrint("Gambar diklik: $imagePath (Popup dinonaktifkan)");
+    },
+                              )
+                            )
+
                           ),
                         ),
                       ),
@@ -209,8 +217,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Toolbar",
-                    style: GoogleFonts.montserrat(
+                    "Text Property",
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14 * scaleFactor,
                     ),
@@ -232,6 +240,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                         runSpacing: 8, 
                         alignment: WrapAlignment.start,
                         children: [
+                          
                           // font size
                           QuillToolbarFontSizeButton(
                             controller: _controller,
@@ -354,6 +363,14 @@ class GuidebookEditState extends State<GuidebookEdit> {
 
                   SizedBox(height: 20 * scaleFactor),
                   const Divider(),
+                   Text(
+                    "Image Property",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14 * scaleFactor,
+                    ),
+                  ),
+                  SizedBox(height: 10 * scaleFactor),
                   Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
@@ -598,7 +615,7 @@ class _PageListState extends State<PageList> {
               children: [
                 Text(
                   "Guidebook Pages",
-                  style: GoogleFonts.montserrat(
+                  style: TextStyle(
                     fontSize: 16 * scale,
                     fontWeight: FontWeight.bold,
                   ),
@@ -686,7 +703,7 @@ class _PageListState extends State<PageList> {
                             onDoubleTap: () => _startEditing(page),
                             child: Text(
                               page.title,
-                              style: GoogleFonts.montserrat(
+                              style: TextStyle(
                                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                               ),
                             ),

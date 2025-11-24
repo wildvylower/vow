@@ -37,7 +37,8 @@ class GuidebookState extends State<GuidebookNavigator> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    
+    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -55,9 +56,8 @@ class GuidebookState extends State<GuidebookNavigator> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
-                  // Navbar (Horizontal) dan Divider
-                  Column(
+                  Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 20),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _buildNavbarRow(scaleFactor, isMobile),
@@ -69,8 +69,14 @@ class GuidebookState extends State<GuidebookNavigator> {
                       ),
                     ],
                   ),
+                  ),
+                  
                   SizedBox(height: 20),
-                  Expanded(child:_buildContent() ,)
+                  Expanded(
+                    child : Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 20),
+                    child:_buildContent() ,
+                    )
+                    )
                   
 
                   

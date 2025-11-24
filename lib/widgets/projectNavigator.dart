@@ -12,12 +12,14 @@ import 'package:vow_web/Screen/project detail/overview.dart';
 import 'package:vow_web/Screen/project detail/task.dart';
 import 'package:vow_web/widgets/budgetNavigator.dart';
 import 'package:vow_web/widgets/vendorNavigator.dart';
-import 'package:vow_web/widgets/guidebookNavigator.dart';
+import 'package:vow_web/Screen/project detail/guidebookpreview.dart';
 
 class Projectnavigator extends StatefulWidget {
   final String? selectedEvent;
+  final Function(Widget, {int? menuIndex})? onNavigate;
 
-  const Projectnavigator({super.key, required this.selectedEvent});
+
+  const Projectnavigator({super.key, required this.selectedEvent, required this.onNavigate});
 
   @override
   State<Projectnavigator> createState() => ProjectState();
@@ -83,8 +85,8 @@ class ProjectState extends State<Projectnavigator> {
         return Budgetnavigator(projectId: projectId); // Sudah fix
       case 3:
         return Vendornavigator(projectId: projectId);
-      case 4:
-        return GuidebookNavigator(projectId: projectId);
+      case 4 : 
+      return GuidebookPreview(projectId:  projectId, onNavigate: widget.onNavigate,);
       default:
         return Container();
     }

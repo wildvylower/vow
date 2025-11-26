@@ -475,8 +475,21 @@ class _EditBudgetState extends State<EditBudgets> {
                     ElevatedButton(
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xffD5D4DF),
-                      ),
+                          backgroundColor: Color(0xffD5D4DF),
+                          padding:
+                              widget.isMobile
+                                  ? EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  )
+                                  : EdgeInsets.symmetric(
+                                    vertical: 20 * widget.scale,
+                                    horizontal: 16 * widget.scale,
+                                  ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ), 
                       child: const Text(
                         'CANCEL',
                         style: TextStyle(color: Color(0xff5E5757)),
@@ -486,8 +499,21 @@ class _EditBudgetState extends State<EditBudgets> {
                     ElevatedButton(
                       onPressed: _isSaving ? null : _save,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xffE673B2),
-                      ),
+                          backgroundColor: Color(0xffE673B2),
+                          padding:
+                              widget.isMobile
+                                  ? EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 12,
+                                  )
+                                  : EdgeInsets.symmetric(
+                                    vertical: 20 * widget.scale,
+                                    horizontal: 16 * widget.scale,
+                                  ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
                       child: const Text(
                         'SAVE',
                         style: TextStyle(color: Colors.white),

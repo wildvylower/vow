@@ -425,18 +425,14 @@ class _ProgressState extends State<Progress> {
 
   // Logic Warna Teks Status
   Color _getStatusColor(String rawStatus, String? dueDateStr) {
-    if (rawStatus == 'completed') return Colors.green;
-    if (rawStatus == 'overdue') return Colors.red;
-    if (rawStatus.contains('progress')) return Colors.blue;
-
     // Cek Tanggal Lewat (Overdue implisit)
     if (dueDateStr != null && rawStatus != 'completed') {
       final due = DateTime.parse(dueDateStr);
       if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-        return Colors.red;
+        return Color(0xffA40000);
       }
     }
 
-    return Colors.grey; // Todo
+    return Colors.black; 
   }
 }

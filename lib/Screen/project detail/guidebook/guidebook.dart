@@ -22,6 +22,9 @@ class UploadedImageModel {
 class TableModel {
   String id;
   List<List<TextEditingController>> controllers;
+  List<double> columnWidths; // Width untuk setiap column
+  List<double> rowHeights; // Height untuk setiap row
+  double fontSize; // Font size untuk table
   int rows;
   int columns;
 
@@ -32,7 +35,10 @@ class TableModel {
   }) : controllers = List.generate(
           rows,
           (i) => List.generate(columns, (j) => TextEditingController()),
-        );
+        ),
+        columnWidths = List.generate(columns, (i) => 150.0), // Default 150px
+        rowHeights = List.generate(rows, (i) => 45.0), // Default 45px
+        fontSize = 12.0; // Default font size
 
   void dispose() {
     for (var row in controllers) {
@@ -298,22 +304,27 @@ void _addRow() {
       _selectedTable!.controllers.add(
         List.generate(_selectedTable!.columns, (j) => TextEditingController()),
       );
+      _selectedTable!.rowHeights.add(45.0); // Add default height
       _selectedTable!.rows++;
     });
   }
 }
 
+
+// UBAH fungsi _addColumn untuk include column width
 void _addColumn() {
   if (_selectedTable != null) {
     setState(() {
       for (var row in _selectedTable!.controllers) {
         row.add(TextEditingController());
       }
+      _selectedTable!.columnWidths.add(150.0); // Add default width
       _selectedTable!.columns++;
     });
   }
 }
 
+// UBAH fungsi _deleteRow
 void _deleteRow(int rowIndex) {
   if (_selectedTable != null && _selectedTable!.rows > 1) {
     setState(() {
@@ -321,11 +332,13 @@ void _deleteRow(int rowIndex) {
         controller.dispose();
       }
       _selectedTable!.controllers.removeAt(rowIndex);
+      _selectedTable!.rowHeights.removeAt(rowIndex);
       _selectedTable!.rows--;
     });
   }
 }
 
+// UBAH fungsi _deleteColumn
 void _deleteColumn(int colIndex) {
   if (_selectedTable != null && _selectedTable!.columns > 1) {
     setState(() {
@@ -333,7 +346,35 @@ void _deleteColumn(int colIndex) {
         row[colIndex].dispose();
         row.removeAt(colIndex);
       }
+      _selectedTable!.columnWidths.removeAt(colIndex);
       _selectedTable!.columns--;
+    });
+  }
+}
+
+// TAMBAHKAN fungsi untuk update column width
+void _updateColumnWidth(int colIndex, double width) {
+  if (_selectedTable != null) {
+    setState(() {
+      _selectedTable!.columnWidths[colIndex] = width.clamp(50.0, 500.0);
+    });
+  }
+}
+
+// TAMBAHKAN fungsi untuk update row height
+void _updateRowHeight(int rowIndex, double height) {
+  if (_selectedTable != null) {
+    setState(() {
+      _selectedTable!.rowHeights[rowIndex] = height.clamp(30.0, 200.0);
+    });
+  }
+}
+
+// TAMBAHKAN fungsi untuk update font size
+void _updateTableFontSize(double size) {
+  if (_selectedTable != null) {
+    setState(() {
+      _selectedTable!.fontSize = size.clamp(8.0, 24.0);
     });
   }
 }
@@ -352,105 +393,212 @@ void _deleteTable() {
 Widget _buildTableEditor(double scaleFactor) {
   if (_tables.isEmpty) return const SizedBox.shrink();
 
-  return Column(
-    children: List.generate(_tables.length, (tableIndex) {
-      final table = _tables[tableIndex];
-      final isSelected = _selectedTableIndex == tableIndex;
+  return GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () {
+      // Deselect table when clicking outside
+      setState(() {
+        _selectedTable = null;
+        _selectedTableIndex = null;
+      });
+    },
+    child: Column(
+      children: List.generate(_tables.length, (tableIndex) {
+        final table = _tables[tableIndex];
+        final isSelected = _selectedTableIndex == tableIndex;
 
-      return GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedTable = table;
-            _selectedTableIndex = tableIndex;
-          });
-        },
-        child: Container(
-          margin: EdgeInsets.only(bottom: 20 * scaleFactor),
-          padding: EdgeInsets.all(12 * scaleFactor),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: isSelected ?  Colors.black : Colors.grey.shade300,
-              width: isSelected ? 2 : 1,
+        return GestureDetector(
+          onTap: () {
+            setState(() {
+              _selectedTable = table;
+              _selectedTableIndex = tableIndex;
+            });
+          },
+          child: Container(
+            margin: EdgeInsets.only(bottom: 20 * scaleFactor),
+            padding: EdgeInsets.symmetric(vertical : 12 * scaleFactor),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              color: Colors.white,
             ),
-            borderRadius: BorderRadius.circular(8),
-            color: Colors.white,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Table Header dengan Actions
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (isSelected)
-                    Row(
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.add_circle_outline, size: 18),
-                          onPressed: _addRow,
-                          tooltip: 'Add Row',
-                          color: const Color(0xffE673B2),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                        SizedBox(width: 8 * scaleFactor),
-                        IconButton(
-                          icon: const Icon(Icons.view_column, size: 18),
-                          onPressed: _addColumn,
-                          tooltip: 'Add Column',
-                          color: const Color(0xffE673B2),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                        SizedBox(width: 8 * scaleFactor),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: _deleteTable,
-                          tooltip: 'Delete Table',
-                          color: Colors.red,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-              SizedBox(height: 10 * scaleFactor),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Table Header dengan Actions
+                if (isSelected)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.add_circle_outline, size: 18),
+                            onPressed: _addRow,
+                            tooltip: 'Add Row',
+                            color: const Color(0xffE673B2),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          SizedBox(width: 8 * scaleFactor),
+                          IconButton(
+                            icon: const Icon(Icons.view_column, size: 18),
+                            onPressed: _addColumn,
+                            tooltip: 'Add Column',
+                            color: const Color(0xffE673B2),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          SizedBox(width: 8 * scaleFactor),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            onPressed: _deleteTable,
+                            tooltip: 'Delete Table',
+                            color: Colors.red,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                        ],
+                      ),
+                      // Font Size Control
+                      Row(
+                        children: [
+                          Text(
+                            'Font: ',
+                            style: TextStyle(
+                              fontSize: 12 * scaleFactor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffF0F0F0),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<double>(
+                                value: table.fontSize,
+                                isDense: true,
+                                icon: const Icon(Icons.arrow_drop_down, size: 16),
+                                items: [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0]
+                                    .map((size) => DropdownMenuItem(
+                                          value: size,
+                                          child: Text(
+                                            size.toInt().toString(),
+                                            style: TextStyle(fontSize: 11 * scaleFactor),
+                                          ),
+                                        ))
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) _updateTableFontSize(val);
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                
+                SizedBox(height: 10 * scaleFactor),
 
-              // Table Content
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Table(
+                // Table Content dengan resize handles
+                Table(
                   border: TableBorder.all(
-                    color: isSelected ?  Colors.black : Colors.grey.shade300,
+                    color: isSelected ? Colors.black : Colors.grey.shade300,
                     width: isSelected ? 1.5 : 1,
                   ),
-                  defaultColumnWidth: const FixedColumnWidth(150),
+                  columnWidths: Map.fromIterable(
+                    List.generate(table.columns, (i) => i),
+                    key: (i) => i,
+                    value: (i) => FixedColumnWidth(table.columnWidths[i]),
+                  ),
                   children: List.generate(table.rows, (rowIndex) {
                     return TableRow(
                       decoration: BoxDecoration(
-                        color: rowIndex == 0 ?  Colors.white : Colors.white,
+                        color: Colors.white,
                       ),
                       children: List.generate(table.columns, (colIndex) {
                         return Container(
-                          constraints: const BoxConstraints(minHeight: 45),
+                          height: table.rowHeights[rowIndex],
                           padding: EdgeInsets.all(8 * scaleFactor),
                           child: Stack(
                             children: [
+                              // Text Field
                               TextField(
                                 controller: table.controllers[rowIndex][colIndex],
                                 decoration: const InputDecoration(
                                   border: InputBorder.none,
                                   isDense: true,
                                   contentPadding: EdgeInsets.zero,
-                                  hintText: 'Enter text',
+                                  hintText: '',
                                 ),
                                 style: TextStyle(
-                                  fontSize: 12 * scaleFactor,
+                                  fontSize: table.fontSize * scaleFactor,
                                   fontWeight: rowIndex == 0 ? FontWeight.bold : FontWeight.normal,
                                 ),
                                 maxLines: null,
                               ),
+                              
+                              // Column Resize Handle (right edge)
+                              if (isSelected)
+                                Positioned(
+                                  right: -4,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: GestureDetector(
+                                    onPanUpdate: (details) {
+                                      _updateColumnWidth(
+                                        colIndex,
+                                        table.columnWidths[colIndex] + details.delta.dx,
+                                      );
+                                    },
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.resizeColumn,
+                                      child: Container(
+                                        width: 8,
+                                        color: Colors.transparent,
+                                        child: Center(
+                                          child: Container(
+                                            width: 2,
+                                            color: const Color(0xffE673B2).withOpacity(0.5),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              
+                              // Row Resize Handle (bottom edge)
+                              if (isSelected)
+                                Positioned(
+                                  bottom: -4,
+                                  left: 0,
+                                  right: 0,
+                                  child: GestureDetector(
+                                    onPanUpdate: (details) {
+                                      _updateRowHeight(
+                                        rowIndex,
+                                        table.rowHeights[rowIndex] + details.delta.dy,
+                                      );
+                                    },
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.resizeRow,
+                                      child: Container(
+                                        height: 8,
+                                        color: Colors.transparent,
+                                        child: Center(
+                                          child: Container(
+                                            height: 2,
+                                            color: const Color(0xffE673B2).withOpacity(0.5),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              
                               // Delete column button (first row only)
                               if (isSelected && rowIndex == 0 && table.columns > 1)
                                 Positioned(
@@ -470,6 +618,7 @@ Widget _buildTableEditor(double scaleFactor) {
                                     ),
                                   ),
                                 ),
+                              
                               // Delete row button (first column only)
                               if (isSelected && colIndex == 0 && table.rows > 1)
                                 Positioned(
@@ -496,12 +645,12 @@ Widget _buildTableEditor(double scaleFactor) {
                     );
                   }),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
-    }),
+        );
+      }),
+    ),
   );
 }
 

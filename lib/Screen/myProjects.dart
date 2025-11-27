@@ -11,7 +11,6 @@ import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:vow_web/main.dart';
-import 'package:phone_form_field/phone_form_field.dart';
 
 class Event extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
@@ -171,7 +170,7 @@ class _EventState extends State<Event> {
                       'My Projects',
                       style: TextStyle(
                         fontSize: 28 * scaleFactor,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.bold,
                         color: Colors.black,
                       ),
                     ),
@@ -469,7 +468,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
   final _projectNameController = TextEditingController();
   final _venueController = TextEditingController();
   final _dateController = TextEditingController();
-  late PhoneController _phoneController;
+  final _phoneController = TextEditingController();
 
   final _clientNameController = TextEditingController();
   final _clientEmailController = TextEditingController();
@@ -478,13 +477,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
   bool _isLoading = false;
   DateTime? _selectedDate;
 
-  @override
-  void initState() {
-    super.initState();
-    _phoneController = PhoneController(
-      initialValue: const PhoneNumber(isoCode: IsoCode.ID, nsn: ''),
-    );
-  }
+  
 
   @override
   void dispose() {
@@ -554,7 +547,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                 : null,
         'client_name': _clientNameController.text.trim(),
         'client_email': _clientEmailController.text.trim(),
-        'client_phone': _phoneController.value.international,
+        'client_phone': _phoneController.text.trim(),
         'linked_client_id': newClientId,
         'owner_id': managerId,
         'created_by': mainClient.auth.currentUser?.id,
@@ -738,20 +731,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                           ),
 
                           _buildLabel("PHONE NUMBER", scaleFactor, isMobile),
-                          PhoneFormField(
-                            controller: _phoneController,
-                            validator: PhoneValidator.compose([
-                              PhoneValidator.required(context),
-                              PhoneValidator.validMobile(context),
-                            ]),
-                            countrySelectorNavigator:
-                                const CountrySelectorNavigator.bottomSheet(),
-                            decoration: _inputDecoration(
-                              scaleFactor,
-                              isMobile,
-                              hint: '812...',
-                            ),
-                          ),
+                          _buildTextField(_phoneController, "+62 |", scaleFactor, isMobile),
                           const SizedBox(height: 20),
                         ],
                       ),

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/main.dart';
+import 'package:vow_web/widgets/header.dart';
 
 class ReportPage extends StatefulWidget {
   const ReportPage({super.key});
@@ -17,6 +16,7 @@ class ReportPage extends StatefulWidget {
 enum DateRangeFilter { days30, months6, year1 }
 
 class _ReportPageState extends State<ReportPage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _isLoading = true;
   final supabase = Supabase.instance.client;
 
@@ -26,6 +26,7 @@ class _ReportPageState extends State<ReportPage> {
   // Data Variables
   int _totalTask = 0;
   int _completedTask = 0;
+  int _onProgressTask = 0;
 
   // Data Grafik Budget per Project
   List<Map<String, dynamic>> _projectBudgetStats = [];
@@ -91,6 +92,7 @@ class _ReportPageState extends State<ReportPage> {
 
         _totalTask = tasks.length;
         _completedTask = tasks.where((t) => t['status'] == 'completed').length;
+        _onProgressTask = tasks.where((t) => t['status'] == 'in_progress').length;
 
         // --- B. TEAM PARTICIPATION LOGIC ---
         // Fetch Team Members
@@ -128,6 +130,7 @@ class _ReportPageState extends State<ReportPage> {
       } else {
         _totalTask = 0;
         _completedTask = 0;
+        _onProgressTask = 0;
         _teamMembers = [];
       }
 
@@ -184,26 +187,29 @@ class _ReportPageState extends State<ReportPage> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
     final scaleFactor = isMobile ? 1.0 : 0.9;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: Colors.white, // Background Putih Polos
       body:
           _isLoading
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
-                padding: EdgeInsets.all(isMobile ? 16 : 30),
+                padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // HEADER ROW (Title + Filter)
+                    Header(scaffoldKey: _scaffoldKey),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           "Analytics Report",
-                          style: GoogleFonts.montserrat(
-                            fontSize: 24 * scaleFactor,
+                          style: TextStyle(
+                            fontSize: isMobile ? 28 : 28 * scaleFactor,
                             fontWeight: FontWeight.bold,
                             color: const Color.fromARGB(255, 0, 0, 0),
                           ),
@@ -231,7 +237,7 @@ class _ReportPageState extends State<ReportPage> {
                         //         Icons.keyboard_arrow_down,
                         //         size: 18,
                         //       ),
-                        //       style: GoogleFonts.montserrat(
+                        //       style: TextStyle(
                         //         fontSize: 12,
                         //         color: Colors.black,
                         //         fontWeight: FontWeight.w600,
@@ -308,8 +314,10 @@ class _ReportPageState extends State<ReportPage> {
   Widget _buildTaskChart(double scale) {
     double donePercent = 0;
     double todoPercent = 0;
+    double onProgressPercent = 0;
     if (_totalTask > 0) {
       donePercent = (_completedTask / _totalTask) * 100;
+      onProgressPercent = (_onProgressTask/_totalTask) *100;
       todoPercent = 100 - donePercent;
     }
 
@@ -321,9 +329,10 @@ class _ReportPageState extends State<ReportPage> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: Color(0x10000000),
+            spreadRadius: 0.3,
+            blurRadius: 5,
+            offset: Offset(1, 4),
           ),
         ],
       ),
@@ -332,7 +341,7 @@ class _ReportPageState extends State<ReportPage> {
         children: [
           Text(
             "Task Performance",
-            style: GoogleFonts.montserrat(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.bold,
               color: const Color.fromARGB(255, 0, 0, 0),
@@ -360,18 +369,31 @@ class _ReportPageState extends State<ReportPage> {
                                   color: const Color(0xffE673B2),
                                   value: donePercent,
                                   title: "${donePercent.toStringAsFixed(0)}%",
-                                  radius: 40,
                                   titleStyle: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
+                                    color: Colors.white,),
+                                  radius: 45,
                                 ),
                                 PieChartSectionData(
-                                  color: const Color(0xffEFF4FB),
+                                  color: const Color(0xffAF9FC1),
+                                  value: onProgressPercent,
+                                  title: "${onProgressPercent.toStringAsFixed(0)}%",
+                                  titleStyle: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,),
+                                  radius: 45,
+                                ),
+                                PieChartSectionData(
+                                  color: const Color(0xffDDC1C1),
                                   value: todoPercent,
-                                  title: "",
-                                  radius: 35,
+                                  title: "${todoPercent.toStringAsFixed(0)}%",
+                                  titleStyle: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,),
+                                  radius: 45,
                                 ),
                               ],
                             ),
@@ -388,8 +410,14 @@ class _ReportPageState extends State<ReportPage> {
                             ),
                             const SizedBox(height: 10),
                             _legendItem(
-                              const Color(0xffEFF4FB),
-                              "Pending",
+                              const Color(0xffAF9FC1),
+                              "On - Progress",
+                              "${_totalTask - _completedTask} Tasks",
+                            ),
+                            const SizedBox(height: 10),
+                            _legendItem(
+                              const Color(0xffDDC1C1),
+                              "To Do",
                               "${_totalTask - _completedTask} Tasks",
                             ),
                           ],
@@ -412,9 +440,10 @@ class _ReportPageState extends State<ReportPage> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: Color(0x10000000),
+            spreadRadius: 0.3,
+            blurRadius: 5,
+            offset: Offset(1, 4),
           ),
         ],
       ),
@@ -426,7 +455,7 @@ class _ReportPageState extends State<ReportPage> {
             children: [
               Text(
                 "Budget vs Actual (Recent Projects)",
-                style: GoogleFonts.montserrat(
+                style: TextStyle(
                   fontSize: 16 * scale,
                   fontWeight: FontWeight.bold,
                   color: const Color.fromARGB(255, 0, 0, 0),
@@ -437,7 +466,7 @@ class _ReportPageState extends State<ReportPage> {
           const SizedBox(height: 5),
           Text(
             "Comparison for the last 3 active projects",
-            style: GoogleFonts.montserrat(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 20),
 
@@ -596,9 +625,10 @@ class _ReportPageState extends State<ReportPage> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: Color(0x10000000),
+            spreadRadius: 0.3,
+            blurRadius: 5,
+            offset: Offset(1, 4),
           ),
         ],
       ),
@@ -607,7 +637,7 @@ class _ReportPageState extends State<ReportPage> {
         children: [
           Text(
             "Event Frequency",
-            style: GoogleFonts.montserrat(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.bold,
               color: const Color.fromARGB(255, 0, 0, 0),
@@ -616,7 +646,7 @@ class _ReportPageState extends State<ReportPage> {
           const SizedBox(height: 5),
           Text(
             "Projects per Month",
-            style: GoogleFonts.montserrat(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 20),
           Expanded(
@@ -691,9 +721,10 @@ class _ReportPageState extends State<ReportPage> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: Color(0x10000000),
+            spreadRadius: 0.3,
+            blurRadius: 5,
+            offset: Offset(1, 4),
           ),
         ],
       ),
@@ -702,7 +733,7 @@ class _ReportPageState extends State<ReportPage> {
         children: [
           Text(
             "Team Participants",
-            style: GoogleFonts.montserrat(
+            style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.bold,
               color: const Color.fromARGB(255, 0, 0, 0),
@@ -716,7 +747,7 @@ class _ReportPageState extends State<ReportPage> {
               child: Center(
                 child: Text(
                   "No team members found.",
-                  style: GoogleFonts.montserrat(color: Colors.grey),
+                  style: TextStyle(color: Colors.grey),
                 ),
               ),
             )
@@ -747,14 +778,14 @@ class _ReportPageState extends State<ReportPage> {
                   ),
                   title: Text(
                     member['name'] ?? 'Unknown',
-                    style: GoogleFonts.montserrat(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
                   ),
                   subtitle: Text(
                     member['role'] ?? 'Staff',
-                    style: GoogleFonts.montserrat(
+                    style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey,
                     ),
@@ -780,7 +811,7 @@ class _ReportPageState extends State<ReportPage> {
                         const SizedBox(width: 5),
                         Text(
                           "${member['event_count']} Events",
-                          style: GoogleFonts.montserrat(
+                          style: TextStyle(
                             fontSize: 11,
                             color: const Color(0xff0095FF),
                             fontWeight: FontWeight.bold,

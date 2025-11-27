@@ -216,7 +216,7 @@ class _DashboardState extends State<Dashboard> {
                                         "Dashboard",
                                         style: TextStyle(
                                           fontSize: 28 * scaleFactor,
-                                          fontWeight: FontWeight.w500,
+                                          fontWeight: FontWeight.bold,
                                           color: Colors.black,
                                         ),
                                       ),
@@ -372,7 +372,7 @@ class _DashboardState extends State<Dashboard> {
                                   final activityList =
                                       recentTasks.take(3).toList();
 
-                                  return ResponsiveRowColumn(
+                                  return IntrinsicHeight(child: ResponsiveRowColumn(
                                     layout:
                                         isMobile
                                             ? ResponsiveRowColumnType.COLUMN
@@ -410,6 +410,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     totalTaskCount.toString(),
+                                                    isClient
                                                   ),
                                                 ),
                                                 ResponsiveRowColumnItem(
@@ -418,6 +419,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     pendingTasks,
+                                                    isClient
                                                   ),
                                                 ),
                                               ],
@@ -445,6 +447,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     overdueCount.toString(),
+                                                    isClient
                                                   ),
                                                 ),
                                                 ResponsiveRowColumnItem(
@@ -453,6 +456,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     dDay,
+                                                    isClient
                                                   ),
                                                 ),
                                                 ResponsiveRowColumnItem(
@@ -460,6 +464,7 @@ class _DashboardState extends State<Dashboard> {
                                                   child: Details(
                                                     scaleFactor,
                                                     isMobile,
+                                                    isClient
                                                   ),
                                                 ),
                                               ],
@@ -498,7 +503,8 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                       ),
                                     ],
-                                  );
+                                  ));
+                                  
                                 },
                               ),
                           const SizedBox(height: 20),
@@ -517,11 +523,11 @@ class _DashboardState extends State<Dashboard> {
 
   // --- WIDGET HELPERS (Sama seperti sebelumnya) ---
 
-  Widget Task(double scale, bool isMobile, String count) {
+  Widget Task(double scale, bool isMobile, String count, bool isClient) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints: !isMobile && isClient? BoxConstraints(minHeight: 300 * effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: const Color(0xff917492),
         borderRadius: BorderRadius.circular(8),
@@ -562,7 +568,7 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Details(double scale, bool isMobile) {
+  Widget Details(double scale, bool isMobile, bool isClient) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return GestureDetector(
       onTap: () {
@@ -582,7 +588,7 @@ class _DashboardState extends State<Dashboard> {
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.all(16 * effectiveScale),
-        constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+        constraints: !isMobile && isClient? BoxConstraints(minHeight: 170* effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
         decoration: BoxDecoration(
           color: const Color(0xffE673B2),
           borderRadius: BorderRadius.circular(8),
@@ -609,11 +615,12 @@ class _DashboardState extends State<Dashboard> {
     double scale,
     bool isMobile,
     List<Map<String, dynamic>> tasks,
+    bool isClient
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints: !isMobile && isClient? BoxConstraints(minHeight: 300 * effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -660,12 +667,12 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Overdue(double scale, bool isMobile, String count) {
+  Widget Overdue(double scale, bool isMobile, String count, bool isClient) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints: !isMobile && isClient? BoxConstraints(minHeight: 170* effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: const Color(0xffDB6978),
         borderRadius: BorderRadius.circular(8),
@@ -706,12 +713,12 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  Widget Dday(double scale, bool isMobile, String dayLeft) {
+  Widget Dday(double scale, bool isMobile, String dayLeft, bool isClient) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints: !isMobile && isClient? BoxConstraints(minHeight: 170* effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: const Color(0xffAF9FC1),
         borderRadius: BorderRadius.circular(8),

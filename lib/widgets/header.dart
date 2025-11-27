@@ -95,23 +95,11 @@ class _HeaderState extends State<Header> {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.only(left: 20, right: 20, top: 24, bottom: 10),
       color: Colors.white,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          // KIRI: Hamburger Menu (Mobile Only)
-          Row(
-            children: [
-              if (isMobile)
-                IconButton(
-                  icon: const Icon(Icons.menu, color: Color(0xffE673B2)),
-                  onPressed:
-                      () => widget.scaffoldKey.currentState?.openDrawer(),
-                ),
-            ],
-          ),
-
           // KANAN: Notifikasi & Profil
           Row(
             children: [

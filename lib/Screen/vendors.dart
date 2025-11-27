@@ -166,7 +166,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                       "Vendors",
                       style: TextStyle(
                         fontSize: isMobile ? 28 : 28 * scaleFactor,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.bold,
                         color: Colors.black,
                       ),
                     ),

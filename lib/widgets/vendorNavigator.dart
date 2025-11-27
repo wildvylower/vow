@@ -4,7 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:date_field/date_field.dart';
 import 'package:intl/intl.dart';
 import 'package:vow_web/Screen/project detail/vendor/vendor.dart';
-import 'package:vow_web/Screen/project detail/vendor/documents.dart';
+import 'package:vow_web/Screen/project detail/vendor/documents.dart'; // Pastikan import ini ada
 import 'package:vow_web/widgets/addButton.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/widgets/searchBar.dart';
@@ -44,7 +44,7 @@ String getFilterText(filterVendor option) {
 class VendorState extends State<Vendornavigator> {
   // State untuk Filter & Search (Pusat Kontrol)
   filterVendor selectedCategory = filterVendor.noFilter;
-  String searchQuery = ""; // Tambahan state Search
+  String searchQuery = "";
 
   int Vendor_index = 0;
 
@@ -57,9 +57,10 @@ class VendorState extends State<Vendornavigator> {
   Widget _buildContent() {
     switch (Vendor_index) {
       case 0:
+        // Tab Documents (UI Google Drive)
         return DocumentsPage(projectId: widget.projectId);
       case 1:
-        // Kirim search query dan filter ke VendorPage
+        // Tab Vendors (List Vendor)
         return VendorPage(
           projectId: widget.projectId,
           searchQuery: searchQuery,
@@ -124,27 +125,29 @@ class VendorState extends State<Vendornavigator> {
               final scaleFactor =
                   isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
-              return SingleChildScrollView(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Navbar
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildNavbarRow(scaleFactor, isMobile),
-                        Divider(
-                          thickness: 3,
-                          height: 0,
-                          color: Color(0xffF799BB),
-                        ),
-                      ],
-                    ),
+              // PERBAIKAN: Hapus SingleChildScrollView agar tidak konflik layout
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Navbar (Fixed Top)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildNavbarRow(scaleFactor, isMobile),
+                      Divider(
+                        thickness: 3,
+                        height: 0,
+                        color: Color(0xffF799BB),
+                      ),
+                    ],
+                  ),
 
+                  // HEADER (Search, Filter, Add)
+                  // Hanya ditampilkan jika di tab "Selected Vendors" (Index 1)
+                  // Tab Documents punya header sendiri di dalam halamannya
+                  if (Vendor_index == 1) ...[
                     SizedBox(height: 20),
-
-                    // HEADER (Search, Filter, Add)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -164,7 +167,6 @@ class VendorState extends State<Vendornavigator> {
                               ),
                               scaleFactor: scaleFactor,
                               width: 500 * scaleFactor,
-                              // UPDATE SEARCH STATE DISINI
                               onChanged: (value) {
                                 setState(() {
                                   searchQuery = value;
@@ -178,11 +180,13 @@ class VendorState extends State<Vendornavigator> {
                         addButton(scaleFactor, isMobile, Vendor_index),
                       ],
                     ),
-
-                    SizedBox(height: 20),
-                    _buildContent(),
                   ],
-                ),
+
+                  SizedBox(height: 20),
+
+                  // Content Area (Expanded agar mengisi sisa layar)
+                  Expanded(child: _buildContent()),
+                ],
               );
             },
           ),
@@ -229,7 +233,7 @@ class VendorState extends State<Vendornavigator> {
       selectedValue: selectedCategory,
       scale: scale,
       isMobile: isMobile,
-      getDisplayText: getFilterText, // Menggunakan helper function di atas
+      getDisplayText: getFilterText,
       options:
           filterVendor.values
               .map((e) => FilterOption(label: e.name, value: e))
@@ -257,8 +261,6 @@ class VendorState extends State<Vendornavigator> {
                   projectId: widget.projectId,
                 ),
           );
-        } else {
-          // Logic add document jika perlu
         }
       },
       scale: effectiveScale,
@@ -267,9 +269,6 @@ class VendorState extends State<Vendornavigator> {
   }
 }
 
-// ... (Sisa class addVendor biarkan sama seperti kode Anda sebelumnya)
-// Pastikan class addVendor tetap ada di file ini atau di file terpisah.
-// Jika di file ini, copy paste saja bagian class addVendor dari kode lama Anda.
 class addVendor extends StatefulWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -334,8 +333,6 @@ class _addVendorState extends State<addVendor> {
 
   @override
   Widget build(BuildContext context) {
-    // Gunakan UI dialog yang Anda kirim sebelumnya
-    // (Saya ringkas sedikit untuk hemat tempat, fungsinya sama)
     final effectiveScale = widget.isMobile ? 1.0 : widget.scaleFactor;
     return Dialog(
       child: Container(

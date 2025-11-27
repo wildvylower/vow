@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-
 // Dropdown options for status
 final List<CustomTableDropDownModel> statusOptions = [
   CustomTableDropDownModel(label: "On-Going"),
@@ -15,7 +14,6 @@ final List<CustomTableDropDownModel> statusOptions = [
 
 late ColumnWidgetModel columnWidgetModel;
 final DateFormat dateFormatter = DateFormat('dd MMM yyyy');
-
 
 // Function to define table columns
 ColumnWidgetModel getColumnList() {
@@ -75,10 +73,7 @@ ColumnWidgetModel getColumnList() {
     backgroundColor: Color(0xffF799BB),
     headerBorder: true,
     headerBorderColor: Colors.black,
-    style: GoogleFonts.montserrat(
-            color: Colors.white,
-            fontSize: 12,
-    )
+    style: GoogleFonts.montserrat(color: Colors.white, fontSize: 12),
   );
 }
 
@@ -166,7 +161,7 @@ List<Map<String, dynamic>> dummyList = [
     "assigned": "Livy",
     "deadline": DateTime(2025, 11, 15),
     "priority": "High",
-    "status": "On-Going"
+    "status": "On-Going",
   },
   {
     "project": "Mobile App",
@@ -174,7 +169,7 @@ List<Map<String, dynamic>> dummyList = [
     "assigned": "Nanda",
     "deadline": DateTime(2025, 11, 20),
     "priority": "Medium",
-    "status": "Done"
+    "status": "Done",
   },
   {
     "project": "Marketing Assets",
@@ -182,7 +177,7 @@ List<Map<String, dynamic>> dummyList = [
     "assigned": "Rafi",
     "deadline": DateTime(2025, 11, 25),
     "priority": "Low",
-    "status": "Cancelled"
+    "status": "Cancelled",
   },
 ];
 
@@ -197,44 +192,29 @@ List<RowWidgetModel> getDummyData() {
       RowWidgetModel(
         rowFieldList: [
           RowFieldWidgetModel(
-             style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 12,
-    ),
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
             columnHeaderModel: columnWidgetModel.columnsList[0],
             value: item['project'],
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
             value: item['task'],
-             style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 12,
-    )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
             value: item['assigned'],
-             style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 12,
-    )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[3],
             value: dateFormatter.format(item['deadline']),
-             style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 12,
-    )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[4],
             value: item['priority'],
-             style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 12,
-    )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
           ),
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
@@ -243,10 +223,7 @@ List<RowWidgetModel> getDummyData() {
               orElse: () => statusOptions[0],
             ),
             dropDownOptionsList: statusOptions,
-             style: GoogleFonts.montserrat(
-            color: Colors.black,
-            fontSize: 12,
-    )
+            style: GoogleFonts.montserrat(color: Colors.black, fontSize: 12),
           ),
         ],
       ),

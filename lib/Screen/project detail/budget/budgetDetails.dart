@@ -760,46 +760,48 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
                     ElevatedButton(
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xffD5D4DF),
+                        backgroundColor: Color(0xffD5D4DF),
+                        padding:
+                            widget.isMobile
+                                ? EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 12,
+                                )
+                                : EdgeInsets.symmetric(
+                                  vertical: 20 * widget.scale,
+                                  horizontal: 16 * widget.scale,
+                                ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(5),
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 20,
-                        ),
-                        elevation: 0,
                       ),
-                      child: Text(
+                      child: const Text(
                         'CANCEL',
-                        style: TextStyle(
-                          color: const Color(0xff5E5757),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12 * widget.scale,
-                        ),
+                        style: TextStyle(color: Color(0xff5E5757)),
                       ),
                     ),
                     SizedBox(width: 10),
                     ElevatedButton(
                       onPressed: _isSaving ? null : _save,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xffE673B2),
+                        backgroundColor: Color(0xffE673B2),
+                        padding:
+                            widget.isMobile
+                                ? EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 12,
+                                )
+                                : EdgeInsets.symmetric(
+                                  vertical: 20 * widget.scale,
+                                  horizontal: 16 * widget.scale,
+                                ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(5),
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 20,
-                        ),
-                        elevation: 0,
                       ),
-                      child: Text(
+                      child: const Text(
                         'SAVE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12 * widget.scale,
-                        ),
+                        style: TextStyle(color: Colors.white),
                       ),
                     ),
                   ],

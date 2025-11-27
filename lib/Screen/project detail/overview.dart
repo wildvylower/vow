@@ -806,6 +806,7 @@ class _clientInfoState extends State<clientInfo> {
                     children: [
                       Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _labelText('Groom Name', scale),
                             _inputText(_groomName, 'Groom Name', scale),
@@ -815,6 +816,7 @@ class _clientInfoState extends State<clientInfo> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _labelText('Bride Name', scale),
                             _inputText(_brideName, 'Bride Name', scale),

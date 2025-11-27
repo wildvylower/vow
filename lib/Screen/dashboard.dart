@@ -29,27 +29,71 @@ class _DashboardState extends State<Dashboard> {
   List<Map<String, dynamic>> projectList = [];
   Map<String, dynamic>? currentProjectData;
 
+  // Variable untuk menyimpan nama user
+  String _userFullName = '';
+
   @override
   void initState() {
     super.initState();
+    _fetchUserProfile(); // 1. Fetch Nama User
     _fetchProjects();
+  }
+
+  // --- FETCH USER PROFILE (NAMA) ---
+  Future<void> _fetchUserProfile() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user != null) {
+        final data =
+            await Supabase.instance.client
+                .from('profiles')
+                .select('full_name')
+                .eq('id', user.id)
+                .maybeSingle();
+
+        if (data != null && mounted) {
+          setState(() {
+            _userFullName = data['full_name'] ?? '';
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Error fetching profile name: $e");
+    }
   }
 
   Future<void> _fetchProjects() async {
     final supabase = Supabase.instance.client;
+    final user = supabase.auth.currentUser;
+
+    if (user == null) return;
+
     try {
-      // A. Ambil ID Manager
-      final managerId = await getActiveManagerId();
-      if (managerId.isEmpty) return;
+      dynamic data;
 
-      // B. Fetch Project List
-      final data = await supabase
-          .from('projects')
-          .select('id, project_name, event_date')
-          .eq('status', 'on_going') // Opsional: Filter hanya yang on going
-          .order('created_at');
+      // --- LOGIKA 1: JIKA YANG LOGIN ADALAH CLIENT ---
+      if (widget.userRole.toLowerCase() == 'client') {
+        // Client hanya melihat project yang dilink ke akun mereka
+        data = await supabase
+            .from('projects')
+            .select('id, project_name, event_date')
+            .eq('linked_client_id', user.id) // <--- KUNCI UTAMA CLIENT
+            .order('created_at');
+      }
+      // --- LOGIKA 2: JIKA MANAJER / TIM INTERNAL ---
+      else {
+        final managerId = await getActiveManagerId();
+        if (managerId.isEmpty) return;
 
-      // C. Ambil Pilihan Terakhir dari Shared Preferences
+        data = await supabase
+            .from('projects')
+            .select('id, project_name, event_date')
+            .eq('owner_id', managerId) // Manager/Tim melihat berdasarkan Owner
+            .eq('status', 'on_going') // Opsional: Hanya project aktif
+            .order('created_at');
+      }
+
+      // --- PROSES DATA (SAMA UNTUK SEMUA) ---
       final prefs = await SharedPreferences.getInstance();
       final lastSelectedId = prefs.getString('last_selected_project_id');
 
@@ -58,23 +102,25 @@ class _DashboardState extends State<Dashboard> {
           projectList = List<Map<String, dynamic>>.from(data);
 
           if (projectList.isNotEmpty) {
-            // LOGIKA PEMILIHAN:
-            // 1. Cek apakah ID yang disimpan ada di list project saat ini
+            // Cek apakah pilihan terakhir masih valid
             bool isLastIdValid = projectList.any(
               (p) => p['id'] == lastSelectedId,
             );
 
             if (isLastIdValid && lastSelectedId != null) {
-              // Jika valid, gunakan yang terakhir dipilih
               dropdownValue = lastSelectedId;
               currentProjectData = projectList.firstWhere(
                 (p) => p['id'] == lastSelectedId,
               );
             } else {
-              // Jika tidak ada save atau tidak valid, pakai yang pertama (Default)
+              // Default ke project pertama
               dropdownValue = projectList[0]['id'];
               currentProjectData = projectList[0];
             }
+          } else {
+            // Jika tidak ada project sama sekali
+            dropdownValue = null;
+            currentProjectData = null;
           }
         });
       }
@@ -83,7 +129,6 @@ class _DashboardState extends State<Dashboard> {
     }
   }
 
-  // Fungsi untuk menyimpan pilihan saat user mengganti dropdown
   Future<void> _onProjectChanged(String? newValue) async {
     if (newValue == null) return;
 
@@ -94,16 +139,13 @@ class _DashboardState extends State<Dashboard> {
       );
     });
 
-    // Simpan ke Shared Preferences
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('last_selected_project_id', newValue);
   }
 
   String _calculateDDay(String? eventDateString) {
     if (eventDateString == null) return '-';
-    final DateTime eventDate = DateTime.parse(
-      eventDateString,
-    ); // Fix variable usage
+    final DateTime eventDate = DateTime.parse(eventDateString);
     final now = DateTime.now();
     final difference = eventDate.difference(now).inDays;
 
@@ -121,14 +163,17 @@ class _DashboardState extends State<Dashboard> {
     final isTablet = ResponsiveBreakpoints.of(context).isTablet;
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
+    // Cek apakah user adalah Client (case insensitive)
+    bool isClient = widget.userRole.toLowerCase() == 'client';
+
     return Scaffold(
-      key: _scaffoldKey, // Pasang Key
+      key: _scaffoldKey,
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Header(scaffoldKey: _scaffoldKey), // Kirim Key ke Header
+            Header(scaffoldKey: _scaffoldKey),
             const SizedBox(height: 20),
 
             Expanded(
@@ -176,8 +221,9 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                       ),
                                       SizedBox(height: 10 * scaleFactor),
+                                      // 2. Tampilkan Nama User dari Profile
                                       Text(
-                                        "Welcome back, ${widget.userRole == 'client' ? 'Client' : 'Manager'}!",
+                                        "Welcome back, ${_userFullName.isNotEmpty ? _userFullName : (isClient ? 'Client' : 'Manager')}!",
                                         style: TextStyle(
                                           fontSize: 16 * scaleFactor,
                                           fontWeight: FontWeight.w500,
@@ -243,8 +289,7 @@ class _DashboardState extends State<Dashboard> {
                                                 ),
                                               );
                                             }).toList(),
-                                        onChanged:
-                                            _onProjectChanged, // Panggil fungsi baru ini
+                                        onChanged: _onProjectChanged,
                                       ),
                                     ),
                                   ),
@@ -272,10 +317,8 @@ class _DashboardState extends State<Dashboard> {
                                   final tasks = snapshot.data!;
                                   final now = DateTime.now();
 
-                                  // 1. Hitung Total Task
+                                  // Statistik Logic
                                   final totalTaskCount = tasks.length;
-
-                                  // 2. Hitung Overdue
                                   final overdueCount =
                                       tasks.where((t) {
                                         if (t['due_date'] == null) return false;
@@ -290,12 +333,11 @@ class _DashboardState extends State<Dashboard> {
                                             );
                                       }).length;
 
-                                  // 3. Hitung D-Day
                                   final dDay = _calculateDDay(
                                     currentProjectData?['event_date'],
                                   );
 
-                                  // 4. List Tugas "Need Attention" (Deadline terdekat yg belum kelar)
+                                  // Attention List (Pending & Due Date terdekat)
                                   final pendingTasks =
                                       tasks
                                           .where(
@@ -312,11 +354,9 @@ class _DashboardState extends State<Dashboard> {
                                           ),
                                         );
                                   final attentionList =
-                                      pendingTasks
-                                          .take(2)
-                                          .toList(); // Ambil 2 teratas
+                                      pendingTasks.take(2).toList();
 
-                                  // 5. Latest Activity (Task update terakhir)
+                                  // Activity List
                                   final recentTasks =
                                       List<Map<String, dynamic>>.from(
                                         tasks,
@@ -332,7 +372,6 @@ class _DashboardState extends State<Dashboard> {
                                   final activityList =
                                       recentTasks.take(3).toList();
 
-                                  // --- MULAI UI ASLI ANDA (Dimasukkan ke dalam builder) ---
                                   return ResponsiveRowColumn(
                                     layout:
                                         isMobile
@@ -350,7 +389,7 @@ class _DashboardState extends State<Dashboard> {
                                         rowFlex: 3,
                                         child: Column(
                                           children: [
-                                            // Row 1: Task Card + List (Pass data real ke widget)
+                                            // Row 1: Task Card + List
                                             ResponsiveRowColumn(
                                               layout:
                                                   isMobile
@@ -371,7 +410,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     totalTaskCount.toString(),
-                                                  ), // Update param
+                                                  ),
                                                 ),
                                                 ResponsiveRowColumnItem(
                                                   rowFlex: 2,
@@ -379,7 +418,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     pendingTasks,
-                                                  ), // Update param
+                                                  ),
                                                 ),
                                               ],
                                             ),
@@ -406,7 +445,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     overdueCount.toString(),
-                                                  ), // Update param
+                                                  ),
                                                 ),
                                                 ResponsiveRowColumnItem(
                                                   rowFlex: 1,
@@ -414,7 +453,7 @@ class _DashboardState extends State<Dashboard> {
                                                     scaleFactor,
                                                     isMobile,
                                                     dDay,
-                                                  ), // Update param
+                                                  ),
                                                 ),
                                                 ResponsiveRowColumnItem(
                                                   rowFlex: 1,
@@ -427,9 +466,10 @@ class _DashboardState extends State<Dashboard> {
                                             ),
                                             SizedBox(height: 8 * scaleFactor),
 
-                                            // Row 3: Timeline Card
-                                            if (widget.userRole ==
-                                                'MANAJEMEN_WO')
+                                            // Row 3: Need Your Attention Card
+                                            // 3. LOGIKA VISIBILITY BARU:
+                                            // Tampilkan jika BUKAN CLIENT (Manager & Team Internal bisa lihat)
+                                            if (!isClient)
                                               ResponsiveRowColumn(
                                                 layout:
                                                     ResponsiveRowColumnType.ROW,
@@ -440,7 +480,7 @@ class _DashboardState extends State<Dashboard> {
                                                       scaleFactor,
                                                       isMobile,
                                                       attentionList,
-                                                    ), // Update param
+                                                    ),
                                                   ),
                                                 ],
                                               ),
@@ -448,14 +488,14 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                       ),
 
-                                      // Right Section
+                                      // Right Section (Latest Activity)
                                       ResponsiveRowColumnItem(
                                         rowFlex: 1,
                                         child: LatestActivity(
                                           scaleFactor,
                                           isMobile,
                                           activityList,
-                                        ), // Update param
+                                        ),
                                       ),
                                     ],
                                   );
@@ -474,6 +514,8 @@ class _DashboardState extends State<Dashboard> {
       ),
     );
   }
+
+  // --- WIDGET HELPERS (Sama seperti sebelumnya) ---
 
   Widget Task(double scale, bool isMobile, String count) {
     final effectiveScale = isMobile ? 1.0 : scale;
@@ -498,7 +540,7 @@ class _DashboardState extends State<Dashboard> {
           ),
           SizedBox(height: 3 * scale),
           Text(
-            count, // Menggunakan parameter count yang baru ditambahkan
+            count,
             style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
@@ -642,7 +684,7 @@ class _DashboardState extends State<Dashboard> {
             ),
           ),
           Text(
-            count, // Menggunakan parameter count
+            count,
             style: TextStyle(
               fontSize: 32 * scale,
               fontWeight: FontWeight.bold,
@@ -687,12 +729,9 @@ class _DashboardState extends State<Dashboard> {
           ),
           SizedBox(height: 3 * scale),
           Text(
-            dayLeft, // Menggunakan parameter dayLeft
+            dayLeft,
             style: TextStyle(
-              fontSize:
-                  dayLeft.length > 3
-                      ? 20 * scale
-                      : 32 * scale, // Adjust font size
+              fontSize: dayLeft.length > 3 ? 20 * scale : 32 * scale,
               fontWeight: FontWeight.bold,
               color: Colors.white,
             ),
@@ -712,7 +751,6 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  // 6. Update Widget Attention (Terima List tasks)
   Widget Attention(
     double scale,
     bool isMobile,
@@ -779,7 +817,6 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  // 7. Update Widget LatestActivity (Terima List activities)
   Widget LatestActivity(
     double scale,
     bool isMobile,

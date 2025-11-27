@@ -44,7 +44,11 @@ class _SidebarState extends State<Sidebar> {
       // Kita sembunyikan Report & Settings yang sensitif
       return _allNavItems
           .where(
-            (item) => item['title'] != 'Report' && item['title'] != 'Settings',
+            (item) =>
+                item['title'] != 'Report' &&
+                item['title'] != 'Settings' &&
+                item['title'] != 'Vendors' &&
+                item['title'] != 'My Projects',
           )
           .toList();
     }
@@ -60,14 +64,6 @@ class _SidebarState extends State<Sidebar> {
       }
     });
   }
-
-  // Fungsi untuk kembali ke menu normal
-  // void backToMenu(int index) {
-  //   setState(() {
-  //     _customScreen = null;
-  //     active_index = index;
-  //   });
-  // }
 
   // Mendapatkan screen berdasarkan index
   Widget _getScreen() {
@@ -88,9 +84,9 @@ class _SidebarState extends State<Sidebar> {
       case 3:
         return const VendorsScreen();
       case 4:
-        return const ReportPage(); // <--- (Halaman Report)
+        return const ReportPage();
       case 5:
-        return const SettingsScreen(); // <--- (Halaman Settings)
+        return const SettingsScreen();
       default:
         return Dashboard(
           onNavigate: navigateToScreen,
@@ -174,14 +170,6 @@ class _SidebarState extends State<Sidebar> {
                       radius: isMobile ? 16 : (isTablet ? 16 : 18),
                       backgroundImage: const AssetImage('images/profile.jpg'),
                     ),
-                    if (widget.userRole == 'client')
-                      const Padding(
-                        padding: EdgeInsets.only(left: 8.0),
-                        child: Text(
-                          "(Client)",
-                          style: TextStyle(fontSize: 12, color: Colors.white),
-                        ),
-                      ),
                   ],
                 ),
               ),

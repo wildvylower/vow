@@ -3,7 +3,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
-import 'package:google_fonts/google_fonts.dart'; // TAMBAHAN: Import ini wajib untuk GoogleFonts
+import 'package:google_fonts/google_fonts.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/main.dart';
@@ -35,22 +35,51 @@ class _ProgressState extends State<Progress> {
     _fetchTasks();
   }
 
+  // --- LOGIKA UTAMA: FETCH DATA SESUAI ROLE ---
   Future<void> _fetchTasks() async {
     try {
       setState(() => _isLoading = true);
 
-      final managerId = await getActiveManagerId();
-      if (managerId.isEmpty) {
-        setState(() => _isLoading = false);
-        return;
-      }
+      final user = _supabase.auth.currentUser;
+      if (user == null) return;
 
-      // 1. Ambil Project IDs
-      final projectsData = await _supabase
-          .from('projects')
-          .select('id, project_name')
-          .eq('created_by', managerId)
-          .eq('status', 'on_going');
+      // 1. Cek Role User
+      final userProfile =
+          await _supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+
+      final String userRole = userProfile?['role'] ?? '';
+
+      List<dynamic> projectsData = [];
+
+      // 2. Ambil Daftar Project Berdasarkan Role
+      if (userRole == 'client') {
+        // A. JIKA CLIENT: Hanya ambil project miliknya sendiri
+        projectsData = await _supabase
+            .from('projects')
+            .select('id, project_name')
+            .eq('linked_client_id', user.id)
+            .eq('status', 'on_going');
+      } else {
+        // B. JIKA MANAGER/TIM: Ambil semua project milik Manager
+        final managerId = await getActiveManagerId();
+        if (managerId.isEmpty) {
+          setState(() => _isLoading = false);
+          return;
+        }
+
+        projectsData = await _supabase
+            .from('projects')
+            .select('id, project_name')
+            .eq(
+              'owner_id',
+              managerId,
+            ) // Gunakan owner_id (konsisten dengan myProjects)
+            .eq('status', 'on_going');
+      }
 
       if (projectsData.isEmpty) {
         setState(() {
@@ -61,13 +90,14 @@ class _ProgressState extends State<Progress> {
         return;
       }
 
-      final projectIds = (projectsData as List).map((e) => e['id']).toList();
+      // 3. Mapping Data Project
+      final projectIds = projectsData.map((e) => e['id']).toList();
       final Map<String, String> projectNameMap = {
         for (var p in projectsData)
           p['id'].toString(): p['project_name'].toString(),
       };
 
-      // 2. Ambil Tasks
+      // 4. Ambil Tasks berdasarkan List Project ID
       final tasksData = await _supabase
           .from('tasks')
           .select()
@@ -82,14 +112,16 @@ class _ProgressState extends State<Progress> {
         formattedTasks.add(t);
       }
 
-      setState(() {
-        _allTasks = formattedTasks;
-        _applyFilter();
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _allTasks = formattedTasks;
+          _applyFilter(); // Filter & Search akan berjalan pada data ini
+          _isLoading = false;
+        });
+      }
     } catch (e) {
       debugPrint("Error fetching tasks: $e");
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -102,6 +134,8 @@ class _ProgressState extends State<Progress> {
             final title = (task['title'] ?? '').toString().toLowerCase();
             final project =
                 (task['project_name'] ?? '').toString().toLowerCase();
+
+            // Search Logic
             final matchesSearch =
                 title.contains(_searchQuery.toLowerCase()) ||
                 project.contains(_searchQuery.toLowerCase());
@@ -110,6 +144,7 @@ class _ProgressState extends State<Progress> {
 
             if (selectedSort == filterOptions.all) return true;
 
+            // Status Logic
             final status = (task['status'] ?? '').toString().toLowerCase();
             final isCompleted = status == 'completed';
             final isTodo = status == 'to do' || status == 'todo';
@@ -120,13 +155,13 @@ class _ProgressState extends State<Progress> {
 
             final dueDateStr = task['due_date'];
             bool isOverdue = false;
-            if (dueDateStr != null) {
+            if (dueDateStr != null && !isCompleted) {
               final due = DateTime.parse(dueDateStr);
-              isOverdue =
-                  !isCompleted &&
-                  due.isBefore(now.subtract(const Duration(days: 1)));
+              // Overdue jika deadline < hari ini (kemarin)
+              isOverdue = due.isBefore(now.subtract(const Duration(days: 1)));
             }
 
+            // Status Filter Mapping
             if (selectedSort == filterOptions.completed) return isCompleted;
             if (selectedSort == filterOptions.todo) return isTodo;
             if (selectedSort == filterOptions.inProgress) return isInProgress;
@@ -286,12 +321,6 @@ class _ProgressState extends State<Progress> {
   }
 
   Widget _buildTaskTable(double scale) {
-    // Definisi Lebar Kolom Proporsional (Total base width ~1000)
-    // Project: 35% -> 350
-    // Task: 40% -> 400
-    // Deadline: 15% -> 150
-    // Status: 10% -> 100
-
     List<ColumnHeaderModel> columnList = [
       ColumnHeaderModel(
         id: 1,
@@ -299,7 +328,7 @@ class _ProgressState extends State<Progress> {
         label: "Project",
         orderNumber: 1,
         columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 40, // 35%
+        fixedWidth: 40,
       ),
       ColumnHeaderModel(
         id: 2,
@@ -307,7 +336,7 @@ class _ProgressState extends State<Progress> {
         label: "Task",
         orderNumber: 2,
         columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 55, // 40% (Lebih lebar agar teks wrap aman)
+        fixedWidth: 55,
       ),
       ColumnHeaderModel(
         id: 3,
@@ -315,7 +344,7 @@ class _ProgressState extends State<Progress> {
         label: "Deadline",
         orderNumber: 3,
         columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 25, // 15%
+        fixedWidth: 25,
       ),
       ColumnHeaderModel(
         id: 4,
@@ -323,7 +352,7 @@ class _ProgressState extends State<Progress> {
         label: "Status",
         orderNumber: 4,
         columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 22, // 10%
+        fixedWidth: 22,
       ),
     ];
 
@@ -341,7 +370,6 @@ class _ProgressState extends State<Progress> {
 
     List<RowWidgetModel> rows =
         _filteredTasks.map((task) {
-          // Normalisasi Status
           String rawStatus =
               (task['status'] ?? 'todo').toString().toLowerCase();
           String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
@@ -365,7 +393,7 @@ class _ProgressState extends State<Progress> {
                 ),
               ),
 
-              // 2. Task Name (Otomatis wrap jika panjang)
+              // 2. Task Name
               RowFieldWidgetModel(
                 columnHeaderModel: columnList[1],
                 value: task['title'] ?? 'Untitled',
@@ -385,15 +413,12 @@ class _ProgressState extends State<Progress> {
                 ),
               ),
 
-              // 4. Status (Teks Berwarna)
+              // 4. Status
               RowFieldWidgetModel(
                 columnHeaderModel: columnList[3],
                 value: displayStatus,
                 style: GoogleFonts.montserrat(
-                  color: _getStatusColor(
-                    rawStatus,
-                    task['due_date'],
-                  ), // Warna teks dinamis
+                  color: _getStatusColor(rawStatus, task['due_date']),
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                 ),
@@ -401,6 +426,19 @@ class _ProgressState extends State<Progress> {
             ],
           );
         }).toList();
+
+    if (rows.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: const Color(0xffA0A0A0), width: 1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Center(child: Text("No tasks found matching filter")),
+      );
+    }
 
     return Container(
       width: double.infinity,
@@ -425,20 +463,13 @@ class _ProgressState extends State<Progress> {
     );
   }
 
-  // Logic Warna Teks Status
   Color _getStatusColor(String rawStatus, String? dueDateStr) {
-    if (rawStatus == 'completed') return Colors.green;
-    if (rawStatus == 'overdue') return Colors.red;
-    if (rawStatus.contains('progress')) return Colors.blue;
-
-    // Cek Tanggal Lewat (Overdue implisit)
     if (dueDateStr != null && rawStatus != 'completed') {
       final due = DateTime.parse(dueDateStr);
       if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-        return Colors.red;
+        return const Color(0xffA40000); // Merah Tua jika Overdue
       }
     }
-
-    return Colors.grey; // Todo
+    return Colors.black;
   }
 }

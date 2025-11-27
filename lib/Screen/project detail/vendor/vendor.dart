@@ -113,7 +113,7 @@ class _VendorPageState extends State<VendorPage> {
                   padding: const EdgeInsets.all(20.0),
                   child: Text(
                     "No vendors match your search.",
-                    style: GoogleFonts.montserrat(color: Colors.grey),
+                    style: TextStyle(color: Colors.grey),
                   ),
                 ),
               );
@@ -174,10 +174,7 @@ class _VendorPageState extends State<VendorPage> {
         children: [
           const Icon(FontAwesomeIcons.boxOpen, size: 50, color: Colors.grey),
           const SizedBox(height: 10),
-          Text(
-            "No vendors added yet.",
-            style: GoogleFonts.montserrat(color: Colors.grey),
-          ),
+          Text("No vendors added yet.", style: TextStyle(color: Colors.grey)),
         ],
       ),
     );
@@ -232,30 +229,35 @@ class VendorGridItem extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      vendorData['name'] ?? 'Unknown',
-                      style: GoogleFonts.montserrat(
-                        fontSize: 16 * scale,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF333333),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      vendorData['category'] ?? '-',
-                      style: TextStyle(
-                        fontSize: 12 * scale,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  vendorData['name'] ?? 'Unknown',
+                  style: TextStyle(
+                    fontSize: 16 * scale,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              Container(
+                margin: EdgeInsets.symmetric(horizontal: 10 * scale),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8 * scale,
+                  vertical: 4 * scale,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xffE673B2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  vendorData['category'] ?? '-',
+                  style: TextStyle(fontSize: 12 * scale, color: Colors.white),
+                ),
+              ),
+
               PopupMenuButton(
+                color: Colors.white,
                 icon: FaIcon(FontAwesomeIcons.ellipsis, size: 14 * scale),
                 itemBuilder:
                     (ctx) => [
@@ -264,7 +266,7 @@ class VendorGridItem extends StatelessWidget {
                         onTap: onDelete,
                         child: const Text(
                           "Remove",
-                          style: TextStyle(color: Colors.red),
+                          style: TextStyle(color: Colors.black),
                         ),
                       ),
                     ],
@@ -289,9 +291,9 @@ class VendorGridItem extends StatelessWidget {
                 ),
               ),
               SizedBox(width: 20 * scale),
-              const FaIcon(
+              FaIcon(
                 FontAwesomeIcons.envelope,
-                size: 24,
+                size: 24 * scale,
                 color: Colors.blue,
               ),
             ],
@@ -312,19 +314,19 @@ class VendorGridItem extends StatelessWidget {
       child: RichText(
         text: TextSpan(
           style: GoogleFonts.montserrat(
-            fontSize: 12 * scale,
-            color: const Color(0xFF666666),
+            fontSize: 14 * scale,
+            color: Colors.black,
           ),
           children: [
             TextSpan(
               text: "$label: ",
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
             ),
             TextSpan(
               text: value ?? '-',
               style:
                   isItalic
-                      ? const TextStyle(fontStyle: FontStyle.italic)
+                      ? GoogleFonts.montserrat(fontStyle: FontStyle.italic)
                       : null,
             ),
           ],

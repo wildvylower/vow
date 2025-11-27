@@ -9,74 +9,109 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:gap/gap.dart';
 import 'package:vow_web/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class Dashboard extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
-  final String userRole; // UPDATE: Terima parameter User Role
+  final String userRole;
 
-  const Dashboard({
-    super.key,
-    this.onNavigate,
-    this.userRole = 'MANAJEMEN_WO', // Default value
-  });
+  const Dashboard({super.key, this.onNavigate, this.userRole = 'MANAJEMEN_WO'});
 
   @override
   State<Dashboard> createState() => _DashboardState();
 }
 
 class _DashboardState extends State<Dashboard> {
-  String? dropdownValue;
-  List<Map<String, dynamic>> projectList = []; // Data project asli
+  // Key untuk Header
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  String? dropdownValue;
+  List<Map<String, dynamic>> projectList = [];
   Map<String, dynamic>? currentProjectData;
 
   @override
   void initState() {
     super.initState();
-    _fetchProjects(); // Ambil data project saat init
+    _fetchProjects();
   }
 
-  // Fungsi mengambil data project sesuai Role
   Future<void> _fetchProjects() async {
     final supabase = Supabase.instance.client;
     try {
-      // 1. Ambil ID Manager aktif menggunakan fungsi dari main.dart
+      // A. Ambil ID Manager
       final managerId = await getActiveManagerId();
+      if (managerId.isEmpty) return;
 
-      if (managerId.isEmpty) return; // Stop jika tidak ada ID valid
-
-      // 2. Fetch project milik manager tersebut
+      // B. Fetch Project List
       final data = await supabase
           .from('projects')
-          .select('id, project_name, event_date') // <--- Wajib ada event_date
+          .select('id, project_name, event_date')
+          .eq('status', 'on_going') // Opsional: Filter hanya yang on going
           .order('created_at');
+
+      // C. Ambil Pilihan Terakhir dari Shared Preferences
+      final prefs = await SharedPreferences.getInstance();
+      final lastSelectedId = prefs.getString('last_selected_project_id');
 
       if (mounted) {
         setState(() {
           projectList = List<Map<String, dynamic>>.from(data);
-          if (projectList.isNotEmpty && dropdownValue == null) {
-            dropdownValue = projectList[0]['id'];
-            // Simpan data project pertama ke currentProjectData
-            currentProjectData = projectList[0];
+
+          if (projectList.isNotEmpty) {
+            // LOGIKA PEMILIHAN:
+            // 1. Cek apakah ID yang disimpan ada di list project saat ini
+            bool isLastIdValid = projectList.any(
+              (p) => p['id'] == lastSelectedId,
+            );
+
+            if (isLastIdValid && lastSelectedId != null) {
+              // Jika valid, gunakan yang terakhir dipilih
+              dropdownValue = lastSelectedId;
+              currentProjectData = projectList.firstWhere(
+                (p) => p['id'] == lastSelectedId,
+              );
+            } else {
+              // Jika tidak ada save atau tidak valid, pakai yang pertama (Default)
+              dropdownValue = projectList[0]['id'];
+              currentProjectData = projectList[0];
+            }
           }
         });
       }
     } catch (e) {
-      print("Error fetching projects: $e");
+      debugPrint("Error fetching projects: $e");
     }
+  }
+
+  // Fungsi untuk menyimpan pilihan saat user mengganti dropdown
+  Future<void> _onProjectChanged(String? newValue) async {
+    if (newValue == null) return;
+
+    setState(() {
+      dropdownValue = newValue;
+      currentProjectData = projectList.firstWhere(
+        (element) => element['id'] == newValue,
+      );
+    });
+
+    // Simpan ke Shared Preferences
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('last_selected_project_id', newValue);
   }
 
   String _calculateDDay(String? eventDateString) {
     if (eventDateString == null) return '-';
     final DateTime eventDate = DateTime.parse(
-      currentProjectData?['event_date'],
-    );
+      eventDateString,
+    ); // Fix variable usage
     final now = DateTime.now();
     final difference = eventDate.difference(now).inDays;
+
     if (difference < 0)
       return 'Done';
     else if (difference == 0)
       return 'Today';
+
     return "$difference Days";
   }
 
@@ -87,12 +122,13 @@ class _DashboardState extends State<Dashboard> {
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
+      key: _scaffoldKey, // Pasang Key
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Header(),
+            Header(scaffoldKey: _scaffoldKey), // Kirim Key ke Header
             const SizedBox(height: 20),
 
             Expanded(
@@ -125,7 +161,7 @@ class _DashboardState extends State<Dashboard> {
                             children: [
                               ResponsiveRowColumnItem(
                                 rowFlex: 1,
-                                child: Container(
+                                child: SizedBox(
                                   width: double.infinity,
                                   child: Column(
                                     crossAxisAlignment:
@@ -153,7 +189,7 @@ class _DashboardState extends State<Dashboard> {
                                 ),
                               ),
                               ResponsiveRowColumnItem(
-                                child: Container(
+                                child: SizedBox(
                                   width: isMobile ? mobileContainerWidth : 250,
                                   height: 45 * scaleFactor,
                                   child: InputDecorator(
@@ -195,7 +231,6 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                         elevation: 2,
                                         dropdownColor: Colors.white,
-                                        // ITEM DROPDOWN DARI DATABASE
                                         items:
                                             projectList.map<
                                               DropdownMenuItem<String>
@@ -208,17 +243,8 @@ class _DashboardState extends State<Dashboard> {
                                                 ),
                                               );
                                             }).toList(),
-                                        onChanged: (value) {
-                                          setState(() {
-                                            dropdownValue = value;
-                                            // Cari data lengkap project berdasarkan ID yang dipilih
-                                            currentProjectData = projectList
-                                                .firstWhere(
-                                                  (element) =>
-                                                      element['id'] == value,
-                                                );
-                                          });
-                                        },
+                                        onChanged:
+                                            _onProjectChanged, // Panggil fungsi baru ini
                                       ),
                                     ),
                                   ),
@@ -500,7 +526,10 @@ class _DashboardState extends State<Dashboard> {
       onTap: () {
         if (dropdownValue != null) {
           widget.onNavigate?.call(
-            Projectnavigator(selectedEvent: dropdownValue!, onNavigate: widget.onNavigate,),
+            Projectnavigator(
+              selectedEvent: dropdownValue!,
+              onNavigate: widget.onNavigate,
+            ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(

@@ -1,254 +1,209 @@
-//nanti ini diganti sama database ya
-
 import 'package:flutter/material.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
-// Currency formatter for Rupiah
-final currencyFormatter = NumberFormat.currency(
-  locale: 'id_ID',
-  symbol: 'Rp ',
-  decimalDigits: 0,
-);
+// Dropdown options for status (Sama seperti Budget)
+final List<CustomTableDropDownModel> invoiceStatusOptions = [
+  CustomTableDropDownModel(label: "DP"),
+  CustomTableDropDownModel(label: "Paid"),
+  CustomTableDropDownModel(label: "Pending"),
+];
 
-
-// Function to define table columns
-ColumnWidgetModel getColumnList(double effectiveScale) {
+// Definisi Kolom Invoice
+ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
   List<ColumnHeaderModel> columnList = [
     ColumnHeaderModel(
       id: 1,
-      slug: "invoiceNumber",
-      label: "Invoice Number",
+      slug: "number",
+      label: "Invoice No.",
       orderNumber: 1,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: 25,
     ),
     ColumnHeaderModel(
       id: 2,
-      slug: "recipient",
-      label: "Recipient",
+      slug: "issue",
+      label: "Issue Date",
       orderNumber: 2,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: 25,
     ),
     ColumnHeaderModel(
       id: 3,
-      slug: "issued",
-      label: "Date Issued",
+      slug: "due",
+      label: "Due Date",
       orderNumber: 3,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: 25,
     ),
     ColumnHeaderModel(
       id: 4,
-      slug: "dueDate",
-      label: "Due Date",
+      slug: "amount",
+      label: "Amount",
       orderNumber: 4,
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: 30,
     ),
     ColumnHeaderModel(
       id: 5,
-      slug: "total",
-      label: "total Bill",
+      slug: "status",
+      label: "Status",
       orderNumber: 5,
-      columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      columnType: RowFieldWidgetType.dropdown,
+      fixedWidth: 25,
     ),
-    
     ColumnHeaderModel(
-      slug: "more", 
-      label: '',
+      slug: "action",
+      label: 'Actions', // Actions
       orderNumber: 6,
       columnType: RowFieldWidgetType.customWidget,
-      fixedWidth: 20
-    )
+      fixedWidth: 20,
+    ),
   ];
 
   return ColumnWidgetModel(
     columnsList: columnList,
-    backgroundColor: Color(0xffF799BB),
+    backgroundColor: const Color(0xffF799BB), // Warna Header Pink Vow
     headerBorder: true,
     headerBorderColor: Colors.black,
-    style: GoogleFonts.montserrat(
-      color: Colors.white,
-      fontSize: 12,
-    )
+    style: GoogleFonts.montserrat(color: Colors.white, fontSize: 12),
   );
 }
 
-List<Map<String, dynamic>> dummyList = [
-  {
-    "invoiceNumber": "INV-001",
-    "recipient": "John Doe",
-    "issued": "2023-01-15",
-    "dueDate": "2023-02-15",
-    "total": "5000000",
-  },
+// Fungsi Helper Status (Copied from Budget)
+CustomTableDropDownModel getInvoiceStatusModel(dynamic status) {
+  String statusStr = (status ?? 'pending').toString().toLowerCase();
+  if (statusStr == 'dp') return invoiceStatusOptions[0];
+  if (statusStr == 'paid') return invoiceStatusOptions[1];
+  return invoiceStatusOptions[2]; // Pending
+}
 
-  {
-    "invoiceNumber": "INV-001",
-    "recipient": "John Doe",
-    "issued": "2023-01-15",
-    "dueDate": "2023-02-15",
-    "total": "5000000",
-  },
-
-  
- 
-];
-
-
-
-
-  
-
-List<RowWidgetModel> getinvoiceTableData({
+// Generator Data Tabel
+List<RowWidgetModel> getInvoiceTableData({
   required BuildContext context,
   required double effectiveScale,
+  required List<Map<String, dynamic>> invoiceData,
   Function(Map<String, dynamic>)? onEdit,
-  Function(Map<String, dynamic>)? onDuplicate,
+  Function(Map<String, dynamic>)? onGeneratePdf, // Action Baru
   Function(Map<String, dynamic>)? onDelete,
+  Function(Map<String, dynamic> item, String newStatus)? onStatusChange,
 }) {
-  final columnWidgetModel = getColumnList(effectiveScale);
-
+  final columnModel = getInvoiceColumnList(effectiveScale);
   List<RowWidgetModel> rows = [];
 
-  for (var item in dummyList) {
+  for (var item in invoiceData) {
+    final selectedStatus = getInvoiceStatusModel(item['status']);
 
     rows.add(
       RowWidgetModel(
         rowFieldList: [
-          // Item Name
+          // 1. Invoice Number
+          RowFieldWidgetModel(
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+              fontWeight: FontWeight.bold,
+            ),
+            columnHeaderModel: columnModel.columnsList[0],
+            value: item['invoice_number'],
+          ),
+          // 2. Issue Date
           RowFieldWidgetModel(
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
-            columnHeaderModel: columnWidgetModel.columnsList[0],
-            value: item['invoiceNumber'],
+            columnHeaderModel: columnModel.columnsList[1],
+            value: item['issue_date'],
           ),
-          // Category
+          // 3. Due Date
           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[1],
-            value: item['recipient'],
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
-            )
+            ),
+            columnHeaderModel: columnModel.columnsList[2],
+            value: item['due_date'],
           ),
-           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[2],
-            value: item['issued'],
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
-            )
-          ),
-           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[3],
-            value: item['dueDate'],
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
-            )
-          ),
+          // 4. Amount
           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[4],
-            value: currencyFormatter.format(int.parse(item['total'])),
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
-            )
+            ),
+            columnHeaderModel: columnModel.columnsList[3],
+            value: item['amount'],
           ),
-          
-          // More actions
+          // 5. Status Dropdown
           RowFieldWidgetModel(
-            columnHeaderModel: columnWidgetModel.columnsList[5], 
-            value: moreButton(
-              item, 
-              context, 
-              effectiveScale,
-              onEdit: onEdit,
-              onDuplicate: onDuplicate,
-              onDelete: onDelete,
-            )
-          )
+            columnHeaderModel: columnModel.columnsList[4],
+            value: selectedStatus,
+            dropDownOptionsList: invoiceStatusOptions,
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
+            ),
+            onDropDownValueChange: (newValue, rowField) {
+              if (newValue != null && newValue is CustomTableDropDownModel) {
+                rowField.value = newValue;
+                if (onStatusChange != null) {
+                  onStatusChange(item, newValue.label);
+                }
+              }
+            },
+          ),
+          // 6. Action Buttons
+          RowFieldWidgetModel(
+            columnHeaderModel: columnModel.columnsList[5],
+            value: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Edit
+                IconButton(
+                  icon: FaIcon(
+                    FontAwesomeIcons.pen,
+                    size: 12 * effectiveScale,
+                    color: Colors.black,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => onEdit?.call(item),
+                ),
+                SizedBox(width: 12 * effectiveScale),
+
+                // Generate PDF (GANTI DUPLICATE)
+                IconButton(
+                  icon: FaIcon(
+                    FontAwesomeIcons.filePdf,
+                    size: 14 * effectiveScale,
+                    color: Colors.redAccent,
+                  ), // Icon PDF Merah
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => onGeneratePdf?.call(item),
+                ),
+
+                SizedBox(width: 12 * effectiveScale),
+
+                // Delete
+                IconButton(
+                  icon: FaIcon(
+                    FontAwesomeIcons.trash,
+                    size: 12 * effectiveScale,
+                    color: const Color(0xffDE6060),
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => onDelete?.call(item),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
-
   return rows;
-}
-
-// More button 
-Widget moreButton(
-  Map<String, dynamic> item, 
-  BuildContext context, 
-  double effectiveScale, {
-  Function(Map<String, dynamic>)? onEdit,
-  Function(Map<String, dynamic>)? onDuplicate,
-  Function(Map<String, dynamic>)? onDelete,
-}) {
-  return Row(
-    mainAxisSize: MainAxisSize.min,
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.pen, 
-          size: 12 * effectiveScale, 
-          color: Colors.black
-        ),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints(),
-        onPressed: () {
-          if (onEdit != null) {
-            onEdit(item);
-          } else {
-            print('Edit item: ${item['item']}');
-          }
-        },
-      ),
-      SizedBox(width: 8 * effectiveScale),
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.copy, 
-          size: 12 * effectiveScale, 
-          color: Colors.black
-        ),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints(),
-        onPressed: () {
-          if (onDuplicate != null) {
-            onDuplicate(item);
-          } else {
-            print('Duplicate item: ${item['item']}');
-          }
-        },
-      ),
-      SizedBox(width: 8 * effectiveScale),
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.trash, 
-          size: 12 * effectiveScale, 
-          color: Color(0xffDE6060)
-        ),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints(),
-        onPressed: () {
-          if (onDelete != null) {
-            onDelete(item);
-          } else {
-            print('Delete item: ${item['item']}');
-          }
-        },
-      ),
-    ],
-  );
 }

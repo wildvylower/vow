@@ -1,17 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
-import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-
-// Dropdown options for status
-final List<CustomTableDropDownModel> statusOptions = [
-  CustomTableDropDownModel(label: "To Do"),
-  CustomTableDropDownModel(label: "In Progress"),
-  CustomTableDropDownModel(label: "Completed"),
-  CustomTableDropDownModel(label: "Overdue"),
-];
 
 late ColumnWidgetModel columnWidgetModel;
 final DateFormat dateFormatter = DateFormat('dd MMM yyyy');
@@ -26,41 +17,52 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: 30,
     ),
+    // --- KOLOM DESKRIPSI (Updated) ---
     ColumnHeaderModel(
       id: 2,
-      slug: "assignedTo",
-      label: "Assigned To",
+      slug: "description",
+      label: "Description",
       orderNumber: 2,
-      columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      columnType: RowFieldWidgetType.customWidget, // Custom agar bisa wrap text
+      fixedWidth: 40,
     ),
+    // ---------------------------------
     ColumnHeaderModel(
       id: 3,
-      slug: "deadline",
-      label: "Deadline",
+      slug: "completedBy",
+      label: "Executed By",
       orderNumber: 3,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: 20,
     ),
     ColumnHeaderModel(
       id: 4,
-      slug: "priority",
-      label: "Priority",
+      slug: "deadline",
+      label: "Deadline",
       orderNumber: 4,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: 20,
     ),
     ColumnHeaderModel(
       id: 5,
+      slug: "priority",
+      label: "Priority",
+      orderNumber: 5,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 20,
+    ),
+    ColumnHeaderModel(
+      id: 6,
       slug: "status",
       label: "Status",
-      orderNumber: 5,
-      columnType: RowFieldWidgetType.dropdown,
+      orderNumber: 6,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 25,
     ),
     ColumnHeaderModel(
       slug: "more",
-      label: '',
-      orderNumber: 6,
+      label: 'Actions',
+      orderNumber: 7,
       columnType: RowFieldWidgetType.customWidget,
       fixedWidth: 20,
     ),
@@ -68,174 +70,205 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
 
   return ColumnWidgetModel(
     columnsList: columnList,
-    backgroundColor: Color(0xffF799BB),
+    backgroundColor: const Color(0xffF799BB),
     headerBorder: true,
     headerBorderColor: Colors.black,
     style: GoogleFonts.montserrat(color: Colors.white, fontSize: 12),
   );
 }
 
-// DATA DUMMY (Default jika data kosong)
-List<Map<String, dynamic>> dummyList = [
-  {
-    "task": "Book Vendor",
-    "assigned":
-        "Sumbul", // Sesuaikan key dengan task.dart ('assigned', bukan 'assignedTo')
-    "deadline": "15 Nov 2025",
-    "priority": "High",
-    "status": "To Do",
-  },
-];
-
-// FUNGSI UTAMA
 List<RowWidgetModel> getTaskTableData({
   required BuildContext context,
   required double effectiveScale,
-  List<Map<String, dynamic>>? taskData, // <--- TAMBAHAN PARAMETER INI
+  required List<Map<String, dynamic>> taskData,
+  required String userRole,
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
   Function(Map<String, dynamic>)? onDelete,
+  Function(Map<String, dynamic>)? onComplete,
 }) {
   final columnWidgetModel = getColumnList(effectiveScale);
   List<RowWidgetModel> rows = [];
 
-  // Gunakan taskData jika ada, jika tidak gunakan dummyList
-  final dataToUse = taskData ?? dummyList;
-
-  for (var item in dataToUse) {
-    // Helper untuk cari status model yang cocok
-    CustomTableDropDownModel selectedStatus = statusOptions.firstWhere(
-      (opt) => opt.label == item['status'],
-      orElse: () => statusOptions[0],
-    );
+  for (var item in taskData) {
+    String deadlineStr = '-';
+    if (item['deadline'] != null) {
+      deadlineStr = item['deadline'];
+    }
 
     rows.add(
       RowWidgetModel(
         rowFieldList: [
-          // Task
+          // 1. Task Name
           RowFieldWidgetModel(
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
+              fontWeight: FontWeight.w600,
             ),
             columnHeaderModel: columnWidgetModel.columnsList[0],
             value: item['task'],
           ),
-          // Assigned To
+          // 2. Description (Tanpa Wrap / Single Line)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
-            value:
-                item['assigned'] ??
-                '-', // Pastikan key sama dengan mapping di task.dart
-            style: GoogleFonts.montserrat(
-              color: Colors.black,
-              fontSize: 12 * effectiveScale,
+            value: Container(
+              // Container membantu membatasi area agar ellipsis bekerja dengan baik
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Text(
+                item['description'] ?? '-',
+                style: GoogleFonts.montserrat(
+                  color: Colors.black87,
+                  fontSize: 11 * effectiveScale,
+                ),
+                maxLines: 1, // Paksa hanya 1 baris
+                overflow:
+                    TextOverflow.ellipsis, // Potong teks dengan tanda '...'
+                softWrap: false, // Matikan wrapping
+              ),
             ),
           ),
-          // Deadline
+          // 3. Executed By
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
-            value: item['deadline'], // Data dari task.dart sudah string format
+            value: item['completed_by'] ?? '-',
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
           ),
-          // Priority
+          // 4. Deadline
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[3],
-            value: item['priority'],
+            value: deadlineStr,
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
           ),
-          // Status Dropdown
+          // 5. Priority
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[4],
-            value: selectedStatus,
-            dropDownOptionsList: statusOptions,
+            value: item['priority'] ?? 'High',
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
-            onDropDownValueChange: (newValue, rowField) {
-              if (newValue != null) {
-                rowField.value = newValue;
-                // TODO: Tambahkan callback onStatusChange jika ingin update status langsung di tabel
-              }
-            },
           ),
-          // More Actions
+          // 6. Status
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
-            value: moreButton(
+            value: item['status'],
+            style: GoogleFonts.montserrat(
+              color: _getStatusColor(item['status']),
+              fontSize: 12 * effectiveScale,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          // 7. Actions
+          RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[6],
+            value: _buildActionButtons(
               item,
-              context,
               effectiveScale,
-              onEdit: onEdit,
-              onDuplicate: onDuplicate,
-              onDelete: onDelete,
+              userRole,
+              onEdit,
+              onDuplicate,
+              onDelete,
+              onComplete,
             ),
           ),
         ],
       ),
     );
   }
-
   return rows;
 }
 
-Widget moreButton(
+Color _getStatusColor(String status) {
+  switch (status) {
+    case 'Completed':
+      return Colors.green;
+    case 'Overdue':
+      return Colors.red;
+    case 'In Progress':
+      return Colors.orange;
+    default:
+      return Colors.black;
+  }
+}
+
+Widget _buildActionButtons(
   Map<String, dynamic> item,
-  BuildContext context,
-  double effectiveScale, {
+  double scale,
+  String userRole,
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
   Function(Map<String, dynamic>)? onDelete,
-}) {
+  Function(Map<String, dynamic>)? onComplete,
+) {
+  bool isManager = userRole == 'MANAJEMEN_WO';
+  bool isCompleted = item['status'] == 'Completed';
+
   return Row(
     mainAxisSize: MainAxisSize.min,
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.pen,
-          size: 12 * effectiveScale,
-          color: Colors.black,
+      if (!isCompleted)
+        IconButton(
+          icon: FaIcon(
+            FontAwesomeIcons.check,
+            size: 14 * scale,
+            color: Colors.green,
+          ),
+          padding: EdgeInsets.zero,
+          tooltip: "Complete Task",
+          constraints: const BoxConstraints(),
+          onPressed: () => onComplete?.call(item),
         ),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints(),
-        onPressed: () {
-          if (onEdit != null) onEdit(item);
-        },
-      ),
-      SizedBox(width: 8 * effectiveScale),
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.copy,
-          size: 12 * effectiveScale,
-          color: Colors.black,
+
+      if (!isCompleted) SizedBox(width: 8 * scale),
+
+      if (isManager)
+        IconButton(
+          icon: FaIcon(
+            FontAwesomeIcons.pen,
+            size: 12 * scale,
+            color: Colors.black,
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => onEdit?.call(item),
         ),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints(),
-        onPressed: () {
-          if (onDuplicate != null) onDuplicate(item);
-        },
-      ),
-      SizedBox(width: 8 * effectiveScale),
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.trash,
-          size: 12 * effectiveScale,
-          color: Color(0xffDE6060),
+
+      if (isManager) SizedBox(width: 8 * scale),
+
+      if (isManager)
+        IconButton(
+          icon: FaIcon(
+            FontAwesomeIcons.copy,
+            size: 12 * scale,
+            color: Colors.black,
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => onDuplicate?.call(item),
         ),
-        padding: EdgeInsets.zero,
-        constraints: BoxConstraints(),
-        onPressed: () {
-          if (onDelete != null) onDelete(item);
-        },
-      ),
+
+      if (isManager) SizedBox(width: 8 * scale),
+
+      if (isManager)
+        IconButton(
+          icon: FaIcon(
+            FontAwesomeIcons.trash,
+            size: 12 * scale,
+            color: const Color(0xffDE6060),
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => onDelete?.call(item),
+        ),
     ],
   );
 }

@@ -18,6 +18,7 @@ class Progress extends StatefulWidget {
 enum filterOptions { all, todo, inProgress, completed, overdue }
 
 class _ProgressState extends State<Progress> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _supabase = Supabase.instance.client;
 
   List<Map<String, dynamic>> _allTasks = [];
@@ -143,6 +144,7 @@ class _ProgressState extends State<Progress> {
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SizedBox(
@@ -157,7 +159,7 @@ class _ProgressState extends State<Progress> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Header(),
+                  Header(scaffoldKey: _scaffoldKey),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
 
                   Padding(

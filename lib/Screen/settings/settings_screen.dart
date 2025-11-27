@@ -80,9 +80,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'My Profile':
         return const MyProfilePage();
       case 'Team Management':
-        return const TeamManagementPage();
+        return const TeamManagement();
       case 'Company Settings':
-        return const CompanySettingsPage();
+        return const CompanySettings();
       default:
         return const MyProfilePage();
     }

@@ -20,6 +20,7 @@ class ReportPage extends StatefulWidget {
 enum TimeRange { last30Days, thisQuarter, thisYear }
 
 class _ReportPageState extends State<ReportPage> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   TimeRange selectedRange = TimeRange.last30Days;
   bool isLoading = true;
 
@@ -202,11 +203,14 @@ class _ReportPageState extends State<ReportPage> {
     final scaleFactor = isMobile ? 1.0 : 1.0;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-            Header(), // Menggunakan widget Header yang sudah ada
+            Header(
+              scaffoldKey: _scaffoldKey,
+            ), // Menggunakan widget Header yang sudah ada
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(

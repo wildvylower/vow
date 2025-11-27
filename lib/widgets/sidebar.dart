@@ -82,9 +82,7 @@ class _SidebarState extends State<Sidebar> {
           userRole: widget.userRole,
         );
       case 1:
-        return Event(
-          onNavigate: navigateToScreen
-        );
+        return Event(onNavigate: navigateToScreen);
       case 2:
         return Progress();
       case 3:

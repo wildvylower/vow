@@ -18,8 +18,11 @@ class Projectnavigator extends StatefulWidget {
   final String? selectedEvent;
   final Function(Widget, {int? menuIndex})? onNavigate;
 
-
-  const Projectnavigator({super.key, required this.selectedEvent, required this.onNavigate});
+  const Projectnavigator({
+    super.key,
+    required this.selectedEvent,
+    required this.onNavigate,
+  });
 
   @override
   State<Projectnavigator> createState() => ProjectState();
@@ -30,6 +33,7 @@ enum menuMore { edit_detail, duplicate, delete }
 enum menuStatus { ongoing, done, canceled }
 
 class ProjectState extends State<Projectnavigator> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   //nanti ini di edit statusnya sesuai database.
   menuStatus? selectedStatus = menuStatus.ongoing;
   int project_index = 0;
@@ -80,13 +84,16 @@ class ProjectState extends State<Projectnavigator> {
           projectId: projectId,
         ); // Nanti Overview juga perlu projectId
       case 1:
-        return Task(); // Nanti Task juga perlu projectId
+        return TaskTab(projectId: projectId); // Nanti Task juga perlu projectId
       case 2:
         return Budgetnavigator(projectId: projectId); // Sudah fix
       case 3:
         return Vendornavigator(projectId: projectId);
-      case 4 : 
-      return GuidebookPreview(projectId:  projectId, onNavigate: widget.onNavigate,);
+      case 4:
+        return GuidebookPreview(
+          projectId: projectId,
+          onNavigate: widget.onNavigate,
+        );
       default:
         return Container();
     }
@@ -137,6 +144,7 @@ class ProjectState extends State<Projectnavigator> {
         }
 
         return Scaffold(
+          key: _scaffoldKey,
           backgroundColor: Colors.white,
           body: SafeArea(
             child: SizedBox(
@@ -151,7 +159,7 @@ class ProjectState extends State<Projectnavigator> {
                     mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Header(),
+                      Header(scaffoldKey: _scaffoldKey),
                       SizedBox(height: 20),
 
                       // Header Project Name (DATA ASLI)

@@ -15,7 +15,7 @@ import 'package:phone_form_field/phone_form_field.dart';
 
 class Event extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
-  const Event({super.key, this.onNavigate,});
+  const Event({super.key, this.onNavigate});
 
   @override
   State<Event> createState() => _EventState();
@@ -24,6 +24,7 @@ class Event extends StatefulWidget {
 enum filterOptions { all, ongoing, done, cancelled }
 
 class _EventState extends State<Event> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   filterOptions selectedSort = filterOptions.all;
   Stream<List<Map<String, dynamic>>>? _projectStream;
 
@@ -53,6 +54,7 @@ class _EventState extends State<Event> {
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
+      key: _scaffoldKey, // 2. Pasang Key
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SizedBox(
@@ -67,7 +69,7 @@ class _EventState extends State<Event> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Header(),
+                  Header(scaffoldKey: _scaffoldKey),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
 
                   // Title
@@ -77,8 +79,8 @@ class _EventState extends State<Event> {
                     ),
                     child: Text(
                       'My Projects',
-                      style: GoogleFonts.montserrat(
-                        fontSize: isMobile ? 28 : 28 * scaleFactor,
+                      style: TextStyle(
+                        fontSize: 28 * scaleFactor,
                         fontWeight: FontWeight.w500,
                         color: Colors.black,
                       ),
@@ -175,7 +177,10 @@ class _EventState extends State<Event> {
                               itemCount: filteredProjects.length,
                               itemBuilder: (context, index) {
                                 final project = filteredProjects[index];
-                                return GridItem(project: project, onNavigate: widget.onNavigate,);
+                                return GridItem(
+                                  project: project,
+                                  onNavigate: widget.onNavigate,
+                                );
                               },
                             ),
                           ),
@@ -267,9 +272,11 @@ class GridItem extends StatelessWidget {
             // NAVIGASI KE DETAIL PROYEK
             // Kita kirim ID Proyek ke ProjectNavigator
             onNavigate?.call(
-            Projectnavigator(selectedEvent: projectId, onNavigate: onNavigate,),
-          );
-            
+              Projectnavigator(
+                selectedEvent: projectId,
+                onNavigate: onNavigate,
+              ),
+            );
           },
           child: Container(
             decoration: BoxDecoration(
@@ -506,7 +513,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
     );
   }
 
-@override
+  @override
   void dispose() {
     // Jangan lupa dispose controller
     _projectNameController.dispose();
@@ -518,6 +525,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
     _clientPasswordController.dispose();
     super.dispose();
   }
+
   bool _isLoading = false;
   DateTime? _selectedDate;
 
@@ -535,7 +543,6 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
       });
     }
   }
-
 
   Future<void> _saveProjectAndClient() async {
     if (!_formKey.currentState!.validate()) return;
@@ -870,16 +877,9 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                                   style: TextStyle(fontWeight: FontWeight.bold),
                                 ),
                       ),
-                 
-              
-                  
-                        ],
-                      ),
-                    ),
-                  
-                
-
-                
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

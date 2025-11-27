@@ -9,16 +9,15 @@ import 'package:intl/intl.dart';
 
 class Budgets extends StatefulWidget {
   final String projectId;
-  final String searchQuery; // Parameter Baru
-  final filterBudget filter; // Parameter Baru
+  final String searchQuery; // Parameter Wajib
+  final filterBudget filter; // Parameter Wajib
 
   const Budgets({
     super.key,
     required this.projectId,
-    required this.searchQuery,
-    required this.filter,
+    required this.searchQuery, // Pastikan ini ada
+    required this.filter, // Pastikan ini ada
   });
-
   @override
   State<Budgets> createState() => BudgetsState();
 }
@@ -157,14 +156,11 @@ class BudgetsState extends State<Budgets> {
       context: context,
       budgetData: data,
       onEdit: (item) {
-        // Gunakan EditBudgets dari budgetNavigator.dart (karena kita hapus dari sini agar tidak duplikat)
-        // TAPI karena class EditBudgets ada di budgetNavigator, kita perlu import atau copy class EditBudgets ke file terpisah agar bisa dipakai 2 file.
-        // KARENA ANDA MINTA EDIT 2 FILE SAJA, saya asumsikan EditBudgets TETAP ADA DI SINI.
-        // JADI SAYA AKAN MENYERTAKAN CLASS EditBudgets DI BAWAH INI.
+        // Panggil Dialog Edit Budget
         showDialog(
           context: context,
           builder:
-              (context) => EditBudgets(
+              (context) => EditBudgetDialog(
                 scale: scale,
                 isMobile: isMobile,
                 budgetItem: {
@@ -239,122 +235,65 @@ class BudgetsState extends State<Budgets> {
   }
 }
 
-// CLASS EDIT BUDGETS (DIPERLUKAN DI SINI UNTUK FUNGSI EDIT)
-class EditBudgets extends StatefulWidget {
+// --- 1. CLASS ADD BUDGET DIALOG ---
+class AddBudgetDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
-  final Map<String, dynamic> budgetItem;
 
-  const EditBudgets({
+  const AddBudgetDialog({
     super.key,
     required this.scale,
     required this.isMobile,
-    required this.budgetItem,
   });
 
   @override
-  State<EditBudgets> createState() => _EditBudgetState();
+  State<AddBudgetDialog> createState() => _AddBudgetDialogState();
 }
 
-class _EditBudgetState extends State<EditBudgets> {
-  late Category _selectedCategory;
-  late budgetStatus _selectedBudgetStatus;
+class _AddBudgetDialogState extends State<AddBudgetDialog> {
+  Category _selectedCategory = Category.others; // Default
+  budgetStatus _selectedBudgetStatus = budgetStatus.pending;
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _itemName;
   late TextEditingController _estimatedCost;
   late TextEditingController _actualCost;
-  bool _isSaving = false;
-  bool get isEditMode => widget.budgetItem['id'] != null;
 
   @override
   void initState() {
     super.initState();
-    _itemName = TextEditingController(text: widget.budgetItem['item_name']);
-    _estimatedCost = TextEditingController(
-      text: widget.budgetItem['estimated_cost'].toString(),
-    );
-    _actualCost = TextEditingController(
-      text: widget.budgetItem['actual_cost'].toString(),
-    );
-
-    final String dbCat =
-        (widget.budgetItem['description'] ?? '').toString().toUpperCase();
-    _selectedCategory = Category.values.firstWhere(
-      (e) => e.name.toUpperCase() == dbCat,
-      orElse: () => Category.others,
-    );
-    final String dbStat =
-        (widget.budgetItem['status'] ?? '').toString().toLowerCase();
-    _selectedBudgetStatus = budgetStatus.values.firstWhere(
-      (e) => e.name.toLowerCase() == dbStat,
-      orElse: () => budgetStatus.pending,
-    );
+    _itemName = TextEditingController();
+    _estimatedCost = TextEditingController(text: '0');
+    _actualCost = TextEditingController(text: '0');
   }
 
-  Future<void> _save() async {
+  @override
+  void dispose() {
+    _itemName.dispose();
+    _estimatedCost.dispose();
+    _actualCost.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isSaving = true);
-    try {
-      final data = {
-        'item_name': _itemName.text,
-        'estimated_cost': double.parse(
-          _estimatedCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
-        ),
-        'actual_cost': double.parse(
-          _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
-        ),
-        'description': getCategoryText(_selectedCategory),
-        'category': getCategoryText(_selectedCategory),
-        'status': _selectedBudgetStatus.name.toLowerCase(),
-      };
 
-      if (isEditMode) {
-        await Supabase.instance.client
-            .from('budgets')
-            .update(data)
-            .eq('id', widget.budgetItem['id']);
-      } else {
-        // Return data ke parent jika mode Add (karena parent punya project_id)
-        Navigator.pop(context, data);
-        return;
-      }
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  // ... (Build method sama seperti sebelumnya, saya persingkat untuk hemat ruang tapi fungsinya sama)
-  Widget _buildLabel(String text, double scale) => Padding(
-    padding: const EdgeInsets.only(bottom: 8.0),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 14 * scale, fontWeight: FontWeight.w500),
-    ),
-  );
-  Widget _buildInput(
-    TextEditingController c,
-    String h,
-    double s, {
-    bool isNumber = false,
-  }) => TextFormField(
-    controller: c,
-    keyboardType: isNumber ? TextInputType.number : TextInputType.text,
-    inputFormatters: isNumber ? [FilteringTextInputFormatter.digitsOnly] : null,
-    decoration: InputDecoration(
-      hintText: h,
-      filled: true,
-      fillColor: const Color(0xffEFE8F3),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
+    final data = {
+      'item_name': _itemName.text,
+      'estimated_cost': double.parse(
+        _estimatedCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
       ),
-    ),
-    validator: (v) => v!.isEmpty ? 'Required' : null,
-  );
+      'actual_cost': double.parse(
+        _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
+      ),
+      // Simpan deskripsi item (bisa kosong atau samakan dengan nama)
+      'description': _itemName.text,
+      // Simpan Kategori ke kolom 'category' dengan format DB (ENUM)
+      'category': getCategoryDBValue(_selectedCategory),
+      'status': _selectedBudgetStatus.name.toLowerCase(),
+    };
+
+    Navigator.pop(context, data);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -363,6 +302,7 @@ class _EditBudgetState extends State<EditBudgets> {
           widget.isMobile
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
       child: Container(
         padding: EdgeInsets.all(20 * widget.scale),
         width: widget.isMobile ? double.infinity : 600 * widget.scale,
@@ -379,7 +319,7 @@ class _EditBudgetState extends State<EditBudgets> {
               children: [
                 Center(
                   child: Text(
-                    isEditMode ? 'Edit Budget' : 'Add Budget',
+                    'Add New Budget',
                     style: TextStyle(
                       fontSize: 16 * widget.scale,
                       fontWeight: FontWeight.w600,
@@ -388,13 +328,49 @@ class _EditBudgetState extends State<EditBudgets> {
                 ),
                 SizedBox(height: 30),
                 _buildLabel('ITEM NAME', widget.scale),
-                _buildInput(_itemName, 'Enter name', widget.scale),
+                TextFormField(
+                  controller: _itemName,
+                  decoration: _inputDeco('Enter item name', widget.scale),
+                  validator: (v) => v!.isEmpty ? 'Required' : null,
+                ),
                 SizedBox(height: 20),
-                _buildLabel('ESTIMATED COST', widget.scale),
-                _buildInput(_estimatedCost, '0', widget.scale, isNumber: true),
-                SizedBox(height: 20),
-                _buildLabel('ACTUAL COST', widget.scale),
-                _buildInput(_actualCost, '0', widget.scale, isNumber: true),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildLabel('ESTIMATED COST', widget.scale),
+                          TextFormField(
+                            controller: _estimatedCost,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _inputDeco('0', widget.scale),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildLabel('ACTUAL COST', widget.scale),
+                          TextFormField(
+                            controller: _actualCost,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _inputDeco('0', widget.scale),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
                 SizedBox(height: 20),
                 Row(
                   children: [
@@ -413,12 +389,15 @@ class _EditBudgetState extends State<EditBudgets> {
                               child: DropdownButton<Category>(
                                 value: _selectedCategory,
                                 isExpanded: true,
+                                // Tampilkan list kategori baru
                                 items:
                                     Category.values
                                         .map(
                                           (c) => DropdownMenuItem(
                                             value: c,
-                                            child: Text(getCategoryText(c)),
+                                            child: Text(
+                                              getCategoryUIText(c),
+                                            ), // Gunakan Text UI yang rapi
                                           ),
                                         )
                                         .toList(),
@@ -476,21 +455,45 @@ class _EditBudgetState extends State<EditBudgets> {
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xffD5D4DF),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        elevation: 0,
                       ),
-                      child: const Text(
+                      child: Text(
                         'CANCEL',
-                        style: TextStyle(color: Color(0xff5E5757)),
+                        style: TextStyle(
+                          color: const Color(0xff5E5757),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * widget.scale,
+                        ),
                       ),
                     ),
                     SizedBox(width: 10),
                     ElevatedButton(
-                      onPressed: _isSaving ? null : _save,
+                      onPressed: _submit,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xffE673B2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        elevation: 0,
                       ),
-                      child: const Text(
+                      child: Text(
                         'SAVE',
-                        style: TextStyle(color: Colors.white),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * widget.scale,
+                        ),
                       ),
                     ),
                   ],
@@ -502,4 +505,339 @@ class _EditBudgetState extends State<EditBudgets> {
       ),
     );
   }
+}
+
+// --- 2. CLASS EDIT BUDGET DIALOG ---
+class EditBudgetDialog extends StatefulWidget {
+  final double scale;
+  final bool isMobile;
+  final Map<String, dynamic> budgetItem;
+
+  const EditBudgetDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.budgetItem,
+  });
+
+  @override
+  State<EditBudgetDialog> createState() => _EditBudgetDialogState();
+}
+
+class _EditBudgetDialogState extends State<EditBudgetDialog> {
+  late Category _selectedCategory;
+  late budgetStatus _selectedBudgetStatus;
+  final _formKey = GlobalKey<FormState>();
+  late TextEditingController _itemName;
+  late TextEditingController _estimatedCost;
+  late TextEditingController _actualCost;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _itemName = TextEditingController(text: widget.budgetItem['item_name']);
+    _estimatedCost = TextEditingController(
+      text: widget.budgetItem['estimated_cost'].toString(),
+    );
+    _actualCost = TextEditingController(
+      text: widget.budgetItem['actual_cost'].toString(),
+    );
+
+    // Logic membaca Kategori dari DB (Mencocokkan string DB ke Enum)
+    String dbCat = (widget.budgetItem['category'] ?? '').toString();
+    // Coba cocokkan dengan getCategoryDBValue
+    try {
+      _selectedCategory = Category.values.firstWhere(
+        (e) => getCategoryDBValue(e) == dbCat,
+        orElse: () => Category.others, // Fallback
+      );
+    } catch (e) {
+      _selectedCategory = Category.others;
+    }
+
+    final String dbStat =
+        (widget.budgetItem['status'] ?? '').toString().toLowerCase();
+    _selectedBudgetStatus = budgetStatus.values.firstWhere(
+      (e) => e.name.toLowerCase() == dbStat,
+      orElse: () => budgetStatus.pending,
+    );
+  }
+
+  @override
+  void dispose() {
+    _itemName.dispose();
+    _estimatedCost.dispose();
+    _actualCost.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+
+    try {
+      final data = {
+        'item_name': _itemName.text,
+        'estimated_cost': double.parse(
+          _estimatedCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        ),
+        'actual_cost': double.parse(
+          _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        ),
+        // Update kolom category
+        'category': getCategoryDBValue(_selectedCategory),
+        'status': _selectedBudgetStatus.name.toLowerCase(),
+      };
+
+      await Supabase.instance.client
+          .from('budgets')
+          .update(data)
+          .eq('id', widget.budgetItem['id']);
+
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(20 * widget.scale),
+        width: widget.isMobile ? double.infinity : 600 * widget.scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Text(
+                    'Edit Budget',
+                    style: TextStyle(
+                      fontSize: 16 * widget.scale,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 30),
+                _buildLabel('ITEM NAME', widget.scale),
+                TextFormField(
+                  controller: _itemName,
+                  decoration: _inputDeco('Enter item name', widget.scale),
+                  validator: (v) => v!.isEmpty ? 'Required' : null,
+                ),
+                SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildLabel('ESTIMATED COST', widget.scale),
+                          TextFormField(
+                            controller: _estimatedCost,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _inputDeco('0', widget.scale),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildLabel('ACTUAL COST', widget.scale),
+                          TextFormField(
+                            controller: _actualCost,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: _inputDeco('0', widget.scale),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildLabel('CATEGORY', widget.scale),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffEFE8F3),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<Category>(
+                                value: _selectedCategory,
+                                isExpanded: true,
+                                items:
+                                    Category.values
+                                        .map(
+                                          (c) => DropdownMenuItem(
+                                            value: c,
+                                            child: Text(getCategoryUIText(c)),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged:
+                                    (v) =>
+                                        setState(() => _selectedCategory = v!),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildLabel('STATUS', widget.scale),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xffEFE8F3),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<budgetStatus>(
+                                value: _selectedBudgetStatus,
+                                isExpanded: true,
+                                items:
+                                    budgetStatus.values
+                                        .map(
+                                          (s) => DropdownMenuItem(
+                                            value: s,
+                                            child: Text(getStatusText(s)),
+                                          ),
+                                        )
+                                        .toList(),
+                                onChanged:
+                                    (v) => setState(
+                                      () => _selectedBudgetStatus = v!,
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 30),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffD5D4DF),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Text(
+                        'CANCEL',
+                        style: TextStyle(
+                          color: const Color(0xff5E5757),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * widget.scale,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: _isSaving ? null : _save,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffE673B2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Text(
+                        'SAVE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * widget.scale,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- HELPER WIDGETS ---
+Widget _buildLabel(String text, double scale) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 14 * scale,
+        fontWeight: FontWeight.w500,
+        color: Colors.black,
+      ),
+    ),
+  );
+}
+
+InputDecoration _inputDeco(String hint, double scale) {
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: TextStyle(fontSize: 14 * scale, color: const Color(0xffCBC5CF)),
+    filled: true,
+    fillColor: const Color(0xffEFE8F3),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide.none,
+    ),
+  );
 }

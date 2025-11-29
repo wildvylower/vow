@@ -1,11 +1,10 @@
-// File: lib/widgets/tableEditor.dart
+// lib/widgets/tableEditor.dart
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-// Sesuaikan dengan path yang benar ke model Anda
 import 'package:vow_web/models/tableGuidebook.dart';
 
-// Extension untuk kompatibilitas firstOrNull (jika versi Dart Anda mendukungnya,
-// jika tidak, gunakan dart:collection, atau cara isNotEmpty ? first : null)
+// Helper extension (jika belum ada di tempat lain)
 extension IterableExtension<T> on Iterable<T> {
   T? get firstOrNull {
     if (isEmpty) return null;
@@ -13,10 +12,15 @@ extension IterableExtension<T> on Iterable<T> {
   }
 }
 
-// Widget Bantuan Kecil untuk tombol Delete di atas Tabel
+// Tombol delete kecil (sama seperti sebelumnya)
 class _DeleteButton extends StatelessWidget {
   final VoidCallback onPressed;
-  const _DeleteButton({required this.onPressed});
+  final double scaleFactor;
+  const _DeleteButton({
+    required this.onPressed,
+    required this.scaleFactor,
+    Key? key,
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -28,9 +32,9 @@ class _DeleteButton extends StatelessWidget {
       child: IconButton(
         icon: const Icon(Icons.close, size: 10, color: Colors.white),
         onPressed: onPressed,
-        padding: EdgeInsets.all(4),
+        padding: EdgeInsets.all(4 * scaleFactor),
         constraints: const BoxConstraints(),
-        tooltip: 'Delete Row/Column',
+        tooltip: 'Delete',
       ),
     );
   }
@@ -49,6 +53,10 @@ class TableEditorWidget extends StatelessWidget {
   final VoidCallback onAddRow;
   final VoidCallback onAddColumn;
   final VoidCallback onDeleteTable;
+  final void Function(double size) onFontSizeChange;
+  final void Function(int colIndex) onDeleteColumn;
+  final void Function(int rowIndex) onDeleteRow;
+  
 
   const TableEditorWidget({
     super.key,
@@ -64,6 +72,9 @@ class TableEditorWidget extends StatelessWidget {
     required this.onAddRow,
     required this.onAddColumn,
     required this.onDeleteTable,
+    required this.onFontSizeChange,
+    required this.onDeleteRow,
+    required this.onDeleteColumn
   });
 
   @override
@@ -76,15 +87,13 @@ class TableEditorWidget extends StatelessWidget {
       child: Column(
         children: List.generate(tables.length, (tableIndex) {
           final table = tables[tableIndex];
-          final isSelected = selectedTableIndex == tableIndex;
-
-          void selectThisTable() {
-            // Panggil onCellTap dengan sel (0,0) untuk memilih tabel di parent state
-            onCellTap(0, 0);
-          }
+          final isSelectedTable = selectedTableIndex == tableIndex;
 
           return GestureDetector(
-            onTap: selectThisTable,
+            onTap: () {
+              // Auto-select (0,0) when clicking table container
+              onCellTap(0, 0);
+            },
             child: Container(
               margin: EdgeInsets.only(bottom: 20 * scaleFactor),
               padding: EdgeInsets.symmetric(vertical: 12 * scaleFactor),
@@ -95,22 +104,17 @@ class TableEditorWidget extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Table Header dengan Actions
-                  if (isSelected)
+                  // === Header Actions ===
+                  if (isSelectedTable)
                     Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12.0 * scaleFactor,
-                      ),
+                      padding: EdgeInsets.symmetric(horizontal: 12.0 * scaleFactor),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Row(
                             children: [
                               IconButton(
-                                icon: const Icon(
-                                  Icons.add_circle_outline,
-                                  size: 18,
-                                ),
+                                icon: const Icon(Icons.add_circle_outline, size: 18),
                                 onPressed: onAddRow,
                                 tooltip: 'Add Row',
                                 color: const Color(0xffE673B2),
@@ -128,10 +132,7 @@ class TableEditorWidget extends StatelessWidget {
                               ),
                               SizedBox(width: 8 * scaleFactor),
                               IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                ),
+                                icon: const Icon(Icons.delete_outline, size: 18),
                                 onPressed: onDeleteTable,
                                 tooltip: 'Delete Table',
                                 color: Colors.red,
@@ -140,214 +141,257 @@ class TableEditorWidget extends StatelessWidget {
                               ),
                             ],
                           ),
-                          // Font Size Control diabaikan di sini
-                          const SizedBox.shrink(),
+                          // Font Size Dropdown
+                          Row(
+                            children: [
+                              Text(
+                                'Font: ',
+                                style: TextStyle(
+                                  fontSize: 12 * scaleFactor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xffF0F0F0),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.grey.shade300),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<double>(
+                                    value: table.fontSize,
+                                    isDense: true,
+                                    icon: const Icon(Icons.arrow_drop_down, size: 16),
+                                    items: [8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0]
+                                        .map((size) => DropdownMenuItem(
+                                              value: size,
+                                              child: Text(
+                                                size.toInt().toString(),
+                                                style: TextStyle(fontSize: 11 * scaleFactor),
+                                              ),
+                                            ))
+                                        .toList(),
+                                    onChanged: (val) {
+                                      if (val != null) onFontSizeChange(val);
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
 
                   SizedBox(height: 10 * scaleFactor),
 
-                  // Table Content
-                  Table(
-                    border: TableBorder.all(
-                      color: isSelected ? Colors.black : Colors.grey.shade300,
-                      width: isSelected ? 1.5 : 1,
-                    ),
-                    columnWidths: Map.fromIterable(
-                      List.generate(table.columns, (i) => i),
-                      key: (i) => i,
-                      value: (i) => FixedColumnWidth(table.columnWidths[i]),
-                    ),
-                    children: List.generate(table.rows, (rowIndex) {
-                      return TableRow(
-                        decoration: const BoxDecoration(color: Colors.white),
-                        children: List.generate(table.columns, (colIndex) {
-                          // 1. Cek apakah sel ini ditelan (bukan sel awal dari merge)
-                          final mergedCellList = table.mergedCells.where(
-                            (m) =>
-                                m.contains(rowIndex, colIndex) &&
-                                !m.isStart(rowIndex, colIndex),
-                          );
-                          final mergedCell = mergedCellList.firstOrNull;
-
-                          if (mergedCell != null) {
-                            return const SizedBox.shrink(); // Sembunyikan sel yang ditelan
-                          }
-
-                          // 2. Cek apakah sel ini adalah sel awal yang digabungkan
-                          final startMergedCellList = table.mergedCells.where(
-                            (m) => m.isStart(rowIndex, colIndex),
-                          );
-                          final startMergedCell =
-                              startMergedCellList.firstOrNull;
-
-                          final isSelectedCell =
-                              selectedCellRow == rowIndex &&
-                              selectedCellCol == colIndex;
-                          final cellStyle =
-                              table.cellStyles[rowIndex][colIndex];
-
-                          return TableCell(
-                            verticalAlignment: TableCellVerticalAlignment.fill,
-
-                            // **SOLUSI UNTUK COLSPAN DI FLUTTER TABLE BAWAAN:**
-                            // Jika ada ColSpan, kita harus membungkusnya di widget Column.
-                            // Karena Table Flutter sangat kaku, kita hanya akan menggunakan ColSpan
-                            // untuk memicu lebar agar melebar di baris yang sama (walaupun tidak sempurna).
-                            // Untuk kasus ini, kita HANYA akan menerapkan RowSpan secara eksplisit.
-                            // ColumnSpan tidak ada di TableCell, jadi kita HAPUS.
-                            child: Container(
-                              // Hitung tinggi berdasarkan rowSpan (RowSpan akan bekerja dengan benar)
-                              height:
-                                  table.rowHeights[rowIndex] *
-                                  (startMergedCell?.rowSpan ?? 1),
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color:
-                                      isSelectedCell
-                                          ? const Color(0xff6366F1)
-                                          : isSelected
-                                          ? Colors.black
-                                          : Colors.grey.shade300,
-                                  width: isSelectedCell ? 2.0 : 1.0,
-                                ),
-                              ),
-                              padding: EdgeInsets.all(8 * scaleFactor),
-                              child: Stack(
-                                children: [
-                                  // Text Field
-                                  TextField(
-                                    controller:
-                                        table.controllers[rowIndex][colIndex],
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      hintText: '',
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: table.fontSize,
-                                      // Terapkan CellStyles yang sudah ada
-                                      fontWeight:
-                                          cellStyle.isBold
-                                              ? FontWeight.bold
-                                              : (rowIndex == 0
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal),
-                                      fontStyle:
-                                          cellStyle.isItalic
-                                              ? FontStyle.italic
-                                              : FontStyle.normal,
-                                      decoration:
-                                          cellStyle.isUnderline
-                                              ? TextDecoration.underline
-                                              : TextDecoration.none,
-                                    ),
-                                    maxLines: null,
-                                    onTap: () => onCellTap(rowIndex, colIndex),
-                                  ),
-
-                                  // Column Resize Handle (right edge)
-                                  if (isSelected &&
-                                      colIndex < table.columns - 1)
-                                    Positioned(
-                                      right: -4,
-                                      top: 0,
-                                      bottom: 0,
-                                      child: GestureDetector(
-                                        onPanUpdate:
-                                            (details) => onUpdateColumnWidth(
-                                              colIndex,
-                                              table.columnWidths[colIndex] +
-                                                  details.delta.dx,
-                                            ),
-                                        child: MouseRegion(
-                                          cursor:
-                                              SystemMouseCursors.resizeColumn,
-                                          child: Container(
-                                            width: 8,
-                                            color: Colors.transparent,
-                                            child: Center(
-                                              child: Container(
-                                                width: 2,
-                                                color: const Color(
-                                                  0xffE673B2,
-                                                ).withOpacity(0.5),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-
-                                  // Row Resize Handle (bottom edge)
-                                  if (isSelected && rowIndex < table.rows - 1)
-                                    Positioned(
-                                      bottom: -4,
-                                      left: 0,
-                                      right: 0,
-                                      child: GestureDetector(
-                                        onPanUpdate:
-                                            (details) => onUpdateRowHeight(
-                                              rowIndex,
-                                              table.rowHeights[rowIndex] +
-                                                  details.delta.dy,
-                                            ),
-                                        child: MouseRegion(
-                                          cursor: SystemMouseCursors.resizeRow,
-                                          child: Container(
-                                            height: 8,
-                                            color: Colors.transparent,
-                                            child: Center(
-                                              child: Container(
-                                                height: 2,
-                                                color: const Color(
-                                                  0xffE673B2,
-                                                ).withOpacity(0.5),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-
-                                  // Delete column button (first row only)
-                                  if (isSelected &&
-                                      rowIndex == 0 &&
-                                      table.columns > 1)
-                                    Positioned(
-                                      top: -8,
-                                      right: -8,
-                                      child: _DeleteButton(
-                                        onPressed: onAddColumn,
-                                      ),
-                                    ),
-
-                                  // Delete row button (first column only)
-                                  if (isSelected &&
-                                      colIndex == 0 &&
-                                      table.rows > 1)
-                                    Positioned(
-                                      left: -8,
-                                      top: -8,
-                                      child: _DeleteButton(
-                                        onPressed: onDeleteTable,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      );
-                    }),
+                  // === Custom Table (Stack-based) ===
+                 _CustomTable(
+                    table: table,
+                    isSelected: isSelectedTable,
+                    selectedCellRow: selectedCellRow,
+                    selectedCellCol: selectedCellCol,
+                    scaleFactor: scaleFactor,
+                    onCellTap: onCellTap,
+                    onUpdateColumnWidth: onUpdateColumnWidth,
+                    onUpdateRowHeight: onUpdateRowHeight,
+                    onDeleteColumn: onDeleteColumn, // ✅ BENAR
+                    onDeleteRow: onDeleteRow,       // ✅ BENAR
                   ),
                 ],
               ),
             ),
           );
         }),
+      ),
+    );
+  }
+}
+
+// Widget internal: Custom Table dengan Stack
+class _CustomTable extends StatelessWidget {
+  final TableModel table;
+  final bool isSelected;
+  final int? selectedCellRow;
+  final int? selectedCellCol;
+  final double scaleFactor;
+  final void Function(int row, int col) onCellTap;
+  final void Function(int colIndex, double width) onUpdateColumnWidth;
+  final void Function(int rowIndex, double height) onUpdateRowHeight;
+  final void Function(int colIndex) onDeleteColumn;
+  final void Function(int rowIndex) onDeleteRow;
+
+  const _CustomTable({
+    required this.table,
+    required this.isSelected,
+    required this.selectedCellRow,
+    required this.selectedCellCol,
+    required this.scaleFactor,
+    required this.onCellTap,
+    required this.onUpdateColumnWidth,
+    required this.onUpdateRowHeight,
+    required this.onDeleteColumn,
+    required this.onDeleteRow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final totalWidth = table.columnWidths.reduce((a, b) => a + b);
+    final totalHeight = table.rowHeights.reduce((a, b) => a + b);
+
+    return SizedBox(
+      width: totalWidth,
+      height: totalHeight,
+      child: Stack(
+        children: List.generate(table.rows, (rowIndex) {
+          return List.generate(table.columns, (colIndex) {
+            // Skip if covered by another merged cell
+            final isCovered = table.mergedCells.any((m) =>
+                m.contains(rowIndex, colIndex) && !m.isStart(rowIndex, colIndex));
+            if (isCovered) return const SizedBox.shrink();
+
+            // Get merge info
+            final mergedCell = table.mergedCells.firstWhere(
+              (m) => m.isStart(rowIndex, colIndex),
+              orElse: () => MergedCell(
+                startRow: rowIndex,
+                startCol: colIndex,
+                rowSpan: 1,
+                colSpan: 1,
+              ),
+            );
+
+            // Position & size
+            final x = table.columnWidths.take(colIndex).reduce((a, b) => a + b);
+            final y = table.rowHeights.take(rowIndex).reduce((a, b) => a + b);
+            final width = table.columnWidths.skip(colIndex).take(mergedCell.colSpan).reduce((a, b) => a + b);
+            final height = table.rowHeights.skip(rowIndex).take(mergedCell.rowSpan).reduce((a, b) => a + b);
+
+            final cellStyle = table.cellStyles[rowIndex][colIndex];
+            final isSelectedCell = selectedCellRow == rowIndex && selectedCellCol == colIndex;
+
+            return Positioned(
+              left: x,
+              top: y,
+              width: width,
+              height: height,
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: isSelectedCell
+                        ? const Color(0xff6366F1)
+                        : isSelected
+                            ? Colors.black
+                            : Colors.grey.shade300,
+                    width: isSelectedCell ? 2.0 : 1.0,
+                  ),
+                ),
+                padding: EdgeInsets.all(8 * scaleFactor),
+                child: Stack(
+                  children: [
+                    // Text Field
+                    TextField(
+                      controller: table.controllers[rowIndex][colIndex],
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: '',
+                      ),
+                      style: TextStyle(
+                        fontSize: table.fontSize,
+                        fontWeight: cellStyle.isBold
+                            ? FontWeight.bold
+                            : (rowIndex == 0 ? FontWeight.bold : FontWeight.normal),
+                        fontStyle: cellStyle.isItalic ? FontStyle.italic : FontStyle.normal,
+                        decoration: cellStyle.isUnderline ? TextDecoration.underline : TextDecoration.none,
+                      ),
+                      maxLines: null,
+                      onTap: () => onCellTap(rowIndex, colIndex),
+                    ),
+
+                    // Column Resize Handle
+                    if (isSelected && colIndex < table.columns - 1)
+                      Positioned(
+                        right: -4,
+                        top: 0,
+                        bottom: 0,
+                        child: GestureDetector(
+                          onPanUpdate: (details) => onUpdateColumnWidth(
+                            colIndex,
+                            (table.columnWidths[colIndex] + details.delta.dx).clamp(50, 500),
+                          ),
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.resizeColumn,
+                            child: Container(
+                              width: 8,
+                              color: Colors.transparent,
+                              child: Center(
+                                child: Container(
+                                  width: 2,
+                                  color: const Color(0xffE673B2).withOpacity(0.5),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Row Resize Handle
+                    if (isSelected && rowIndex < table.rows - 1)
+                      Positioned(
+                        bottom: -4,
+                        left: 0,
+                        right: 0,
+                        child: GestureDetector(
+                          onPanUpdate: (details) => onUpdateRowHeight(
+                            rowIndex,
+                            (table.rowHeights[rowIndex] + details.delta.dy).clamp(30, 200),
+                          ),
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.resizeRow,
+                            child: Container(
+                              height: 8,
+                              color: Colors.transparent,
+                              child: Center(
+                                child: Container(
+                                  height: 2,
+                                  color: const Color(0xffE673B2).withOpacity(0.5),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Delete Column Button (first row only)
+                    if (isSelected && rowIndex == 0 && table.columns > 1)
+                      Positioned(
+                        top: -8,
+                        right: -8,
+                        child: _DeleteButton(
+                          onPressed: () => onDeleteColumn(colIndex),
+                          scaleFactor: scaleFactor,
+                        ),
+                      ),
+
+                    // Delete Row Button (first column only)
+                    if (isSelected && colIndex == 0 && table.rows > 1)
+                      Positioned(
+                        left: -8,
+                        top: -8,
+                        child: _DeleteButton(
+                          onPressed: () => onDeleteRow(rowIndex),
+                          scaleFactor: scaleFactor,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          });
+        }).expand((list) => list).toList(),
       ),
     );
   }

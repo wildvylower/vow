@@ -1,6 +1,7 @@
+// lib/screens/excelEditor.dart
+
 import 'dart:typed_data';
 
-// 1. GUNAKAN PREFIX 'excel_pkg' UNTUK MENGHINDARI KONFLIK NAMA 'Border'
 import 'package:excel/excel.dart' as excel_pkg;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,7 @@ class _ExcelEditorState extends State<ExcelEditor> {
   final TextEditingController _titleController = TextEditingController();
   late PlutoGridStateManager stateManager;
 
-  // Key untuk menjaga agar Grid tidak tereset saat setState (misal saat Save/Bold)
+  // Key untuk menjaga agar Grid tidak tereset saat setState
   Key _gridKey = UniqueKey();
 
   List<PlutoColumn> columns = [];
@@ -68,25 +69,21 @@ class _ExcelEditorState extends State<ExcelEditor> {
         );
       }
 
-      columns =
-          colData
-              .map(
-                (c) => _buildColumn(
-                  title: c['title'],
-                  field: c['field'],
-                  width: (c['width'] as num).toDouble(),
-                ),
-              )
-              .toList();
+      columns = colData
+          .map((c) => _buildColumn(
+                title: c['title'],
+                field: c['field'],
+                width: (c['width'] as num).toDouble(),
+              ))
+          .toList();
 
-      rows =
-          rowData.map((r) {
-            Map<String, PlutoCell> cells = {};
-            (r['cells'] as Map).forEach((key, value) {
-              cells[key] = PlutoCell(value: value);
-            });
-            return PlutoRow(cells: cells);
-          }).toList();
+      rows = rowData.map((r) {
+        Map<String, PlutoCell> cells = {};
+        (r['cells'] as Map).forEach((key, value) {
+          cells[key] = PlutoCell(value: value);
+        });
+        return PlutoRow(cells: cells);
+      }).toList();
     } else {
       // 2. CREATE NEW SHEET (Default 10 Kolom x 50 Baris)
       columns = List.generate(
@@ -184,10 +181,9 @@ class _ExcelEditorState extends State<ExcelEditor> {
 
           // Buat Columns (Ambil header dari baris pertama jika ada, atau default A,B,C)
           for (int i = 0; i < maxCol; i++) {
-            var headerVal =
-                table.rows.isNotEmpty
-                    ? table.rows[0][i]?.value?.toString()
-                    : null;
+            var headerVal = table.rows.isNotEmpty
+                ? table.rows[0][i]?.value?.toString()
+                : null;
             newCols.add(
               _buildColumn(
                 title: headerVal ?? _getColumnLabel(i),
@@ -221,9 +217,9 @@ class _ExcelEditorState extends State<ExcelEditor> {
       }
     } catch (e) {
       setState(() => _isLoaded = true);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Import Failed: $e")));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Import Failed: $e")),
+      );
     }
   }
 
@@ -249,15 +245,14 @@ class _ExcelEditorState extends State<ExcelEditor> {
     _cellStyles[styleKey] = currentStyle;
 
     // PENTING: Jangan pakai setState(), cukup notifyListeners agar Grid refresh tampilannya saja.
-    // Ini mencegah Grid rebuild total yang bisa menghilangkan data yang belum disave.
     stateManager.notifyListeners();
   }
 
   Future<void> _saveToDB() async {
     if (_titleController.text.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Please enter file name")));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please enter file name")),
+      );
       return;
     }
     setState(() => _isSaving = true);
@@ -278,26 +273,27 @@ class _ExcelEditorState extends State<ExcelEditor> {
       }
 
       final dataToSave = {
-        'columns':
-            stateManager.columns
-                .map(
-                  (c) => {'title': c.title, 'field': c.field, 'width': c.width},
-                )
-                .toList(),
-        'rows':
-            stateManager.rows
-                .map(
-                  (r) => {
-                    'cells': r.cells.map(
-                      (key, cell) => MapEntry(key, cell.value),
-                    ),
-                  },
-                )
-                .toList(),
+        'columns': stateManager.columns
+            .map((c) => {
+                  'title': c.title,
+                  'field': c.field,
+                  'width': c.width,
+                })
+            .toList(),
+        'rows': stateManager.rows
+            .map((r) => {
+                  'cells': r.cells.map(
+                    (key, cell) => MapEntry(key, cell.value),
+                  ),
+                })
+            .toList(),
         'styles': persistentStyles, // Simpan Styles
       };
 
+      String? tableId;
+
       if (widget.fileId != null) {
+        // UPDATE existing
         await Supabase.instance.client
             .from('guidebook_tables')
             .update({
@@ -306,26 +302,42 @@ class _ExcelEditorState extends State<ExcelEditor> {
               'updated_at': DateTime.now().toIso8601String(),
             })
             .eq('id', widget.fileId!);
+        tableId = widget.fileId!;
       } else {
-        await Supabase.instance.client.from('guidebook_tables').insert({
-          'project_id': widget.projectId,
+        // INSERT new → ambil ID dari response
+        final response = await Supabase.instance.client
+            .from('guidebook_tables')
+            .insert({
+              'project_id': widget.projectId,
+              'title': _titleController.text,
+              'table_data': dataToSave,
+            })
+            .select('id')
+            .single(); // Ambil satu record yang baru dibuat
+
+        tableId = (response as Map<String, dynamic>)['id']?.toString();
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Saved successfully!")),
+        );
+
+        // Kembalikan hasil ke pemanggil
+        Navigator.pop(context, {
+          'tableId': tableId,
           'title': _titleController.text,
-          'table_data': dataToSave,
         });
       }
 
       widget.onSave(true);
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Saved successfully!")));
-        Navigator.pop(context);
-      }
     } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error: $e")),
+        );
+      }
+      widget.onSave(false);
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -335,7 +347,11 @@ class _ExcelEditorState extends State<ExcelEditor> {
     int index = stateManager.columns.length;
     String field = 'col_${DateTime.now().millisecondsSinceEpoch}';
     stateManager.insertColumns(index, [
-      _buildColumn(title: _getColumnLabel(index), field: field, width: 100),
+      _buildColumn(
+        title: _getColumnLabel(index),
+        field: field,
+        width: 100,
+      ),
     ]);
   }
 
@@ -392,17 +408,16 @@ class _ExcelEditorState extends State<ExcelEditor> {
             padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
             child: ElevatedButton.icon(
               onPressed: _isSaving ? null : _saveToDB,
-              icon:
-                  _isSaving
-                      ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                      : const Icon(Icons.save, size: 18, color: Colors.white),
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.save, size: 18, color: Colors.white),
               label: const Text("Save", style: TextStyle(color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xff1D6F42),
@@ -422,7 +437,9 @@ class _ExcelEditorState extends State<ExcelEditor> {
             height: 45,
             decoration: BoxDecoration(
               color: const Color(0xffF3F3F3),
-              border: Border(bottom: BorderSide(color: Colors.grey.shade300)),
+              border: Border(
+                bottom: BorderSide(color: Colors.grey.shade300),
+              ),
             ),
             child: ListView(
               scrollDirection: Axis.horizontal,
@@ -431,14 +448,18 @@ class _ExcelEditorState extends State<ExcelEditor> {
                 _toolbarBtn(Icons.add_box_outlined, "Column", _addColumn),
                 _toolbarBtn(Icons.playlist_add, "Row", _addRow),
                 const VerticalDivider(indent: 10, endIndent: 10),
-                _toolbarBtn(Icons.delete_outline, "Delete", () {
-                  if (stateManager.currentColumn != null) {
-                    stateManager.removeColumns([stateManager.currentColumn!]);
-                  } else if (stateManager.currentRow != null) {
-                    // Gunakan removeRows dengan List
-                    stateManager.removeRows([stateManager.currentRow!]);
-                  }
-                }, color: Colors.red),
+                _toolbarBtn(
+                  Icons.delete_outline,
+                  "Delete",
+                  () {
+                    if (stateManager.currentColumn != null) {
+                      stateManager.removeColumns([stateManager.currentColumn!]);
+                    } else if (stateManager.currentRow != null) {
+                      stateManager.removeRows([stateManager.currentRow!]);
+                    }
+                  },
+                  color: Colors.red,
+                ),
                 const VerticalDivider(indent: 10, endIndent: 10),
                 // BOLD Button
                 _toolbarBtn(
@@ -461,8 +482,7 @@ class _ExcelEditorState extends State<ExcelEditor> {
           // GRID
           Expanded(
             child: PlutoGrid(
-              key:
-                  _gridKey, // <--- KUNCI UTAMA PERBAIKAN: Menjaga state agar tidak reset
+              key: _gridKey,
               columns: columns,
               rows: rows,
               onLoaded: (PlutoGridOnLoadedEvent event) {
@@ -507,7 +527,10 @@ class _ExcelEditorState extends State<ExcelEditor> {
                     fontSize: 13,
                   ),
                   columnHeight: 30,
-                  cellTextStyle: TextStyle(fontSize: 13, color: Colors.black),
+                  cellTextStyle: const TextStyle(
+                    fontSize: 13,
+                    color: Colors.black,
+                  ),
                   rowHeight: 30,
                   enableGridBorderShadow: false,
                   borderColor: Color(0xffD0D7DE),

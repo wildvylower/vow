@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:vow_web/widgets/GuidebookNavigator.dart';
+import 'package:vow_web/Screen/project detail/guidebook/guidebook.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class GuidebookPreview extends StatefulWidget {
@@ -37,7 +38,7 @@ class GuidebookPreviewState extends State<GuidebookPreview> {
                   onTap: (){
                     widget.onNavigate?.call(
           
-                    GuidebookNavigator(projectId: widget.projectId));
+                    GuidebookEdit(projectId: widget.projectId));
                    
                   },
                   child:

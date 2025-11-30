@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:vow_web/Screen/project detail/guidebook/guidebook.dart';
-import 'package:vow_web/Screen/project detail/vendor/documents.dart';
+import 'package:vow_web/Screen/project detail/guidebook/guidebookViewer.dart';
 
 class GuidebookNavigator extends StatefulWidget {
   final String projectId;
@@ -19,14 +19,14 @@ class GuidebookState extends State<GuidebookNavigator> {
   
   // List screen project detail
   final List<Map<String, dynamic>> _navItems = [
-    {'title': 'Project Documents', 'index': 0},
-    {'title': 'Selected Vendors', 'index': 1},
+    {'title': 'Saved Guidebook', 'index': 0},
+    {'title': 'Guidebook Editor', 'index': 1},
   ];
 
  Widget _buildContent() {
     switch (Guidebook_index) {
       case 0:
-        return DocumentsPage(projectId: widget.projectId);
+        return GuidebookViewer(projectId: widget.projectId);
       case 1:
         return GuidebookEdit(projectId: widget.projectId);
       default:

@@ -362,20 +362,62 @@ class _addVendorState extends State<addVendor> {
                             title: Text(v['name']),
                             subtitle: Text(v['category'] ?? '-'),
                             trailing: ElevatedButton(
-                              child: Text("Add"),
-                              onPressed: () {
-                                setState(() => selectedVendorId = v['id']);
-                                _save();
-                              },
-                            ),
+                            
+                                onPressed: () {
+                                  setState(() => selectedVendorId = v['id']);
+                                            _save();
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xffE673B2), // Pink Vow
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 20,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      5,
+                                    ), // Radius kotak 5
+                                  ),
+                                ),
+                                child: Text(
+                                  "ADD",
+                                  style:TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12 * effectiveScale,
+                                  ),
+                                ),
+                              ),
+                            
                           );
                         },
                       ),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text("Cancel"),
-            ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffD5D4DF), // Abu-abu
+                      foregroundColor: const Color(0xff5E5757), // Teks Abu tua
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          5,
+                        ), // Radius kotak 5
+                      ),
+                    ),
+                    child: Text(
+                      "CANCEL",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12 * effectiveScale,
+                      ),
+                    ),
+                  ),
           ],
         ),
       ),

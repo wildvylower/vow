@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
@@ -9,11 +9,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:http/http.dart' as http;
 
-// --- IMPORT KHUSUS WEB & JS ---
+// --- IMPORT PDF GENERATOR ---
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:universal_html/html.dart' as html;
-import 'package:js/js.dart' as js;
-import 'package:js/js_util.dart' as js_util;
 
 // --- MODELS ---
 class GuidePageModel {
@@ -30,18 +32,37 @@ class GuidePageModel {
     this.backgroundUrl,
     this.backgroundOpacity = 0.5,
   });
+  
+  // JSON Converters (Penting utk Save/Load Draft)
+  factory GuidePageModel.fromJson(Map<String, dynamic> json) {
+    return GuidePageModel(
+      id: json['id'] ?? DateTime.now().toString(),
+      title: json['title'] ?? "Untitled",
+      htmlContent: json['html_content'] ?? "",
+      backgroundUrl: json['background_url'],
+      backgroundOpacity: (json['background_opacity'] is num)
+          ? (json['background_opacity'] as num).toDouble()
+          : 0.5,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'html_content': htmlContent,
+        'background_url': backgroundUrl,
+        'background_opacity': backgroundOpacity,
+      };
 }
 
 class UploadedImageModel {
   final String name;
   final String url;
   UploadedImageModel({required this.name, required this.url});
-
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is UploadedImageModel && other.url == url;
-
   @override
   int get hashCode => url.hashCode;
 }
@@ -65,7 +86,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
   bool _isLoading = true;
   bool _isSaving = false;
 
-  // Data Proyek
+  // --- DATA PROYEK ---
   String _projectName = "Wedding Guidebook";
   String _brideName = "...";
   String _groomName = "...";
@@ -82,16 +103,12 @@ class GuidebookEditState extends State<GuidebookEdit> {
   List<Map<String, dynamic>> _vendorList = [];
   List<Map<String, dynamic>> _memberList = [];
 
-  // Image & Font State
-  List<UploadedImageModel> _uploadedImages = [];
-  UploadedImageModel? _selectedImage;
+  // Font & Editor State
   String _currentFont = 'Arial';
   String _currentFontSize = '3';
-
-  // Editor Logic
   bool _isEditorVisible = true;
 
-  // --- CSS EDITOR (Tampilan saat Edit) ---
+  // --- CSS EDITOR (TAMPILAN EDIT) ---
   final String _antiFreezeCss = """
     <style>
       ::-webkit-scrollbar { display: none; width: 0px; background: transparent; }
@@ -126,6 +143,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
       h3 { text-align: center; color: #666; }
       p { text-align: center; margin: 5px 0; }
       
+      /* TABLE STYLE DI EDITOR */
       table { 
         width: 100% !important; 
         border-collapse: collapse; 
@@ -149,46 +167,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
     </style>
   """;
 
-  // --- CSS PDF (Agar Rapi saat dikirim ke JS) ---
-  final String _pdfCss = """
-    <style>
-      @import url('https://fonts.googleapis.com/css2?family=Arial&display=swap');
-      body { margin: 0; padding: 0; font-family: 'Arial', sans-serif; -webkit-print-color-adjust: exact; }
-      
-      /* Container Halaman A4 */
-      .pdf-page {
-        position: relative;
-        width: 210mm; 
-        min-height: 296mm; 
-        padding: 20mm; 
-        box-sizing: border-box; 
-        page-break-after: always; 
-        overflow: hidden;
-        background-color: white;
-      }
-      
-      /* Background */
-      .page-bg {
-        position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0;
-        background-size: cover; background-position: center; background-repeat: no-repeat;
-      }
-      
-      /* Konten */
-      .page-content { position: relative; z-index: 1; }
-
-      /* Style Elemen SAMA PERSIS Editor */
-      h1 { text-align: center; color: #E673B2; margin-top: 0; font-size: 32px; }
-      h2 { text-align: center; color: #333; font-size: 24px; }
-      h3 { text-align: center; color: #666; font-size: 18px; }
-      p { text-align: center; margin: 5px 0; font-size: 14px; }
-      
-      table { width: 100% !important; border-collapse: collapse; margin-top: 20px; background-color: rgba(255,255,255,0.9); }
-      th, td { border: 1px solid #ccc; padding: 10px; text-align: left; font-size: 14px; vertical-align: top; }
-      th { background-color: #FFF2F7 !important; color: #333; font-weight: bold; text-align: center; }
-      img { max-width: 100%; }
-    </style>
-  """;
-
   double _zoomLevel = 1.0;
   final double _a4Width = 794.0;
   final double _a4Height = 1123.0;
@@ -205,6 +183,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
     super.dispose();
   }
 
+  // --- FETCH DATA ---
   Future<void> _initializeData() async {
     try {
       await initializeDateFormatting('id_ID', null);
@@ -240,6 +219,21 @@ class GuidebookEditState extends State<GuidebookEdit> {
             }
           }
         });
+
+        // Load Draft if exists
+        if (projectData['guidebook_content'] != null) {
+          final List<dynamic> jsonList = projectData['guidebook_content'];
+          if (jsonList.isNotEmpty) {
+            setState(() {
+              _pages = jsonList.map((e) => GuidePageModel.fromJson(e)).toList();
+              _isLoading = false;
+            });
+            Future.delayed(const Duration(seconds: 1), () {
+              _reloadEditorContent(_pages[0]);
+            });
+            return;
+          }
+        }
       }
 
       // 2. Fetch Vendors
@@ -272,7 +266,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
   }
 
   void _generateDefaultPages() {
-    // Generate Row Vendor
     StringBuffer vendorRows = StringBuffer();
     if (_vendorList.isEmpty) {
       vendorRows.write(
@@ -288,7 +281,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
       }
     }
 
-    // Generate Row Team
     StringBuffer teamRows = StringBuffer();
     if (_memberList.isEmpty) {
       teamRows.write(
@@ -379,88 +371,374 @@ class GuidebookEditState extends State<GuidebookEdit> {
     ];
   }
 
-  // --- FITUR UTAMA: DOWNLOAD PDF VIA JS (WYSIWYG) ---
-  // Ini kunci agar PDF 100% sama dengan yang diedit
-  Future<void> _downloadPdfJs() async {
+  // --- FITUR DIRECT DOWNLOAD PDF (STYLED VERSION) ---
+  Future<void> _generateAndDownloadPdf() async {
     setState(() => _isSaving = true);
     try {
-      // 1. Simpan Halaman Terakhir
+      // 1. Simpan halaman aktif
       String currentText = await _controller.getText();
       _pages[_currentPageIndex].htmlContent = currentText;
 
-      // 2. Simpan Project ke DB (Backup Text)
-      _saveProjectToDb();
+      // Auto Save Draft ke DB
+      _saveProjectToDb(silent: true);
 
-      // 3. Susun HTML Lengkap
-      StringBuffer fullHtml = StringBuffer();
-      fullHtml.write("<html><head>$_pdfCss</head><body>");
-      fullHtml.write("<div id='pdf-root'>");
+      final pdf = pw.Document();
 
+      // Style & Font
+      final pinkColor = PdfColor.fromHex("E673B2");
+      final lightPink = PdfColor.fromHex("FFF2F7");
+      final greyColor = PdfColors.grey700;
+      final borderGrey = PdfColors.grey400;
+
+      final fontRegular = await PdfGoogleFonts.openSansRegular();
+      final fontBold = await PdfGoogleFonts.openSansBold();
+
+      // Helper: Clean Text
+      String cleanTextContent(String rawHtml) {
+        String noCss = rawHtml
+            .replaceAll(_antiFreezeCss, "")
+            .replaceAll(RegExp(r'<style[^>]*>[\s\S]*?</style>', caseSensitive: false), '');
+        String withNewLines = noCss
+            .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+            .replaceAll(RegExp(r'</p>', caseSensitive: false), '\n\n')
+            .replaceAll(RegExp(r'</div>', caseSensitive: false), '\n');
+        String plainText = withNewLines.replaceAll(RegExp(r'<[^>]*>'), '');
+        return plainText.replaceAll('&nbsp;', ' ').trim();
+      }
+
+      // Helper: Download Image
+      Future<pw.ImageProvider?> fetchImage(String? url) async {
+        if (url == null || url.isEmpty) return null;
+        try {
+          final response = await http.get(Uri.parse(url));
+          if (response.statusCode == 200)
+            return pw.MemoryImage(response.bodyBytes);
+        } catch (e) {
+          return null;
+        }
+        return null;
+      }
+
+      // 3. LOOPING PAGE
       for (var page in _pages) {
-        // Bersihkan CSS internal agar tidak double
-        String cleanContent = page.htmlContent
-            .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
+        final bgImage = await fetchImage(page.backgroundUrl);
 
-        fullHtml.write('<div class="pdf-page">');
-        
-        // Background
-        if (page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
-          fullHtml.write(
-              '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>');
+        pw.PageTheme pageTheme = pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(40),
+          buildBackground: (ctx) => bgImage != null
+              ? pw.FullPage(
+                  ignoreMargins: true,
+                  child: pw.Opacity(
+                      opacity: page.backgroundOpacity,
+                      child: pw.Image(bgImage, fit: pw.BoxFit.cover)))
+              : pw.Container(),
+        );
+
+        // --- HALAMAN 1: SAMPUL ---
+        if (page.id == '1') {
+          pdf.addPage(pw.Page(
+              pageTheme: pageTheme,
+              build: (ctx) => pw.Center(
+                      child: pw.Column(
+                          mainAxisAlignment: pw.MainAxisAlignment.center,
+                          children: [
+                        pw.Text(_projectName,
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 40,
+                                color: pinkColor)),
+                        pw.SizedBox(height: 20),
+                        pw.Text("$_groomName & $_brideName",
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(
+                                font: fontBold, fontSize: 28)),
+                        pw.Divider(
+                            color: pinkColor,
+                            thickness: 2,
+                            indent: 50,
+                            endIndent: 50),
+                        pw.SizedBox(height: 20),
+                        pw.Text("WEDDING GUIDEBOOK",
+                            style: pw.TextStyle(
+                                font: fontRegular,
+                                fontSize: 18,
+                                color: PdfColors.grey)),
+                        pw.SizedBox(height: 30),
+                        pw.Text(_formattedDate,
+                            style: pw.TextStyle(
+                                font: fontBold, fontSize: 16)),
+                      ]))));
         }
-        
-        // Konten
-        fullHtml.write('<div class="page-content">$cleanContent</div>');
-        fullHtml.write('</div>');
+        // --- HALAMAN 2: OVERVIEW ---
+        else if (page.id == '2') {
+          pdf.addPage(pw.Page(
+              pageTheme: pageTheme,
+              build: (ctx) => pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
+                      children: [
+                        pw.Text("THE WEDDING OF",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 24,
+                                color: pinkColor)),
+                        pw.SizedBox(height: 20),
+                        pw.Text(_groomName,
+                            style: pw.TextStyle(
+                                font: fontBold, fontSize: 18)),
+                        pw.Text("Putra dari $_groomParents",
+                            style: pw.TextStyle(
+                                font: fontRegular,
+                                fontSize: 12,
+                                color: greyColor)),
+                        pw.SizedBox(height: 10),
+                        pw.Text("&",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 24,
+                                color: pinkColor)),
+                        pw.SizedBox(height: 10),
+                        pw.Text(_brideName,
+                            style: pw.TextStyle(
+                                font: fontBold, fontSize: 18)),
+                        pw.Text("Putri dari $_brideParents",
+                            style: pw.TextStyle(
+                                font: fontRegular,
+                                fontSize: 12,
+                                color: greyColor)),
+                        pw.Divider(indent: 50, endIndent: 50),
+                        pw.SizedBox(height: 20),
+                        pw.Text("WAKTU & TEMPAT",
+                            style: pw.TextStyle(
+                                font: fontBold, fontSize: 16)),
+                        pw.SizedBox(height: 10),
+                        pw.Text(
+                            "Akad: $_ceremonyTime\n$_ceremonyVenue",
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(font: fontRegular)),
+                        pw.SizedBox(height: 10),
+                        pw.Text(
+                            "Resepsi: $_receptionTime\n$_receptionVenue",
+                            textAlign: pw.TextAlign.center,
+                            style: pw.TextStyle(font: fontRegular)),
+                      ])));
+        }
+        // --- HALAMAN 3: DATA ---
+        else if (page.id == '3') {
+          pdf.addPage(pw.Page(
+              pageTheme: pageTheme,
+              build: (ctx) => pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
+                      children: [
+                        pw.Text("DATA LENGKAP",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 24,
+                                color: pinkColor)),
+                        pw.SizedBox(height: 30),
+                        pw.Text("Mempelai Pria",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 16,
+                                color: pinkColor)),
+                        pw.Text("Nama: $_groomName",
+                            style: pw.TextStyle(font: fontRegular)),
+                        pw.Text("Ortu: $_groomParents",
+                            style: pw.TextStyle(font: fontRegular)),
+                        pw.SizedBox(height: 20),
+                        pw.Text("Mempelai Wanita",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 16,
+                                color: pinkColor)),
+                        pw.Text("Nama: $_brideName",
+                            style: pw.TextStyle(font: fontRegular)),
+                        pw.Text("Ortu: $_brideParents",
+                            style: pw.TextStyle(font: fontRegular)),
+                        pw.SizedBox(height: 20),
+                        pw.Text("Kontak",
+                            style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 16,
+                                color: pinkColor)),
+                        pw.Text("HP: $_phone",
+                            style: pw.TextStyle(font: fontRegular)),
+                        pw.Text("Email: $_email",
+                            style: pw.TextStyle(font: fontRegular)),
+                      ])));
+        }
+        // --- HALAMAN 4: VENDOR ---
+        else if (page.id == '4') {
+          pdf.addPage(pw.Page(
+              pageTheme: pageTheme,
+              build: (ctx) {
+                final List<List<String>> data = _vendorList.map((v) {
+                  final d = v['vendors'] ?? {};
+                  return [
+                    (d['vendor_category'] ?? '-').toString(),
+                    (d['vendor_name'] ?? '-').toString(),
+                    (d['phone'] ?? '-').toString(),
+                  ];
+                }).toList();
+                return pw.Column(children: [
+                  pw.Text("DAFTAR VENDOR",
+                      style: pw.TextStyle(
+                          font: fontBold,
+                          fontSize: 24,
+                          color: pinkColor)),
+                  pw.SizedBox(height: 20),
+                  pw.TableHelper.fromTextArray(
+                      headers: ["KATEGORI", "NAMA", "KONTAK"],
+                      data: data.isEmpty ? [["-", "-", "-"]] : data,
+                      headerStyle: pw.TextStyle(
+                          font: fontBold, color: PdfColors.grey800),
+                      headerDecoration: pw.BoxDecoration(color: lightPink),
+                      border: pw.TableBorder.all(
+                          color: borderGrey, width: 0.5),
+                      cellPadding: const pw.EdgeInsets.all(8),
+                      cellAlignments: {
+                        0: pw.Alignment.centerLeft,
+                        1: pw.Alignment.centerLeft,
+                        2: pw.Alignment.centerLeft
+                      })
+                ]);
+              }));
+        }
+        // --- HALAMAN 5: TEAM ---
+        else if (page.id == '5') {
+          pdf.addPage(pw.Page(
+              pageTheme: pageTheme,
+              build: (ctx) {
+                final List<List<String>> data = _memberList.map((m) {
+                  final d = m['team_members'] ?? m;
+                  return [
+                    (d['member_role'] ?? '-').toString(),
+                    (d['member_name'] ?? '-').toString()
+                  ];
+                }).toList();
+                return pw.Column(children: [
+                  pw.Text("SUSUNAN PETUGAS",
+                      style: pw.TextStyle(
+                          font: fontBold,
+                          fontSize: 24,
+                          color: pinkColor)),
+                  pw.SizedBox(height: 20),
+                  pw.TableHelper.fromTextArray(
+                      headers: ["TUGAS", "NAMA"],
+                      data: data.isEmpty ? [["-", "-"]] : data,
+                      headerStyle: pw.TextStyle(
+                          font: fontBold, color: PdfColors.grey800),
+                      headerDecoration: pw.BoxDecoration(color: lightPink),
+                      border: pw.TableBorder.all(color: borderGrey),
+                      cellPadding: const pw.EdgeInsets.all(8),
+                      columnWidths: {
+                        0: const pw.FlexColumnWidth(1),
+                        1: const pw.FlexColumnWidth(2)
+                      })
+                ]);
+              }));
+        }
+        // --- HALAMAN CUSTOM (GENERIC) ---
+        else {
+          // Deteksi Center
+          bool isCenter = page.htmlContent.contains('text-align: center') ||
+              page.htmlContent.contains('align="center"');
+          // Bersihkan Teks
+          final plainText = cleanTextContent(page.htmlContent);
+
+          pdf.addPage(pw.Page(
+              pageTheme: pageTheme,
+              build: (ctx) => pw.Column(
+                    crossAxisAlignment: isCenter
+                        ? pw.CrossAxisAlignment.center
+                        : pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Header(
+                          level: 1,
+                          child: pw.Text(page.title,
+                              textAlign: isCenter
+                                  ? pw.TextAlign.center
+                                  : pw.TextAlign.left,
+                              style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: 20,
+                                  color: pinkColor))),
+                      pw.SizedBox(height: 15),
+                      pw.Text(plainText,
+                          textAlign: isCenter
+                              ? pw.TextAlign.center
+                              : pw.TextAlign.left,
+                          style: pw.TextStyle(
+                              font: fontRegular,
+                              fontSize: 12,
+                              lineSpacing: 4)),
+                    ],
+                  )));
+        }
       }
-      fullHtml.write("</div></body></html>");
 
-      // 4. BUAT ELEMEN DOM (HIDDEN) & PANGGIL JS
-      final element = html.DivElement()
-        ..id = 'print-container'
-        ..style.position = 'absolute'
-        ..style.top = '-10000px'
-        ..style.left = '-10000px'
-        ..innerHtml = fullHtml.toString();
+      // 4. DOWNLOAD
+      final Uint8List pdfBytes = await pdf.save();
+      final blob = html.Blob([pdfBytes], 'application/pdf');
+      final url = html.Url.createObjectUrlFromBlob(blob);
+      html.AnchorElement(href: url)
+        ..setAttribute("download", "Guidebook_${widget.projectId}.pdf")
+        ..click();
+      html.Url.revokeObjectUrl(url);
 
-      html.document.body!.append(element);
+      // 5. UPLOAD
+      final fileName = "guidebook_${widget.projectId}.pdf";
+      await Supabase.instance.client.storage
+          .from('guidebook')
+          .uploadBinary("${widget.projectId}/$fileName", pdfBytes,
+              fileOptions: const FileOptions(
+                  contentType: 'application/pdf', upsert: true));
+      
+      final String pdfUrl = Supabase.instance.client.storage
+          .from('guidebook')
+          .getPublicUrl("${widget.projectId}/$fileName");
+          
+      await Supabase.instance.client
+          .from('projects')
+          .update({'guidebook_url': pdfUrl}).eq('id', widget.projectId);
 
-      // PANGGIL FUNGSI JS (downloadPdfFromHtml)
-      js_util.callMethod(
-        html.window,
-        'downloadPdfFromHtml',
-        [fullHtml.toString(), 'Guidebook_${widget.projectId}.pdf'],
-      );
-
-      // Cleanup element
-      Future.delayed(const Duration(seconds: 2), () {
-        element.remove();
-        if (mounted) {
-          setState(() => _isSaving = false);
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text("PDF Downloaded!")));
-        }
-      });
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("PDF Berhasil Didownload!")));
     } catch (e) {
-      setState(() => _isSaving = false);
-      debugPrint("JS Error: $e");
-      if (mounted) {
+      debugPrint("PDF Error: $e");
+      if (mounted)
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text("Gagal Download: $e")));
-      }
+            .showSnackBar(SnackBar(content: Text("Gagal: $e")));
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  Future<void> _saveProjectToDb() async {
-    String txt = await _controller.getText();
-    _pages[_currentPageIndex].htmlContent = txt;
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Project Saved!")));
+  // --- SAVE KE DB ---
+  Future<void> _saveProjectToDb({bool silent = false}) async {
+    try {
+      String currentText = await _controller.getText();
+      _pages[_currentPageIndex].htmlContent = currentText;
+
+      final List<Map<String, dynamic>> dataToSave =
+          _pages.map((page) => page.toJson()).toList();
+
+      await Supabase.instance.client
+          .from('projects')
+          .update({'guidebook_content': dataToSave}).eq(
+              'id', widget.projectId);
+
+      if (!silent && mounted)
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text("Draft Berhasil Disimpan ke Cloud!")));
+    } catch (e) {
+      debugPrint("Save Draft Error: $e");
     }
   }
 
-  // --- HELPER NAVIGASI & EDITOR ---
+  // --- HELPERS ---
   Future<void> _changePage(int newIndex) async {
     if (newIndex == _currentPageIndex) return;
     String txt = await _controller.getText();
@@ -507,40 +785,33 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
-  // --- IMAGE & BG UTILS ---
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image =
         await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
     if (image != null) {
       try {
-        if (mounted) {
+        if (mounted)
           ScaffoldMessenger.of(context)
               .showSnackBar(const SnackBar(content: Text("Uploading...")));
-        }
         final bytes = await image.readAsBytes();
         final fileExt = image.name.split('.').last;
-        final fileName =
-            'img_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
-        final filePath = '${widget.projectId}/$fileName';
+        final filePath =
+            '${widget.projectId}/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
         String contentType = image.mimeType ?? 'image/$fileExt';
-
         await Supabase.instance.client.storage
             .from('image guidebook')
             .uploadBinary(filePath, bytes,
                 fileOptions: FileOptions(contentType: contentType));
-        
         final String imageUrl = Supabase.instance.client.storage
             .from('image guidebook')
             .getPublicUrl(filePath);
-
         _insertHtmlImage(imageUrl);
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
       } catch (e) {
-        if (mounted) {
+        if (mounted)
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text("Error: $e")));
-        }
       }
     }
   }
@@ -556,42 +827,38 @@ class GuidebookEditState extends State<GuidebookEdit> {
         await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
       try {
-        if (mounted) {
+        if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text("Setting background...")));
-        }
         final bytes = await image.readAsBytes();
         final fileExt = image.name.split('.').last;
-        final fileName =
-            'bg_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
-        final filePath = '${widget.projectId}/$fileName';
-        
+        final filePath =
+            '${widget.projectId}/bg_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
         await Supabase.instance.client.storage
             .from('image guidebook')
             .uploadBinary(filePath, bytes,
                 fileOptions: FileOptions(
                     contentType: image.mimeType ?? 'image/$fileExt'));
-        
         final String bgUrl = Supabase.instance.client.storage
             .from('image guidebook')
             .getPublicUrl(filePath);
-        
         setState(() {
           _pages[_currentPageIndex].backgroundUrl = bgUrl;
         });
-        
-        String currentContent = await _controller.getText();
-        _pages[_currentPageIndex].htmlContent = currentContent;
-        _reloadEditorContent(_pages[_currentPageIndex]);
-        
+        _refreshCurrentPageContent();
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
       } catch (e) {
-        if (mounted) {
+        if (mounted)
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text("Error: $e")));
-        }
       }
     }
+  }
+
+  void _refreshCurrentPageContent() async {
+    String currentText = await _controller.getText();
+    _pages[_currentPageIndex].htmlContent = currentText;
+    _reloadEditorContent(_pages[_currentPageIndex]);
   }
 
   void _updateOpacity(double val) {
@@ -600,19 +867,15 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
-  void _applyOpacityChange(double val) async {
-    String txt = await _controller.getText();
-    _pages[_currentPageIndex].htmlContent = txt;
-    _reloadEditorContent(_pages[_currentPageIndex]);
+  void _applyOpacityChange(double val) {
+    _refreshCurrentPageContent();
   }
 
   void _removePageBackground() async {
     setState(() {
       _pages[_currentPageIndex].backgroundUrl = null;
     });
-    String txt = await _controller.getText();
-    _pages[_currentPageIndex].htmlContent = txt;
-    _reloadEditorContent(_pages[_currentPageIndex]);
+    _refreshCurrentPageContent();
   }
 
   Future<void> _insertTable() async {
@@ -623,7 +886,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
       _pages[_currentPageIndex].htmlContent = txt;
       _isEditorVisible = false;
     });
-
     await showDialog(
       context: context,
       barrierDismissible: false,
@@ -648,7 +910,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text("Cancel")),
             ElevatedButton(
                 onPressed: () {
                   rows = int.tryParse(r.text);
@@ -660,7 +923,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
         );
       },
     );
-
     if (rows != null) {
       StringBuffer sb = StringBuffer();
       sb.write(
@@ -668,11 +930,12 @@ class GuidebookEditState extends State<GuidebookEdit> {
       for (int i = 0; i < rows!; i++) {
         sb.write('<tr>');
         for (int j = 0; j < cols!; j++) {
-          if (i == 0) {
-            sb.write('<th style="background-color: #FFF2F7; padding: 10px; border: 1px solid #E673B2;">Header</th>');
-          } else {
-            sb.write('<td style="padding: 10px; border: 1px solid #E673B2;">Data</td>');
-          }
+          if (i == 0)
+            sb.write(
+                '<th style="background-color: #FFF2F7; padding: 10px; border: 1px solid #E673B2;">Header</th>');
+          else
+            sb.write(
+                '<td style="padding: 10px; border: 1px solid #E673B2;">Data</td>');
         }
         sb.write('</tr>');
       }
@@ -688,7 +951,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
   void _zoomOut() => setState(() => _zoomLevel = (_zoomLevel - 0.1).clamp(0.5, 2.0));
   void _resetZoom() => setState(() => _zoomLevel = 1.0);
   void _execCmd(String cmd, [String? arg]) => _controller.execCommand(cmd, argument: arg);
-  
+
   void _changeFont(String? font) {
     if (font != null) {
       setState(() => _currentFont = font);
@@ -730,7 +993,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
       if (isMobile) {
         return const Material(child: Center(child: Text("Desktop Only")));
       }
-      
       return Scaffold(
         backgroundColor: const Color(0xffF0F2F5),
         body: _isLoading
@@ -739,7 +1001,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // 1. KIRI: PAGE LIST
+                    // KIRI
                     Container(
                       width: 280 * scaleFactor,
                       color: Colors.white,
@@ -857,7 +1119,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                       ),
                     ),
 
-                    // 2. TENGAH: EDITOR
+                    // TENGAH
                     Expanded(
                       child: Column(
                         children: [
@@ -881,8 +1143,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                         color: Color(0xffE673B2))),
                                 const Spacer(),
                                 IconButton(
-                                    icon:
-                                        const Icon(Icons.remove, size: 16),
+                                    icon: const Icon(Icons.remove, size: 16),
                                     onPressed: _zoomOut),
                                 Text("${(_zoomLevel * 100).toInt()}%",
                                     style: const TextStyle(fontSize: 12)),
@@ -933,7 +1194,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                               newOffset <=
                                                   _pageScrollController.position
                                                       .maxScrollExtent) {
-                                            _pageScrollController.jumpTo(newOffset);
+                                            _pageScrollController
+                                                .jumpTo(newOffset);
                                           }
                                         }
                                       },
@@ -977,7 +1239,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                       ),
                     ),
 
-                    // 3. KANAN: TOOLBAR
+                    // KANAN
                     Container(
                       width: 300 * scaleFactor,
                       decoration: const BoxDecoration(
@@ -1001,6 +1263,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                         backgroundColor: Colors.white,
                                         foregroundColor: Colors.black87,
                                         elevation: 0,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                                         side: const BorderSide(
                                             color: Colors.grey)),
                                   ),
@@ -1009,7 +1272,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                 IconButton(
                                     onPressed: _removePageBackground,
                                     icon: const Icon(Icons.delete_outline,
-                                        color: Colors.red),
+                                        color: Color(0xffDE6060)),
                                     tooltip: "Hapus Background")
                               ],
                             ),
@@ -1031,10 +1294,55 @@ class GuidebookEditState extends State<GuidebookEdit> {
                             ],
                             const Divider(height: 30),
                             _buildHeader("Font Style", scaleFactor),
-                            // ... Font ...
-                             Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 10), margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(4)), child: DropdownButtonHideUnderline(child: DropdownButton<String>(value: _currentFont, isDense: true, isExpanded: true, items: ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Verdana', 'Sans-Serif'].map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(), onChanged: _changeFont))),
-                             Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 10), margin: const EdgeInsets.only(bottom: 10), decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(4)), child: DropdownButtonHideUnderline(child: DropdownButton<String>(value: _currentFontSize, isDense: true, isExpanded: true, items: [['1', 'Tiny'], ['2', 'Small'], ['3', 'Normal'], ['4', 'Medium'], ['5', 'Large'], ['6', 'Huge'], ['7', 'Max']].map((e) => DropdownMenuItem(value: e[0], child: Text(e[1]))).toList(), onChanged: _changeFontSize))),
-                            
+                            Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10),
+                                margin: const EdgeInsets.only(bottom: 10),
+                                decoration: BoxDecoration(
+                                    border: Border.all(
+                                        color: Colors.grey.shade300),
+                                    borderRadius: BorderRadius.circular(4)),
+                                child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                        value: _currentFont,
+                                        isDense: true,
+                                        isExpanded: true,
+                                        items: [
+                                          'Arial',
+                                          'Courier New',
+                                          'Georgia',
+                                          'Times New Roman',
+                                          'Verdana',
+                                          'Sans-Serif'
+                                        ].map((f) => DropdownMenuItem(
+                                            value: f, child: Text(f))).toList(),
+                                        onChanged: _changeFont))),
+                            Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10),
+                                margin: const EdgeInsets.only(bottom: 10),
+                                decoration: BoxDecoration(
+                                    border: Border.all(
+                                        color: Colors.grey.shade300),
+                                    borderRadius: BorderRadius.circular(4)),
+                                child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                        value: _currentFontSize,
+                                        isDense: true,
+                                        isExpanded: true,
+                                        items: [
+                                          ['1', 'Tiny'],
+                                          ['2', 'Small'],
+                                          ['3', 'Normal'],
+                                          ['4', 'Medium'],
+                                          ['5', 'Large'],
+                                          ['6', 'Huge'],
+                                          ['7', 'Max']
+                                        ].map((e) => DropdownMenuItem(
+                                            value: e[0], child: Text(e[1]))).toList(),
+                                        onChanged: _changeFontSize))),
                             Wrap(spacing: 8, runSpacing: 8, children: [
                               _toolBtn(Icons.format_bold,
                                   () => _execCmd('bold')),
@@ -1068,6 +1376,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 16),
                                     elevation: 0,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                                     side: BorderSide(
                                         color: Colors.grey.shade300)),
                               ),
@@ -1085,7 +1394,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                 icon: const Icon(Icons.table_chart, size: 16),
                                 label: const Text("Insert Table"),
                                 style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xff6366F1),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                                    backgroundColor: const Color(0xff917492),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(
                                         vertical: 16)),
@@ -1097,7 +1407,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                               child: ElevatedButton.icon(
                                 onPressed: _isSaving
                                     ? null
-                                    : _downloadPdfJs, // BUTTON DOWNLOAD PDF
+                                    : _generateAndDownloadPdf, // BUTTON DOWNLOAD PDF
                                 icon: const Icon(Icons.download),
                                 label: _isSaving
                                     ? const SizedBox(
@@ -1106,8 +1416,9 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                         child: CircularProgressIndicator(
                                             strokeWidth: 2,
                                             color: Colors.white))
-                                    : const Text("Download PDF"),
+                                    : const Text("Download & Save PDF"),
                                 style: ElevatedButton.styleFrom(
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                                     backgroundColor: const Color(0xffE673B2),
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(
@@ -1117,10 +1428,21 @@ class GuidebookEditState extends State<GuidebookEdit> {
                             const SizedBox(height: 10),
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton(
-                                onPressed: _saveProjectToDb,
-                                child: const Text("Save Project (Text Only)"),
-                              ),
+                              child: 
+                              ElevatedButton(onPressed:  _saveProjectToDb,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xffF0F0F0),
+                                    foregroundColor: Colors.black87,
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 16),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                                    side: BorderSide(
+                                        color: Colors.grey.shade300)
+                              ), 
+                              child: Text("Save Project"))
+                             
+                                
                             ),
                           ],
                         ),

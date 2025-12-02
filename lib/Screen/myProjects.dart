@@ -11,6 +11,8 @@ import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:vow_web/main.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class Event extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
@@ -336,12 +338,73 @@ class GridItem extends StatelessWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
   const GridItem({super.key, required this.project, required this.onNavigate});
 
+  // --- HELPER: WARNA STATUS ---
+  Color _getStatusBgColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'on_going':
+        return const Color(0xffE6F7ED); // Hijau Muda
+      case 'completed':
+      case 'done':
+        return const Color(0xffE6F7FF); // Biru Muda
+      case 'cancelled':
+        return const Color(0xffFEEBEB); // Merah Muda
+      default:
+        return const Color(0xffEDEDED); // Abu-abu
+    }
+  }
+
+  Color _getStatusTextColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'on_going':
+        return Colors.green;
+      case 'completed':
+      case 'done':
+        return const Color(0xff0095FF);
+      case 'cancelled':
+        return Colors.red;
+      default:
+        return const Color(0xff5E5757);
+    }
+  }
+
+  // --- HELPER: HITUNG PROGRESS WAKTU ---
+  double _calculateTimeProgress() {
+    try {
+      if (project['created_at'] == null || project['event_date'] == null) {
+        return 0.0;
+      }
+
+      final created = DateTime.parse(project['created_at']);
+      final event = DateTime.parse(project['event_date']);
+      final now = DateTime.now();
+
+      // Jika event sudah lewat
+      if (now.isAfter(event)) return 1.0;
+      // Jika baru dibuat (atau tanggal error)
+      if (now.isBefore(created)) return 0.0;
+
+      final totalDuration = event.difference(created).inSeconds;
+      final elapsed = now.difference(created).inSeconds;
+
+      if (totalDuration <= 0) return 0.0;
+
+      return (elapsed / totalDuration).clamp(0.0, 1.0);
+    } catch (e) {
+      return 0.0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final String projectId = project['id'];
     final String projectName = project['project_name'] ?? 'Untitled Project';
-    final String status = project['status'] ?? 'Unknown';
-    final double progressValue = 0.7;
+    // Normalisasi status string
+    final String rawStatus = project['status'] ?? 'Unknown';
+    // Format tampilan status (Ganti underscore dengan spasi, huruf kapital)
+    final String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
+
+    // Hitung Progress Waktu
+    final double progressValue = _calculateTimeProgress();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -379,6 +442,7 @@ class GridItem extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Gambar Project
                     ClipRRect(
                       borderRadius: BorderRadius.circular(5),
                       child: Image.asset(
@@ -389,6 +453,8 @@ class GridItem extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: 10 * scaleFactor),
+
+                    // Nama & Status
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,20 +469,24 @@ class GridItem extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          SizedBox(height: 4 * scaleFactor),
+                          SizedBox(height: 6 * scaleFactor),
+
+                          // Badge Status dengan Warna Dinamis
                           Container(
                             padding: EdgeInsets.symmetric(
-                              horizontal: 6 * scaleFactor,
-                              vertical: 3 * scaleFactor,
+                              horizontal: 8 * scaleFactor,
+                              vertical: 4 * scaleFactor,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xffEDEDED),
+                              color: _getStatusBgColor(rawStatus),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              status,
+                              displayStatus,
                               style: GoogleFonts.montserrat(
-                                fontSize: 11 * scaleFactor,
+                                fontSize: 10 * scaleFactor,
+                                fontWeight: FontWeight.bold,
+                                color: _getStatusTextColor(rawStatus),
                               ),
                               maxLines: 1,
                             ),
@@ -426,23 +496,45 @@ class GridItem extends StatelessWidget {
                     ),
                   ],
                 ),
-                SizedBox(height: 12 * scaleFactor),
-                Text(
-                  'Progress',
-                  style: GoogleFonts.montserrat(
-                    fontSize: 12 * scaleFactor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  maxLines: 1,
+
+                SizedBox(height: 15 * scaleFactor),
+
+                // Label Progress
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Timeline Elapsed', // Mengganti label agar lebih akurat
+                      style: GoogleFonts.montserrat(
+                        fontSize: 11 * scaleFactor,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    Text(
+                      "${(progressValue * 100).toInt()}%",
+                      style: GoogleFonts.montserrat(
+                        fontSize: 11 * scaleFactor,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xff917492),
+                      ),
+                    ),
+                  ],
                 ),
                 SizedBox(height: 6 * scaleFactor),
+
+                // Progress Bar
                 LinearProgressBar(
                   maxSteps: 100,
                   currentStep: (progressValue * 100).toInt(),
                   progressType: LinearProgressBar.progressTypeLinear,
-                  progressColor: const Color(0xff917492),
+                  // Warna berubah merah jika waktu sudah > 90% (Mendekati deadline)
+                  progressColor:
+                      progressValue > 0.9
+                          ? Colors.redAccent
+                          : const Color(0xff917492),
                   backgroundColor: const Color(0xffEDEDED),
-                  minHeight: 5 * scaleFactor,
+                  minHeight: 6 * scaleFactor,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ],
@@ -477,8 +569,6 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
   bool _isLoading = false;
   DateTime? _selectedDate;
 
-  
-
   @override
   void dispose() {
     _projectNameController.dispose();
@@ -496,48 +586,85 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
 
     setState(() => _isLoading = true);
 
+    // 1. AMBIL MANAGER ID (Amankan sesi Manager sebelum melakukan apapun)
+    String managerId = "";
+    try {
+      managerId = await getActiveManagerId();
+      if (managerId.isEmpty) throw "Manager ID not found. Please re-login.";
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error fetching manager ID: $e"),
+            backgroundColor: Colors.red,
+          ),
+        );
+        setState(() => _isLoading = false);
+      }
+      return;
+    }
+
     const String mySupabaseUrl = 'https://hpzufhjbywxnkzcgjpsr.supabase.co';
     const String mySupabaseKey =
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU';
 
-    final mainClient = Supabase.instance.client;
-
-    // AuthClientOptions (Bukan AuthOptions) & Implicit flow agar tidak simpan session
-    final tempClient = SupabaseClient(
-      mySupabaseUrl,
-      mySupabaseKey,
-      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
-    );
-
     try {
-      // 1. Sign Up User Baru
-      final authResponse = await tempClient.auth.signUp(
-        email: _clientEmailController.text.trim(),
-        password: _clientPasswordController.text.trim(),
+      // 2. SIGN UP USER BARU VIA HTTP (SOLUSI ANTI-LOGOUT)
+      // Kita menembak langsung API Auth Supabase agar tidak menyentuh LocalStorage browser.
+      final url = Uri.parse('$mySupabaseUrl/auth/v1/signup');
+      final response = await http.post(
+        url,
+        headers: {'apikey': mySupabaseKey, 'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': _clientEmailController.text.trim(),
+          'password': _clientPasswordController.text.trim(),
+        }),
       );
 
-      if (authResponse.session == null) {
-        if (authResponse.user == null) {
-          throw "Email Confirmation is ON! Please disable 'Confirm Email' in Supabase.";
-        }
+      // Cek respon dari server
+      if (response.statusCode != 200) {
+        final errorData = jsonDecode(response.body);
+        throw errorData['msg'] ??
+            errorData['error_description'] ??
+            "Failed to create account";
       }
 
-      final newClientId = authResponse.user!.id;
+      final responseData = jsonDecode(response.body);
 
-      // 2. Create/Update Profile
-      await tempClient.from('profiles').upsert({
-        'id': newClientId,
+      // Ambil ID dan Token user baru dari response JSON
+      // Struktur respon: { "id": "...", "access_token": "..." } atau { "user": { "id": "..." } } tergantung versi
+      final newUserId = responseData['id'] ?? responseData['user']?['id'];
+      final newUserToken = responseData['access_token'];
+
+      if (newUserId == null) throw "Failed to retrieve User ID.";
+
+      // Jika token null, berarti butuh konfirmasi email
+      if (newUserToken == null) {
+        throw "Account created but verify email is required. Please disable 'Confirm Email' in Supabase Auth settings.";
+      }
+
+      // 3. INSERT PROFILE (Menggunakan PostgrestClient Isolated)
+      // PostgrestClient aman digunakan karena hanya butuh token, tidak simpan sesi.
+      final tempRestClient = PostgrestClient(
+        '$mySupabaseUrl/rest/v1',
+        headers: {
+          'apikey': mySupabaseKey,
+          'Authorization':
+              'Bearer $newUserToken', // Otorisasi sebagai Client Baru
+        },
+      );
+
+      await tempRestClient.from('profiles').upsert({
+        'id': newUserId,
         'full_name': _clientNameController.text.trim(),
-        'role': 'client',
+        'role': 'CLIENT',
         'is_active': true,
+        'manager_id':
+            managerId, // Link ke Manager (Opsional, agar manager bisa lihat)
       });
 
-      await tempClient.dispose();
-
-      // 3. Create Project
-      final managerId = await getActiveManagerId();
-      if (managerId.isEmpty) throw "Manager ID not found. Please re-login.";
-
+      // 4. CREATE PROJECT (Menggunakan Main Client / Manager)
+      final mainClient = Supabase.instance.client;
       await mainClient.from('projects').insert({
         'project_name': _projectNameController.text.trim(),
         'venue_location': _venueController.text.trim(),
@@ -548,10 +675,10 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         'client_name': _clientNameController.text.trim(),
         'client_email': _clientEmailController.text.trim(),
         'client_phone': _phoneController.text.trim(),
-        'linked_client_id': newClientId,
+        'linked_client_id': newUserId,
         'owner_id': managerId,
         'created_by': mainClient.auth.currentUser?.id,
-        'status': 'on_going',
+        'status': 'ON-GOING',
       });
 
       if (mounted) {
@@ -572,8 +699,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         if (message.contains("429")) {
           message = "Too many attempts! Please wait 30 seconds.";
         } else if (message.contains("User already registered")) {
-          message =
-              "Email is already registered! Please use a different email.";
+          message = "Email is already registered!";
         }
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -731,7 +857,12 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                           ),
 
                           _buildLabel("PHONE NUMBER", scaleFactor, isMobile),
-                          _buildTextField(_phoneController, "+62 |", scaleFactor, isMobile),
+                          _buildTextField(
+                            _phoneController,
+                            "+62 |",
+                            scaleFactor,
+                            isMobile,
+                          ),
                           const SizedBox(height: 20),
                         ],
                       ),

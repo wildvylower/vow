@@ -6,17 +6,18 @@ import 'package:vow_web/models/budgetTable.dart';
 import 'package:vow_web/models/enumBudget.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart'; // Tambahkan ini
 
 class Budgets extends StatefulWidget {
   final String projectId;
-  final String searchQuery; // Parameter Wajib
-  final filterBudget filter; // Parameter Wajib
+  final String searchQuery;
+  final filterBudget filter;
 
   const Budgets({
     super.key,
     required this.projectId,
-    required this.searchQuery, // Pastikan ini ada
-    required this.filter, // Pastikan ini ada
+    required this.searchQuery,
+    required this.filter,
   });
   @override
   State<Budgets> createState() => BudgetsState();
@@ -106,16 +107,14 @@ class BudgetsState extends State<Budgets> {
               };
             }).toList();
 
-        // 2. Filter & Search (Menggunakan Parameter dari Parent)
+        // 2. Filter & Search
         List<Map<String, dynamic>> filteredList =
             processedList.where((item) {
-              // Logic Search
               final nameMatches = item['item']
                   .toString()
                   .toLowerCase()
                   .contains(widget.searchQuery.toLowerCase());
 
-              // Logic Filter
               bool statusMatches = true;
               if (widget.filter != filterBudget.noFilter) {
                 final itemStatus =
@@ -126,7 +125,6 @@ class BudgetsState extends State<Budgets> {
               return nameMatches && statusMatches;
             }).toList();
 
-        // 3. Render Tabel Saja (Tanpa Header lagi)
         return SizedBox(
           width: double.infinity,
           child: LayoutBuilder(
@@ -156,7 +154,6 @@ class BudgetsState extends State<Budgets> {
       context: context,
       budgetData: data,
       onEdit: (item) {
-        // Panggil Dialog Edit Budget
         showDialog(
           context: context,
           builder:
@@ -175,31 +172,16 @@ class BudgetsState extends State<Budgets> {
         );
       },
       onDuplicate: (item) => _duplicateBudget(item),
+      // --- UPDATE ON DELETE DI SINI ---
       onDelete: (item) {
         showDialog(
           context: context,
           builder:
-              (ctx) => AlertDialog(
-                title: const Text("Delete Item?"),
-                content: Text(
-                  "Are you sure you want to delete '${item['item']}'?",
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text("Cancel"),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _deleteBudget(item['id']);
-                    },
-                    child: const Text(
-                      "Delete",
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
-                ],
+              (context) => DeleteBudgetDialog(
+                scale: scale,
+                isMobile: isMobile,
+                itemName: item['item'],
+                onConfirm: () => _deleteBudget(item['id']),
               ),
         );
       },
@@ -230,6 +212,122 @@ class BudgetsState extends State<Budgets> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// --- DIALOG BARU: DELETE BUDGET (Style Consistent) ---
+class DeleteBudgetDialog extends StatelessWidget {
+  final double scale;
+  final bool isMobile;
+  final String itemName;
+  final VoidCallback onConfirm;
+
+  const DeleteBudgetDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.itemName,
+    required this.onConfirm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * effectiveScale),
+        width: isMobile ? double.infinity : 400 * scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Text(
+                "Delete Item?",
+                style: GoogleFonts.montserrat(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16 * effectiveScale,
+                ),
+              ),
+            ),
+            SizedBox(height: 30),
+            RichText(
+              text: TextSpan(
+                style: GoogleFonts.montserrat(
+                  fontSize: 14 * effectiveScale,
+                  color: Colors.black87,
+                ),
+                children: [
+                  const TextSpan(text: "Are you sure you want to delete '"),
+                  TextSpan(
+                    text: itemName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const TextSpan(text: "'?"),
+                ],
+              ),
+            ),
+            SizedBox(height: 30),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffD5D4DF),
+                    foregroundColor: const Color(0xff5E5757),
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "CANCEL",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    onConfirm();
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffDE6060),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "DELETE",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -285,9 +383,7 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
       'actual_cost': double.parse(
         _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
       ),
-      // Simpan deskripsi item (bisa kosong atau samakan dengan nama)
       'description': _itemName.text,
-      // Simpan Kategori ke kolom 'category' dengan format DB (ENUM)
       'category': getCategoryDBValue(_selectedCategory),
       'status': _selectedBudgetStatus.name.toLowerCase(),
     };
@@ -389,15 +485,12 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                               child: DropdownButton<Category>(
                                 value: _selectedCategory,
                                 isExpanded: true,
-                                // Tampilkan list kategori baru
                                 items:
                                     Category.values
                                         .map(
                                           (c) => DropdownMenuItem(
                                             value: c,
-                                            child: Text(
-                                              getCategoryUIText(c),
-                                            ), // Gunakan Text UI yang rapi
+                                            child: Text(getCategoryUIText(c)),
                                           ),
                                         )
                                         .toList(),
@@ -544,13 +637,11 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
       text: widget.budgetItem['actual_cost'].toString(),
     );
 
-    // Logic membaca Kategori dari DB (Mencocokkan string DB ke Enum)
     String dbCat = (widget.budgetItem['category'] ?? '').toString();
-    // Coba cocokkan dengan getCategoryDBValue
     try {
       _selectedCategory = Category.values.firstWhere(
         (e) => getCategoryDBValue(e) == dbCat,
-        orElse: () => Category.others, // Fallback
+        orElse: () => Category.others,
       );
     } catch (e) {
       _selectedCategory = Category.others;
@@ -585,7 +676,6 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
         'actual_cost': double.parse(
           _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
         ),
-        // Update kolom category
         'category': getCategoryDBValue(_selectedCategory),
         'status': _selectedBudgetStatus.name.toLowerCase(),
       };
@@ -815,7 +905,6 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
   }
 }
 
-// --- HELPER WIDGETS ---
 Widget _buildLabel(String text, double scale) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 5),

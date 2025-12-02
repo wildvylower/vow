@@ -110,7 +110,7 @@ class _HeaderState extends State<Header> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xffF4F7FE),
+                  color: const Color.fromARGB(255, 255, 238, 254),
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Row(
@@ -149,7 +149,7 @@ class _HeaderState extends State<Header> {
                             style: GoogleFonts.montserrat(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xff2B3674),
+                              color: const Color.fromARGB(255, 0, 0, 0),
                             ),
                           ),
                           Text(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:vow_web/main.dart'; // Pastikan import getActiveManagerId ada
 
 class AddTeamToProjectDialog extends StatefulWidget {
   final String projectId;
@@ -10,7 +11,7 @@ class AddTeamToProjectDialog extends StatefulWidget {
 }
 
 class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
-  String? selectedUserId;
+  String? selectedMemberId;
   List<Map<String, dynamic>> allTeamMembers = [];
   bool isLoading = true;
 
@@ -21,11 +22,19 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
   }
 
   Future<void> _fetchTeam() async {
-    // Ambil semua profil kecuali Client
+    final managerId = await getActiveManagerId();
+    if (managerId.isEmpty) {
+      setState(() => isLoading = false);
+      return;
+    }
+
+    // 1. Ambil daftar staff dari tabel 'team_members'
     final res = await Supabase.instance.client
-        .from('profiles')
-        .select('id, full_name')
-        .neq('role', 'client');
+        .from('team_members')
+        .select('id, name')
+        .eq('manager_id', managerId)
+        .eq('status', 'Active') // Hanya ambil staff yang aktif
+        .order('name');
 
     if (mounted) {
       setState(() {
@@ -36,15 +45,19 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
   }
 
   Future<void> _save() async {
-    if (selectedUserId == null) return;
+    if (selectedMemberId == null) return;
     try {
+      // 2. Simpan ke tabel relasi 'project_members'
+      // Pastikan kolom di DB bernama 'member_id'
       await Supabase.instance.client.from('project_members').insert({
         'project_id': widget.projectId,
-        'user_id': selectedUserId,
+        'member_id': selectedMemberId,
       });
+
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      // Abaikan error duplicate
+      debugPrint("Error adding team: $e");
+      // Abaikan jika error duplikat, tutup saja
       if (mounted) Navigator.pop(context, true);
     }
   }
@@ -71,21 +84,36 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
             isLoading
                 ? const CircularProgressIndicator()
                 : DropdownButtonFormField<String>(
-                  hint: const Text("Select Member"),
-                  value: selectedUserId,
+                  hint: const Text("Select Crew / Staff"),
+                  value: selectedMemberId,
                   items:
-                      allTeamMembers
-                          .map(
-                            (m) => DropdownMenuItem(
-                              value: m['id'] as String,
-                              child: Text(m['full_name'] ?? 'Unknown'),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: (val) => setState(() => selectedUserId = val),
+                      allTeamMembers.map((m) {
+                        return DropdownMenuItem(
+                          value: m['id'] as String,
+                          child: Text(m['name'] ?? 'Unknown'),
+                        );
+                      }).toList(),
+                  onChanged: (val) => setState(() => selectedMemberId = val),
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
                 ),
             const SizedBox(height: 20),
-            ElevatedButton(onPressed: _save, child: const Text("ADD")),
+            ElevatedButton(
+              onPressed: _save,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xffE673B2),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 30,
+                  vertical: 15,
+                ),
+              ),
+              child: const Text("ADD TO PROJECT"),
+            ),
           ],
         ),
       ),

@@ -16,29 +16,35 @@ class PdfInvoiceApi {
   static Future<void> generate(Map<String, dynamic> invoice) async {
     final pdf = pw.Document();
 
-    // Load Font (Optional: Menggunakan font standar Helvetica yang mirip Arial)
-    // Jika ingin font spesifik, bisa load from asset.
-
     // --- PERHITUNGAN DATA ---
     final double subtotal = (invoice['subtotal'] ?? 0).toDouble();
     final double discountPercent = (invoice['discount'] ?? 0).toDouble();
     final double taxPercent = (invoice['tax_rate'] ?? 0).toDouble();
 
-    // Hitung nominal (jika belum ada di DB, hitung on-the-fly)
     final double discountAmount = subtotal * (discountPercent / 100);
     final double taxable = subtotal - discountAmount;
     final double taxAmount = taxable * (taxPercent / 100);
     final double total = taxable + taxAmount;
 
+    // --- AMBIL DATA COMPANY (Fallback jika null) ---
+    final company = invoice['company'] ?? {};
+    final String companyName = company['company_name'] ?? 'VOW ORGANIZER';
+    final String bankDetails =
+        company['invoice_bank_details'] ??
+        'Bank: BCA\nAccount Name: VOW ORGANIZER\nAccount No: 123 456 7890';
+    final String footerNotes =
+        company['invoice_footer_notes'] ??
+        'Note: Please include invoice number in transfer news.';
+
     // --- HALAMAN PDF ---
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(40), // Margin standar dokumen
+        margin: const pw.EdgeInsets.all(40),
         build: (pw.Context context) {
           return [
             // 1. HEADER
-            _buildHeader(invoice),
+            _buildHeader(invoice, companyName),
             pw.SizedBox(height: 30),
 
             // 2. TITLE & NO
@@ -54,7 +60,10 @@ class PdfInvoiceApi {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 // Kiri: Info Bank & Pesan
-                pw.Expanded(flex: 6, child: _buildPaymentInfo()),
+                pw.Expanded(
+                  flex: 6,
+                  child: _buildPaymentInfo(bankDetails, footerNotes),
+                ),
                 pw.SizedBox(width: 20),
                 // Kanan: Angka Total
                 pw.Expanded(
@@ -87,7 +96,10 @@ class PdfInvoiceApi {
 
   // --- WIDGET BUILDERS ---
 
-  static pw.Widget _buildHeader(Map<String, dynamic> invoice) {
+  static pw.Widget _buildHeader(
+    Map<String, dynamic> invoice,
+    String companyName,
+  ) {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -111,20 +123,16 @@ class PdfInvoiceApi {
                   .toUpperCase(),
               style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
             ),
-            pw.Text(
-              invoice['projects']?['client_email'] ?? '',
-              style: const pw.TextStyle(fontSize: 10),
-            ),
+            // UPDATE: Menghapus bagian client email sesuai permintaan
           ],
         ),
 
-        // KANAN: Nama Perusahaan (VOW)
+        // KANAN: Nama Perusahaan
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.end,
           children: [
-            // Anda bisa ganti ini dengan pw.Image jika sudah load logo
             pw.Text(
-              'VOW ORGANIZER',
+              companyName.toUpperCase(),
               style: pw.TextStyle(
                 fontSize: 18,
                 fontWeight: pw.FontWeight.bold,
@@ -133,10 +141,6 @@ class PdfInvoiceApi {
             ),
             pw.Text(
               'Wedding Management',
-              style: const pw.TextStyle(fontSize: 10),
-            ),
-            pw.Text(
-              'Magelang, Jawa Tengah',
               style: const pw.TextStyle(fontSize: 10),
             ),
           ],
@@ -191,12 +195,9 @@ class PdfInvoiceApi {
     double subtotal,
   ) {
     final headers = ['Item', 'Description', 'Total'];
-
-    // Data baris
     final data = [
       [
         invoice['item_name'] ?? 'Item',
-        // Deskripsi bisa multiline, kita trim agar rapi
         (invoice['item_description'] ?? '').toString().trim(),
         currencyFormat.format(subtotal),
       ],
@@ -205,7 +206,7 @@ class PdfInvoiceApi {
     return pw.TableHelper.fromTextArray(
       headers: headers,
       data: data,
-      border: null, // Tanpa border vertikal keras
+      border: null,
       headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
       headerDecoration: const pw.BoxDecoration(
         border: pw.Border(
@@ -222,34 +223,29 @@ class PdfInvoiceApi {
       cellAlignments: {
         0: pw.Alignment.centerLeft,
         1: pw.Alignment.centerLeft,
-        2: pw.Alignment.topRight, // Harga di rata kanan atas
+        2: pw.Alignment.topRight,
       },
       cellStyle: const pw.TextStyle(fontSize: 10),
       cellPadding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 5),
     );
   }
 
-  static pw.Widget _buildPaymentInfo() {
+  static pw.Widget _buildPaymentInfo(String bankInfo, String notes) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(
-          "Please make payment to:",
+          "Payment Details:",
           style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10),
         ),
         pw.SizedBox(height: 5),
-        pw.Text("Bank: BCA", style: const pw.TextStyle(fontSize: 10)),
         pw.Text(
-          "Account Name: VOW ORGANIZER",
-          style: const pw.TextStyle(fontSize: 10),
-        ),
-        pw.Text(
-          "Account No: 123 456 7890",
+          bankInfo, // Data Bank Dinamis
           style: const pw.TextStyle(fontSize: 10),
         ),
         pw.SizedBox(height: 10),
         pw.Text(
-          "Note: Please include invoice number in transfer news.",
+          notes, // Footer Notes Dinamis
           style: pw.TextStyle(
             fontSize: 9,
             fontStyle: pw.FontStyle.italic,
@@ -333,11 +329,7 @@ class PdfInvoiceApi {
           ),
         ),
         pw.SizedBox(height: 5),
-        pw.Container(
-          height: 1,
-          color: PdfColors.pink400,
-          width: 100,
-        ), // Garis dekorasi
+        pw.Container(height: 1, color: PdfColors.pink400, width: 100),
       ],
     );
   }

@@ -60,7 +60,7 @@ dependencies:
   flutter_quill_extensions: ^11.0.0
   pdf: ^3.10.4
   printing: ^5.11.0
-
+http: ^1.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

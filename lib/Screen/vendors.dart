@@ -7,9 +7,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 // Widget imports
 import 'package:vow_web/widgets/header.dart';
-import 'package:vow_web/main.dart'; 
+import 'package:vow_web/main.dart';
 import 'package:vow_web/widgets/addButton.dart';
-import 'package:vow_web/models/vendorTable.dart'; // Pastikan file helper di atas sudah dibuat
+import 'package:vow_web/models/vendorTable.dart';
 
 class VendorsScreen extends StatefulWidget {
   const VendorsScreen({super.key});
@@ -22,7 +22,6 @@ class _VendorsScreenState extends State<VendorsScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final _supabase = Supabase.instance.client;
 
-  // KEMBALI KE MAP (Tanpa Model)
   List<Map<String, dynamic>> _allVendors = [];
   List<Map<String, dynamic>> _filteredVendors = [];
   bool _isLoading = true;
@@ -30,10 +29,31 @@ class _VendorsScreenState extends State<VendorsScreen> {
   String _searchQuery = "";
   final TextEditingController _searchController = TextEditingController();
 
+  // State Role
+  String _userRole = 'MANAJEMEN_WO'; // Default
+
   @override
   void initState() {
     super.initState();
+    _fetchUserRole(); // Ambil role dulu
     _fetchVendors();
+  }
+
+  Future<void> _fetchUserRole() async {
+    final user = _supabase.auth.currentUser;
+    if (user != null) {
+      final data =
+          await _supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+      if (mounted && data != null) {
+        setState(() {
+          _userRole = data['role'] ?? 'MANAJEMEN_WO';
+        });
+      }
+    }
   }
 
   @override
@@ -59,7 +79,6 @@ class _VendorsScreenState extends State<VendorsScreen> {
 
       if (mounted) {
         setState(() {
-          // Langsung cast ke List<Map> tanpa konversi Model
           _allVendors = List<Map<String, dynamic>>.from(data);
           _applyFilter();
           _isLoading = false;
@@ -73,58 +92,64 @@ class _VendorsScreenState extends State<VendorsScreen> {
 
   void _applyFilter() {
     setState(() {
-      _filteredVendors = _allVendors.where((vendor) {
-        final name = (vendor['name'] ?? '').toString().toLowerCase();
-        final category = (vendor['category'] ?? '').toString().toLowerCase();
-        final cp = (vendor['contact_person'] ?? '').toString().toLowerCase();
-        final query = _searchQuery.toLowerCase();
+      _filteredVendors =
+          _allVendors.where((vendor) {
+            final name = (vendor['name'] ?? '').toString().toLowerCase();
+            final category =
+                (vendor['category'] ?? '').toString().toLowerCase();
+            final cp =
+                (vendor['contact_person'] ?? '').toString().toLowerCase();
+            final query = _searchQuery.toLowerCase();
 
-        return name.contains(query) ||
-            category.contains(query) ||
-            cp.contains(query);
-      }).toList();
+            return name.contains(query) ||
+                category.contains(query) ||
+                cp.contains(query);
+          }).toList();
     });
   }
 
   Future<void> _deleteVendor(String id) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Delete Vendor"),
-        content: const Text("Are you sure? This action cannot be undone."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancel"),
+      builder:
+          (context) => AlertDialog(
+            title: const Text("Delete Vendor"),
+            content: const Text("Are you sure? This action cannot be undone."),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text("Cancel"),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text(
+                  "Delete",
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Delete", style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
     );
 
     if (confirm == true) {
       try {
         await _supabase.from('vendors').delete().eq('id', id);
-        _fetchVendors(); 
+        _fetchVendors();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Vendor deleted")),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text("Vendor deleted")));
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Error: $e")),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("Error: $e")));
         }
       }
     }
   }
 
-  // Dialog menerima Map (atau null jika Add New)
   Future<void> _openVendorDialog({Map<String, dynamic>? vendor}) async {
     final result = await showDialog<bool>(
       context: context,
@@ -139,8 +164,8 @@ class _VendorsScreenState extends State<VendorsScreen> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
+    // Cek Permission
+    final bool canEdit = _userRole != 'TIM_INTERNAL_WO';
 
     return Scaffold(
       key: _scaffoldKey,
@@ -151,7 +176,10 @@ class _VendorsScreenState extends State<VendorsScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final availableWidth = constraints.maxWidth;
-              final scaleFactor = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+              final scaleFactor =
+                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+              final horizontalPadding =
+                  isMobile ? 20.0 : (availableWidth < 800 ? 70.0 : 90.0);
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,7 +189,9 @@ class _VendorsScreenState extends State<VendorsScreen> {
 
                   // Title
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
+                    ),
                     child: Text(
                       "Vendors",
                       style: TextStyle(
@@ -175,7 +205,9 @@ class _VendorsScreenState extends State<VendorsScreen> {
 
                   // Search & Add Button
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: horizontalPadding,
+                    ),
                     child: Row(
                       children: [
                         Expanded(
@@ -184,7 +216,9 @@ class _VendorsScreenState extends State<VendorsScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(5),
-                              border: Border.all(color: const Color(0xffBCBCCB)),
+                              border: Border.all(
+                                color: const Color(0xffBCBCCB),
+                              ),
                             ),
                             child: TextField(
                               controller: _searchController,
@@ -212,20 +246,31 @@ class _VendorsScreenState extends State<VendorsScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 16),
-                        addVendor(scaleFactor, isMobile)
+                        // Tampilkan tombol Add hanya jika BUKAN Tim Internal
+                        if (canEdit) ...[
+                          const SizedBox(width: 16),
+                          addVendor(scaleFactor, isMobile),
+                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
 
                   Expanded(
-                    child: _isLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : Padding(
-                            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                            child: vendorTable(scaleFactor, isMobile),
-                          ),
+                    child:
+                        _isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: horizontalPadding,
+                              ),
+                              // Pass permission flag ke table builder
+                              child: vendorTable(
+                                scaleFactor,
+                                isMobile,
+                                canEdit,
+                              ),
+                            ),
                   ),
                   const SizedBox(height: 20),
                 ],
@@ -237,18 +282,25 @@ class _VendorsScreenState extends State<VendorsScreen> {
     );
   }
 
-  Widget vendorTable(double scale, bool isMobile) {
+  Widget vendorTable(double scale, bool isMobile, bool canEdit) {
     final columnModel = getVendorColumnList(scale);
     final rowData = getVendorTableData(
       context: context,
       effectiveScale: scale,
-      vendorData: _filteredVendors, // List Map
-      onEdit: (item) {
-        _openVendorDialog(vendor: item); // Pass Map ke Dialog
-      },
-      onDelete: (item) {
-        _deleteVendor(item['id']); // Akses ID pakai Key
-      },
+      vendorData: _filteredVendors,
+      // Jika tidak punya akses edit, kirim null agar tombol hilang
+      onEdit:
+          canEdit
+              ? (item) {
+                _openVendorDialog(vendor: item);
+              }
+              : null,
+      onDelete:
+          canEdit
+              ? (item) {
+                _deleteVendor(item['id']);
+              }
+              : null,
     );
 
     return Container(
@@ -282,9 +334,9 @@ class _VendorsScreenState extends State<VendorsScreen> {
   }
 }
 
-// --- FORM DIALOG (Menggunakan Map<String, dynamic>) ---
+// --- FORM DIALOG (Tetap sama) ---
 class VendorFormDialog extends StatefulWidget {
-  final Map<String, dynamic>? vendor; // Pake Map lagi
+  final Map<String, dynamic>? vendor;
 
   const VendorFormDialog({super.key, this.vendor});
 
@@ -294,14 +346,14 @@ class VendorFormDialog extends StatefulWidget {
 
 class _VendorFormDialogState extends State<VendorFormDialog> {
   final _supabase = Supabase.instance.client;
-  
+
   late TextEditingController nameController;
   late TextEditingController cpController;
   late TextEditingController phoneController;
   late TextEditingController emailController;
   late TextEditingController addressController;
   late TextEditingController notesController;
-  
+
   List<String> _categoryOptions = [];
   String? _selectedCategory;
   bool _loadingCategories = true;
@@ -313,15 +365,16 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   void initState() {
     super.initState();
     _fetchCategories();
-    
-    // Akses data pakai Map (['key'])
+
     nameController = TextEditingController(text: widget.vendor?['name']);
-    cpController = TextEditingController(text: widget.vendor?['contact_person']);
+    cpController = TextEditingController(
+      text: widget.vendor?['contact_person'],
+    );
     phoneController = TextEditingController(text: widget.vendor?['phone']);
     emailController = TextEditingController(text: widget.vendor?['email']);
     addressController = TextEditingController(text: widget.vendor?['address']);
     notesController = TextEditingController(text: widget.vendor?['notes']);
-    
+
     if (widget.vendor != null) {
       _selectedCategory = widget.vendor!['category'];
     }
@@ -340,25 +393,37 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
 
   Future<void> _fetchCategories() async {
     try {
-      // Ambil kategori unik dari tabel vendors
-      final response = await _supabase
-          .from('vendors') 
-          .select('category'); 
+      final List<String> presetCategories = [
+        'VENUE',
+        'MC',
+        'MUSIC & ENTERTAINMENT',
+        'MUA',
+        'ATTIRE',
+        'DECORATION',
+        'PHOTO - VIDEO',
+        'SOUNDSYSTEM - LIGHTNING',
+        'EQUIPMENT',
+        'CATERING',
+        'WEDDING ORGANIZER',
+        'WEDDING CAR',
+        'SOUVENIR',
+        'KAMAR HOTEL',
+        'EFFECT',
+        'PHOTOBOOTH',
+      ];
+
+      final response = await _supabase.from('vendors').select('category');
 
       if (mounted) {
         setState(() {
           final Set<String> uniqueCats = {};
+          uniqueCats.addAll(presetCategories);
           for (var item in response) {
-            if (item['category'] != null) uniqueCats.add(item['category'] as String);
+            if (item['category'] != null) {
+              uniqueCats.add(item['category'] as String);
+            }
           }
-          
           _categoryOptions = uniqueCats.toList()..sort();
-          
-          // Tambahkan opsi default jika kosong
-          if (_categoryOptions.isEmpty) {
-             _categoryOptions = ['Catering', 'Venue', 'Decoration', 'MUA', 'Attire', 'Documentation', 'Entertainment', 'Other'];
-          }
-          
           _loadingCategories = false;
         });
       }
@@ -366,8 +431,25 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
       debugPrint('Error fetching categories: $e');
       if (mounted) {
         setState(() {
-           _categoryOptions = ['Catering', 'Venue', 'Decoration', 'MUA', 'Other'];
-           _loadingCategories = false;
+          _categoryOptions = [
+            'VENUE',
+            'MC',
+            'MUSIC & ENTERTAINMENT',
+            'MUA',
+            'ATTIRE',
+            'DECORATION',
+            'PHOTO - VIDEO',
+            'SOUNDSYSTEM - LIGHTNING',
+            'EQUIPMENT',
+            'CATERING',
+            'WEDDING ORGANIZER',
+            'WEDDING CAR',
+            'SOUVENIR',
+            'KAMAR HOTEL',
+            'EFFECT',
+            'PHOTOBOOTH',
+          ]..sort();
+          _loadingCategories = false;
         });
       }
     }
@@ -377,10 +459,10 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
     if (nameController.text.isEmpty) return;
 
     if (_selectedCategory == null) {
-       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Please select a category")),
-       );
-       return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Please select a category")));
+      return;
     }
 
     setState(() => isSubmitting = true);
@@ -402,23 +484,25 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         await _supabase
             .from('vendors')
             .update(dataToSave)
-            .eq('id', widget.vendor!['id']); // Akses ID pakai Map Key
+            .eq('id', widget.vendor!['id']);
       } else {
         await _supabase.from('vendors').insert(dataToSave);
       }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(isEditing ? "Vendor updated" : "Vendor added")),
+          SnackBar(
+            content: Text(isEditing ? "Vendor updated" : "Vendor added"),
+          ),
         );
-        Navigator.pop(context, true); // Return true to indicate success
+        Navigator.pop(context, true);
       }
     } catch (e) {
       debugPrint("Error saving vendor: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error: $e")),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
       }
     } finally {
       if (mounted) setState(() => isSubmitting = false);
@@ -428,14 +512,15 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = MediaQuery.of(context).size.width;
         final scale = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
         return Dialog(
-          insetPadding: isMobile
+          insetPadding:
+              isMobile
                   ? EdgeInsets.zero
                   : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
           child: Container(
@@ -443,22 +528,25 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
             width: isMobile ? double.infinity : 600 * scale,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
             ),
             child: SafeArea(
-              child: SingleChildScrollView( 
+              child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(child: isEditing ? _labelText('Edit Vendor', scale) : _labelText('Add New Vendor', scale),),
-                    
+                    Center(
+                      child:
+                          isEditing
+                              ? _labelText('Edit Vendor', scale)
+                              : _labelText('Add New Vendor', scale),
+                    ),
                     const SizedBox(height: 30),
-                    
                     _labelText('VENDOR NAME', scale),
                     const SizedBox(height: 5),
                     _inputText(nameController, 'Input Vendor Name', scale),
-                    
                     const SizedBox(height: 20),
                     _labelText('CATEGORY', scale),
                     const SizedBox(height: 5),
@@ -469,54 +557,81 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: DropdownButtonHideUnderline(
-                        child: _loadingCategories
-                            ? const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
-                            : DropdownButton<String>(
-                                value: _selectedCategory,
-                                hint: Text("Select Category", style: TextStyle(color: Colors.grey, fontSize: 14 * scale)),
-                                isExpanded: true,
-                                icon: const Icon(Icons.arrow_drop_down, color: Color(0xff917492)),
-                                items: _categoryOptions.map((String category) {
-                                  return DropdownMenuItem<String>(
-                                    value: category,
-                                    child: Text(category, style: TextStyle(fontSize: 14 * scale)),
-                                  );
-                                }).toList(),
-                                onChanged: (String? newValue) {
-                                  setState(() {
-                                    _selectedCategory = newValue;
-                                  });
-                                },
-                              ),
+                        child:
+                            _loadingCategories
+                                ? const Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                                : DropdownButton<String>(
+                                  value: _selectedCategory,
+                                  hint: Text(
+                                    "Select Category",
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 14 * scale,
+                                    ),
+                                  ),
+                                  isExpanded: true,
+                                  icon: const Icon(
+                                    Icons.arrow_drop_down,
+                                    color: Color(0xff917492),
+                                  ),
+                                  items:
+                                      _categoryOptions.map((String category) {
+                                        return DropdownMenuItem<String>(
+                                          value: category,
+                                          child: Text(
+                                            category,
+                                            style: TextStyle(
+                                              fontSize: 14 * scale,
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                  onChanged: (String? newValue) {
+                                    setState(() {
+                                      _selectedCategory = newValue;
+                                    });
+                                  },
+                                ),
                       ),
                     ),
-                    
                     const SizedBox(height: 20),
                     _labelText('CONTACT PERSON', scale),
                     const SizedBox(height: 5),
                     _inputText(cpController, 'Contact Person Name', scale),
-                    
                     const SizedBox(height: 20),
                     _labelText('VENDOR CONTACTS', scale),
                     const SizedBox(height: 5),
                     Row(
                       children: [
-                        Expanded(child: _inputText(emailController, 'example@gmail.com', scale)),
+                        Expanded(
+                          child: _inputText(
+                            emailController,
+                            'example@gmail.com',
+                            scale,
+                          ),
+                        ),
                         const SizedBox(width: 10),
-                        Expanded(child: _inputText(phoneController, '+62', scale)),
+                        Expanded(
+                          child: _inputText(phoneController, '+62', scale),
+                        ),
                       ],
                     ),
-                    
                     const SizedBox(height: 20),
                     _labelText('ADDRESS', scale),
                     const SizedBox(height: 5),
                     _inputText(addressController, 'Input Address', scale),
-
                     const SizedBox(height: 20),
                     _labelText('NOTES', scale),
                     const SizedBox(height: 5),
                     _inputText(notesController, 'Input Notes', scale),
-
                     const SizedBox(height: 30),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
@@ -551,12 +666,20 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                               borderRadius: BorderRadius.circular(5),
                             ),
                           ),
-                          child: isSubmitting 
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : const Text(
-                                  'SAVE',
-                                  style: TextStyle(color: Colors.white),
-                                ),
+                          child:
+                              isSubmitting
+                                  ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                  : const Text(
+                                    'SAVE',
+                                    style: TextStyle(color: Colors.white),
+                                  ),
                         ),
                       ],
                     ),

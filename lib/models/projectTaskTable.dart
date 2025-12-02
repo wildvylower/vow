@@ -17,16 +17,16 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: 30,
     ),
-    // --- KOLOM DESKRIPSI (Updated) ---
+    // --- KOLOM DESKRIPSI (Kembali ke Text Widget Biasa) ---
     ColumnHeaderModel(
       id: 2,
       slug: "description",
       label: "Description",
       orderNumber: 2,
-      columnType: RowFieldWidgetType.customWidget, // Custom agar bisa wrap text
+      columnType: RowFieldWidgetType.textWidget, // Diubah jadi textWidget
       fixedWidth: 40,
     ),
-    // ---------------------------------
+    // -----------------------------------------------------
     ColumnHeaderModel(
       id: 3,
       slug: "completedBy",
@@ -109,26 +109,17 @@ List<RowWidgetModel> getTaskTableData({
             columnHeaderModel: columnWidgetModel.columnsList[0],
             value: item['task'],
           ),
-          // 2. Description (Tanpa Wrap / Single Line)
+
+          // 2. Description
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[1],
-            value: Container(
-              // Container membantu membatasi area agar ellipsis bekerja dengan baik
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Text(
-                item['description'] ?? '-',
-                style: GoogleFonts.montserrat(
-                  color: Colors.black87,
-                  fontSize: 11 * effectiveScale,
-                ),
-                maxLines: 1, // Paksa hanya 1 baris
-                overflow:
-                    TextOverflow.ellipsis, // Potong teks dengan tanda '...'
-                softWrap: false, // Matikan wrapping
-              ),
+            value: item['description'] ?? '-',
+            style: GoogleFonts.montserrat(
+              color: Colors.black,
+              fontSize: 12 * effectiveScale,
             ),
           ),
+
           // 3. Executed By
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[2],
@@ -187,16 +178,12 @@ List<RowWidgetModel> getTaskTableData({
 }
 
 Color _getStatusColor(String status) {
-  switch (status) {
-    case 'Completed':
-      return Colors.green;
-    case 'Overdue':
-      return Colors.red;
-    case 'In Progress':
-      return Colors.orange;
-    default:
-      return Colors.black;
-  }
+  // Case insensitive check
+  String st = status.toLowerCase();
+  if (st == 'completed') return Colors.green;
+  if (st == 'overdue') return Colors.red;
+  if (st == 'in progress') return Colors.orange;
+  return Colors.black;
 }
 
 Widget _buildActionButtons(
@@ -209,7 +196,8 @@ Widget _buildActionButtons(
   Function(Map<String, dynamic>)? onComplete,
 ) {
   bool isManager = userRole == 'MANAJEMEN_WO';
-  bool isCompleted = item['status'] == 'Completed';
+  String status = (item['status'] ?? '').toString().toLowerCase();
+  bool isCompleted = status == 'completed';
 
   return Row(
     mainAxisSize: MainAxisSize.min,
@@ -223,7 +211,7 @@ Widget _buildActionButtons(
             color: Colors.green,
           ),
           padding: EdgeInsets.zero,
-          tooltip: "Complete Task",
+          tooltip: status == 'to do' ? "Start Task" : "Complete Task",
           constraints: const BoxConstraints(),
           onPressed: () => onComplete?.call(item),
         ),

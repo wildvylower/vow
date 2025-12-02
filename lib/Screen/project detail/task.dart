@@ -57,23 +57,23 @@ class _TaskTabState extends State<TaskTab> {
 
   // --- CRUD ACTIONS ---
 
-  // 1. ADD / UPDATE TASK
+  // 1. ADD / UPDATE TASK (Disesuaikan dengan tabel public.tasks)
   Future<void> _saveTask({
     String? id,
     required String title,
-    required String description, // Input deskripsi tugas
+    required String description,
     required DateTime? dueDate,
     required String status,
     required String priority,
   }) async {
     try {
+      // Mapping sesuai tabel: id, project_id, title, description, due_date, status
       final data = {
         'project_id': widget.projectId,
         'title': title,
-        'description': description,
-        'due_date': dueDate?.toIso8601String(),
-        'status': _mapStatusToDb(status),
-        // 'priority': priority // Uncomment jika kolom priority sudah ada di DB
+        'description': description, // Text nullable
+        'due_date': dueDate?.toIso8601String(), // Date nullable
+        'status': _mapStatusToDb(status), // Enum type
       };
 
       if (id == null) {
@@ -121,7 +121,7 @@ class _TaskTabState extends State<TaskTab> {
         'title': "${item['task']} (Copy)",
         'description': item['description'],
         'due_date': item['deadline_raw'],
-        'status': 'todo',
+        'status': 'todo', // Default ke todo
       });
       if (mounted)
         ScaffoldMessenger.of(
@@ -135,17 +135,27 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // 4. COMPLETE TASK
-  Future<void> _completeTask(String id, String picName) async {
+  // 4. START TASK (TO DO -> IN PROGRESS)
+  Future<void> _startTask(String id, String picName) async {
     try {
+      // PERBAIKAN: Simpan nama PIC ke kolom 'completed_by'
+      // agar nama ini muncul di kolom Executed By.
       await supabase
           .from('tasks')
-          .update({'status': 'completed', 'completed_by': picName})
+          .update({
+            'status': 'in_progress',
+            'completed_by': picName, // <--- SIMPAN NAMA DI SINI
+            'updated_at': DateTime.now().toIso8601String(),
+          })
           .eq('id', id);
+
       if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Task Completed!")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Task Started by $picName! Status: On Progress"),
+            backgroundColor: Colors.blue,
+          ),
+        );
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(
@@ -154,7 +164,37 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // Helper Mappings
+  // 5. COMPLETE TASK (IN PROGRESS -> COMPLETED)
+  Future<void> _markAsCompleted(String id) async {
+    try {
+      // PERBAIKAN: Hanya update status jadi completed.
+      // Kita TIDAK mengambil user login lagi, agar nama 'completed_by'
+      // yang diisi saat '_startTask' tidak tertimpa/hilang.
+
+      await supabase
+          .from('tasks')
+          .update({
+            'status': 'completed',
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', id);
+
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Task Completed!"),
+            backgroundColor: Colors.green,
+          ),
+        );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+    }
+  }
+
+  // Helper Mappings (Enum PostgreSQL ke UI)
   String _mapStatusToDb(String uiStatus) {
     switch (uiStatus) {
       case 'To Do':
@@ -164,14 +204,16 @@ class _TaskTabState extends State<TaskTab> {
       case 'Completed':
         return 'completed';
       case 'Overdue':
-        return 'overdue';
+        return 'overdue'; // Jika enum mendukung
       default:
         return 'todo';
     }
   }
 
   String _mapStatusToUi(String? dbStatus) {
-    switch (dbStatus) {
+    // Handle null atau lowercase dari DB
+    final st = (dbStatus ?? 'todo').toLowerCase();
+    switch (st) {
       case 'todo':
         return 'To Do';
       case 'in_progress':
@@ -258,7 +300,8 @@ class _TaskTabState extends State<TaskTab> {
                             'completed_by': t['completed_by'] ?? '-',
                             'deadline': dateUi,
                             'deadline_raw': dateRaw,
-                            'priority': 'High',
+                            'priority':
+                                'High', // Default visual, kolom priority tidak ada di tabel
                             'status': _mapStatusToUi(t['status']),
                           };
                         }).toList();
@@ -271,7 +314,7 @@ class _TaskTabState extends State<TaskTab> {
                               item['description'].toString().toLowerCase();
                           final query = searchQuery.toLowerCase();
 
-                          // Search by Title OR Description
+                          // Search
                           final matchSearch =
                               title.contains(query) || desc.contains(query);
 
@@ -303,6 +346,7 @@ class _TaskTabState extends State<TaskTab> {
     );
   }
 
+  // ... (Sisa kode Widget Helper seperti filterButton, addButton sama, tidak berubah) ...
   String getFilterText(filterOptions option) {
     switch (option) {
       case filterOptions.all:
@@ -385,38 +429,42 @@ class _TaskTabState extends State<TaskTab> {
         showDialog(
           context: context,
           builder:
-              (ctx) => AlertDialog(
-                title: const Text("Delete Task?"),
-                content: Text("Delete '${item['task']}'?"),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text("Cancel"),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _deleteTask(item['id']);
-                    },
-                    child: const Text(
-                      "Delete",
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
-                ],
+              (context) => DeleteTaskDialog(
+                scale: scale,
+                isMobile: isMobile,
+                taskName: item['task'],
+                onConfirm: () => _deleteTask(item['id']),
               ),
         );
       },
+      // --- LOGIC COMPLETE BUTTON ---
       onComplete: (item) {
-        showDialog(
-          context: context,
-          builder:
-              (context) => CompleteTaskDialog(
-                scale: scale,
-                isMobile: isMobile,
-                onConfirm: (picName) => _completeTask(item['id'], picName),
-              ),
-        );
+        final String status = item['status'];
+
+        // 1. TO DO -> Start Working
+        if (status == 'To Do' || status == 'Overdue') {
+          showDialog(
+            context: context,
+            builder:
+                (context) => StartTaskDialog(
+                  scale: scale,
+                  isMobile: isMobile,
+                  onConfirm: (picName) => _startTask(item['id'], picName),
+                ),
+          );
+        }
+        // 2. IN PROGRESS -> Confirm Complete
+        else if (status == 'In Progress') {
+          showDialog(
+            context: context,
+            builder:
+                (ctx) => CompleteTaskDialog(
+                  scale: scale,
+                  isMobile: isMobile,
+                  onConfirm: () => _markAsCompleted(item['id']),
+                ),
+          );
+        }
       },
     );
 
@@ -439,12 +487,154 @@ class _TaskTabState extends State<TaskTab> {
   }
 }
 
-// --- MODAL ADD & EDIT TASK (Dengan Field Description) ---
+// --- DIALOG BARU: START TASK ---
+class StartTaskDialog extends StatefulWidget {
+  final double scale;
+  final bool isMobile;
+  final Function(String) onConfirm;
+
+  const StartTaskDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.onConfirm,
+  });
+
+  @override
+  State<StartTaskDialog> createState() => _StartTaskDialogState();
+}
+
+class _StartTaskDialogState extends State<StartTaskDialog> {
+  final _nameController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
+    return Dialog(
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * effectiveScale),
+        width: widget.isMobile ? double.infinity : 400 * widget.scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Text(
+                  "Start working on this task?",
+                  style: GoogleFonts.montserrat(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16 * effectiveScale,
+                  ),
+                ),
+              ),
+              SizedBox(height: 30),
+              Text(
+                "Who will do this work?",
+                style: GoogleFonts.montserrat(fontSize: 14 * effectiveScale),
+              ),
+              SizedBox(height: 5),
+              TextFormField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  hintText: "Enter Name",
+                  hintStyle: GoogleFonts.montserrat(
+                    fontSize: 14 * effectiveScale,
+                    color: const Color(0xffCBC5CF),
+                  ),
+                  filled: true,
+                  fillColor: const Color(0xffEFE8F3),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide.none,
+                  ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                ),
+                validator: (v) => v!.isEmpty ? "Required" : null,
+              ),
+              SizedBox(height: 30),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffD5D4DF),
+                      foregroundColor: const Color(0xff5E5757),
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      "CANCEL",
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12 * effectiveScale,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (_formKey.currentState!.validate()) {
+                        widget.onConfirm(_nameController.text);
+                        Navigator.pop(context);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffE673B2),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      "START",
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12 * effectiveScale,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --- MODAL ADD & EDIT TASK ---
 class TaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
   final Map<String, dynamic>? initialData;
-
   final Function({
     String? id,
     required String title,
@@ -478,8 +668,6 @@ class _TaskDialogState extends State<TaskDialog> {
   void initState() {
     super.initState();
     taskName = TextEditingController(text: widget.initialData?['task'] ?? '');
-
-    // Load Description
     String desc = widget.initialData?['description'] ?? '';
     if (desc == '-') desc = '';
     taskDescription = TextEditingController(text: desc);
@@ -507,7 +695,6 @@ class _TaskDialogState extends State<TaskDialog> {
 
   void _submit() {
     if (taskName.text.isEmpty) return;
-
     String statusStr = 'To Do';
     if (selectedStatus == statusOptions.inProgress) statusStr = 'In Progress';
     if (selectedStatus == statusOptions.completed) statusStr = 'Completed';
@@ -556,16 +743,13 @@ class _TaskDialogState extends State<TaskDialog> {
                 ),
               ),
               SizedBox(height: 30),
-
               _buildLabel('TASK NAME', effectiveScale),
               _buildInput(taskName, 'Enter task name', effectiveScale),
               SizedBox(height: 20),
-
-              // --- DESKRIPSI TUGAS (MENGGANTIKAN ASSIGNED TO) ---
               _buildLabel('DESCRIPTION', effectiveScale),
               TextFormField(
                 controller: taskDescription,
-                maxLines: 3, // Multi-line agar muat banyak teks
+                maxLines: 3,
                 decoration: InputDecoration(
                   hintText: 'Enter task description',
                   filled: true,
@@ -576,10 +760,7 @@ class _TaskDialogState extends State<TaskDialog> {
                   ),
                 ),
               ),
-
-              // ---------------------------------------------------
               SizedBox(height: 20),
-
               _buildLabel('DEADLINE', effectiveScale),
               DateTimeFormField(
                 initialValue: selectedDate,
@@ -605,7 +786,6 @@ class _TaskDialogState extends State<TaskDialog> {
                 onChanged: (dt) => selectedDate = dt,
               ),
               SizedBox(height: 20),
-
               Row(
                 children: [
                   Expanded(
@@ -666,7 +846,6 @@ class _TaskDialogState extends State<TaskDialog> {
                 ],
               ),
               SizedBox(height: 30),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -764,10 +943,11 @@ class _TaskDialogState extends State<TaskDialog> {
   );
 }
 
-class CompleteTaskDialog extends StatefulWidget {
+// --- DIALOG BARU: COMPLETE TASK (Style Updated) ---
+class CompleteTaskDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
-  final Function(String) onConfirm;
+  final VoidCallback onConfirm;
 
   const CompleteTaskDialog({
     super.key,
@@ -777,143 +957,204 @@ class CompleteTaskDialog extends StatefulWidget {
   });
 
   @override
-  State<CompleteTaskDialog> createState() => _CompleteTaskDialogState();
+  Widget build(BuildContext context) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * effectiveScale),
+        width: isMobile ? double.infinity : 400 * scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Text(
+                "Complete Task?",
+                style: GoogleFonts.montserrat(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16 * effectiveScale,
+                ),
+              ),
+            ),
+            SizedBox(height: 30),
+            Text(
+              "Are you sure this task is completed?",
+              style: GoogleFonts.montserrat(fontSize: 14 * effectiveScale),
+            ),
+            SizedBox(height: 30),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffD5D4DF),
+                    foregroundColor: const Color(0xff5E5757),
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "CANCEL",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    onConfirm();
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffE673B2),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "YES, COMPLETE",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _CompleteTaskDialogState extends State<CompleteTaskDialog> {
-  final _nameController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+// --- DIALOG BARU: DELETE TASK (Style Updated) ---
+class DeleteTaskDialog extends StatelessWidget {
+  final double scale;
+  final bool isMobile;
+  final String taskName;
+  final VoidCallback onConfirm;
+
+  const DeleteTaskDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.taskName,
+    required this.onConfirm,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
+    final effectiveScale = isMobile ? 1.0 : scale;
     return Dialog(
       insetPadding:
-          widget.isMobile
+          isMobile
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      backgroundColor:
-          Colors.transparent, // Transparan agar radius container terlihat
+      backgroundColor: Colors.transparent,
       child: Container(
         padding: EdgeInsets.all(24 * effectiveScale),
-        width: widget.isMobile ? double.infinity : 400 * widget.scale,
-        // Height dihapus agar menyesuaikan konten (wrap content)
+        width: isMobile ? double.infinity : 400 * scale,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20), // Radius Modal
+          borderRadius: BorderRadius.circular(20),
         ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize:
-                MainAxisSize.min, // Agar tidak memenuhi layar vertikal
-            crossAxisAlignment: CrossAxisAlignment.start, // Rata kiri agar rapi
-            children: [
-              Center(
-                child: Text(
-                  "Complete Task",
-                  style: GoogleFonts.montserrat(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16 * effectiveScale,
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Text(
+                "Delete Task?",
+                style: GoogleFonts.montserrat(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16 * effectiveScale,
                 ),
               ),
-              SizedBox(height: 30),
-
-              Text(
-                "WHO EXECUTED THIS TASK?",
-                style: GoogleFonts.montserrat(fontSize: 14 * effectiveScale),
-              ),
-              SizedBox(height: 5),
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(
-                  hintText: "Enter Name",
-                  hintStyle: GoogleFonts.montserrat(
-                    fontSize: 14 * effectiveScale,
-                    color: const Color(0xffCBC5CF),
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xffEFE8F3),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
+            ),
+            SizedBox(height: 30),
+            RichText(
+              text: TextSpan(
+                style: GoogleFonts.montserrat(
+                  fontSize: 14 * effectiveScale,
+                  color: Colors.black87,
                 ),
-                validator: (v) => v!.isEmpty ? "Required" : null,
-              ),
-              SizedBox(height: 30),
-
-              // --- BUTTONS (Updated Design) ---
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  // TOMBOL CANCEL
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xffD5D4DF), // Abu-abu
-                      foregroundColor: const Color(0xff5E5757), // Teks Abu tua
-                      elevation: 0,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          5,
-                        ), // Radius kotak 5
-                      ),
-                    ),
-                    child: Text(
-                      "CANCEL",
-                      style: GoogleFonts.montserrat(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12 * effectiveScale,
-                      ),
-                    ),
+                  const TextSpan(text: "Are you sure you want to delete '"),
+                  TextSpan(
+                    text: taskName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-
-                  const SizedBox(width: 10),
-
-                  // TOMBOL CONFIRM
-                  ElevatedButton(
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        widget.onConfirm(_nameController.text);
-                        Navigator.pop(context);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xffE673B2), // Pink Vow
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          5,
-                        ), // Radius kotak 5
-                      ),
-                    ),
-                    child: Text(
-                      "CONFIRM",
-                      style: GoogleFonts.montserrat(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12 * effectiveScale,
-                      ),
-                    ),
-                  ),
+                  const TextSpan(text: "'?"),
                 ],
               ),
-            ],
-          ),
+            ),
+            SizedBox(height: 30),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffD5D4DF),
+                    foregroundColor: const Color(0xff5E5757),
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "CANCEL",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    onConfirm();
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffDE6060), // Warna Merah
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "DELETE",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

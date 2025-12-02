@@ -158,7 +158,7 @@ class LoginState extends State<Login> {
                       child: Column(
                         children: [
                           Text(
-                            'Hello!',
+                            'Welcome!',
                             style: TextStyle(
                               fontSize: isMobile ? 24 : 24 * scaleFactor,
                               fontWeight: FontWeight.bold,
@@ -167,7 +167,7 @@ class LoginState extends State<Login> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Login To Enter!',
+                            'Please login to continue!',
                             style: TextStyle(
                               fontSize: isMobile ? 16 : 16 * scaleFactor,
                               color: Colors.black,
@@ -300,16 +300,6 @@ class LoginState extends State<Login> {
 
                           const SizedBox(height: 20),
 
-                          Text(
-                            'Forgot Password?',
-                            style: TextStyle(
-                              fontSize: isMobile ? 12 : 12 * scaleFactor,
-                              color: Colors.black,
-                            ),
-                          ),
-
-                          const SizedBox(height: 30),
-
                           const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20),
                             child: Divider(color: Colors.grey, thickness: 1),
@@ -317,7 +307,7 @@ class LoginState extends State<Login> {
 
                           const SizedBox(height: 20),
                           Text(
-                            'Request manager account',
+                            'Don\'t have an account?',
                             style: TextStyle(
                               fontSize: isMobile ? 14 : 14 * scaleFactor,
                               color: Colors.black,

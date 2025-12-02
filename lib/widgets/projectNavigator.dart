@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // WAJIB IMPORT INI
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
 import 'package:phone_form_field/phone_form_field.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // Import halaman-halaman detail
 import 'package:vow_web/widgets/header.dart';
@@ -30,13 +31,11 @@ class Projectnavigator extends StatefulWidget {
 
 enum menuMore { edit_detail, duplicate, delete }
 
-enum menuStatus { ongoing, done, canceled }
-
 class ProjectState extends State<Projectnavigator> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  //nanti ini di edit statusnya sesuai database.
-  menuStatus? selectedStatus = menuStatus.ongoing;
+  final supabase = Supabase.instance.client;
   int project_index = 0;
+  String? _userRole; // Variable untuk menyimpan role
 
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Overview', 'index': 0},
@@ -46,47 +45,39 @@ class ProjectState extends State<Projectnavigator> {
     {'title': 'Guidebook', 'index': 4},
   ];
 
-  late TextEditingController projectNameController;
-  late TextEditingController clientNameController1;
-  late TextEditingController clientNameController2;
-  late TextEditingController emailController;
-  late PhoneController phoneController;
-
   @override
   void initState() {
     super.initState();
-    projectNameController = TextEditingController();
-    clientNameController1 = TextEditingController();
-    clientNameController2 = TextEditingController();
-    emailController = TextEditingController();
-    phoneController = PhoneController(
-      initialValue: PhoneNumber(isoCode: IsoCode.ID, nsn: ''),
-    );
+    _fetchUserRole();
   }
 
-  @override
-  void dispose() {
-    projectNameController.dispose();
-    clientNameController1.dispose();
-    clientNameController2.dispose();
-    emailController.dispose();
-    phoneController.dispose();
-    super.dispose();
+  // --- FETCH USER ROLE ---
+  Future<void> _fetchUserRole() async {
+    final user = supabase.auth.currentUser;
+    if (user != null) {
+      final data =
+          await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+      if (mounted && data != null) {
+        setState(() {
+          _userRole = data['role'];
+        });
+      }
+    }
   }
 
   Widget _buildContent(int index) {
-    // Pastikan ID tidak null, atau handle jika null
     final String projectId = widget.selectedEvent ?? '';
-
     switch (index) {
       case 0:
-        return Overview(
-          projectId: projectId,
-        ); // Nanti Overview juga perlu projectId
+        return Overview(projectId: projectId);
       case 1:
-        return TaskTab(projectId: projectId); // Nanti Task juga perlu projectId
+        return TaskTab(projectId: projectId);
       case 2:
-        return Budgetnavigator(projectId: projectId); // Sudah fix
+        return Budgetnavigator(projectId: projectId);
       case 3:
         return Vendornavigator(projectId: projectId);
       case 4:
@@ -99,21 +90,88 @@ class ProjectState extends State<Projectnavigator> {
     }
   }
 
-  // List screen project detail
+  // --- LOGIC: DELETE PROJECT ---
+  Future<void> _deleteProject() async {
+    try {
+      await supabase.from('projects').delete().eq('id', widget.selectedEvent!);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Project deleted successfully!")),
+        );
+        // REDIRECT KE DASHBOARD (Back)
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error deleting project: $e")));
+      }
+    }
+  }
+
+  // --- LOGIC: DUPLICATE PROJECT ---
+  Future<void> _duplicateProject(Map<String, dynamic> originalData) async {
+    try {
+      final newData = Map<String, dynamic>.from(originalData);
+      newData.remove('id');
+      newData.remove('created_at');
+      newData.remove('updated_at');
+
+      newData['project_name'] = "${originalData['project_name']} (Copy)";
+      newData['status'] = 'on_going';
+
+      await supabase.from('projects').insert(newData);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Project duplicated successfully!")),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error duplicating project: $e")),
+        );
+      }
+    }
+  }
+
+  // --- LOGIC: UPDATE PROJECT ---
+  Future<void> _updateProject(Map<String, dynamic> updatedData) async {
+    try {
+      await supabase
+          .from('projects')
+          .update(updatedData)
+          .eq('id', widget.selectedEvent!);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Project details updated!")),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error updating project: $e")));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
     final isTablet = ResponsiveBreakpoints.of(context).isTablet;
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
-    // 1. STREAM BUILDER: Ambil data Project berdasarkan ID
     return StreamBuilder(
-      stream: Supabase.instance.client
+      stream: supabase
           .from('projects')
           .stream(primaryKey: ['id'])
           .eq('id', widget.selectedEvent!),
       builder: (context, snapshot) {
-        // Loading State
         if (!snapshot.hasData) {
           return const Scaffold(
             backgroundColor: Colors.white,
@@ -121,12 +179,20 @@ class ProjectState extends State<Projectnavigator> {
           );
         }
 
-        // Ambil Data Proyek
+        if (snapshot.data!.isEmpty) {
+          return const Scaffold(body: Center(child: Text("Project not found")));
+        }
+
         final projectData = snapshot.data!.first;
         final String projectName = projectData['project_name'] ?? 'No Name';
-        final String clientName = projectData['client_name'] ?? 'No Client';
 
-        // Format Tanggal & Hitung Mundur
+        String clientInfoText = projectData['client_name'] ?? 'No Client';
+        if (projectData['groom_name'] != null &&
+            projectData['bride_name'] != null) {
+          clientInfoText =
+              "${projectData['groom_name']} & ${projectData['bride_name']}";
+        }
+
         String eventDateStr = '-';
         String daysLeft = '-';
 
@@ -151,9 +217,10 @@ class ProjectState extends State<Projectnavigator> {
               width: double.infinity,
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final availableWidth = constraints.maxWidth;
                   final scaleFactor =
-                      isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+                      isMobile
+                          ? 1.0
+                          : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
 
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.start,
@@ -162,7 +229,7 @@ class ProjectState extends State<Projectnavigator> {
                       Header(scaffoldKey: _scaffoldKey),
                       SizedBox(height: 20),
 
-                      // Header Project Name (DATA ASLI)
+                      // Header Project Name
                       Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: horizontalPadding,
@@ -171,8 +238,8 @@ class ProjectState extends State<Projectnavigator> {
                           children: [
                             Expanded(
                               child: Text(
-                                projectName, // <-- Menggunakan Nama Proyek Asli
-                                style: TextStyle(
+                                projectName,
+                                style: GoogleFonts.montserrat(
                                   fontSize: isMobile ? 20 : 28 * scaleFactor,
                                   fontWeight: FontWeight.w500,
                                   color: Colors.black,
@@ -181,13 +248,20 @@ class ProjectState extends State<Projectnavigator> {
                               ),
                             ),
                             SizedBox(width: 20),
-                            popupMore(scaleFactor, isMobile),
+
+                            // VISIBILITY CHECK: HANYA MANAGER
+                            if (_userRole == 'MANAJEMEN_WO')
+                              _buildPopupMenu(
+                                scaleFactor,
+                                isMobile,
+                                projectData,
+                              ),
                           ],
                         ),
                       ),
                       SizedBox(height: 10),
 
-                      // Client Info (DATA ASLI)
+                      // Client Info
                       Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: horizontalPadding,
@@ -206,8 +280,8 @@ class ProjectState extends State<Projectnavigator> {
                             ResponsiveRowColumnItem(
                               rowFlex: 3,
                               child: Text(
-                                "Client : $clientName | Date : $eventDateStr", // <-- Data Asli
-                                style: TextStyle(
+                                "Client : $clientInfoText | Date : $eventDateStr",
+                                style: GoogleFonts.montserrat(
                                   fontSize: isMobile ? 14 : 14 * scaleFactor,
                                   fontWeight: FontWeight.w500,
                                   color: Colors.black,
@@ -228,10 +302,11 @@ class ProjectState extends State<Projectnavigator> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  daysLeft, // <-- Hitung Mundur Otomatis
-                                  style: TextStyle(
+                                  daysLeft,
+                                  style: GoogleFonts.montserrat(
                                     color: Colors.white,
                                     fontSize: 11 * scaleFactor,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                   maxLines: 1,
                                 ),
@@ -265,18 +340,14 @@ class ProjectState extends State<Projectnavigator> {
 
                       SizedBox(height: 20),
 
-                      // Content Area (Menggunakan Fungsi _buildContent)
+                      // Content
                       Expanded(
                         child: Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: horizontalPadding,
                             vertical: 10,
                           ),
-                          child: Center(
-                            child: _buildContent(
-                              project_index,
-                            ), // <-- Panggil fungsi switch case
-                          ),
+                          child: Center(child: _buildContent(project_index)),
                         ),
                       ),
                     ],
@@ -314,7 +385,7 @@ class ProjectState extends State<Projectnavigator> {
                 ),
                 child: Text(
                   item['title'],
-                  style: TextStyle(
+                  style: GoogleFonts.montserrat(
                     fontSize: isMobile ? 12 : 14 * scaleFactor,
                     fontWeight: FontWeight.w500,
                     color: isActive ? Colors.white : Colors.black,
@@ -327,8 +398,11 @@ class ProjectState extends State<Projectnavigator> {
     );
   }
 
-  //popup titik tiga
-  Widget popupMore(double scale, bool isMobile) {
+  Widget _buildPopupMenu(
+    double scale,
+    bool isMobile,
+    Map<String, dynamic> projectData,
+  ) {
     final effectiveScale = isMobile ? 1.0 : scale;
 
     return PopupMenuButton<menuMore>(
@@ -338,7 +412,7 @@ class ProjectState extends State<Projectnavigator> {
               value: menuMore.edit_detail,
               child: Text(
                 "Edit Project's Detail",
-                style: TextStyle(
+                style: GoogleFonts.montserrat(
                   fontSize: 12 * effectiveScale,
                   color: Colors.black,
                 ),
@@ -349,21 +423,27 @@ class ProjectState extends State<Projectnavigator> {
                     context: context,
                     barrierDismissible: true,
                     builder: (context) {
-                      return popupEditDetail(scale, isMobile);
+                      return EditProjectDialog(
+                        scale: scale,
+                        isMobile: isMobile,
+                        projectData: projectData,
+                        onSave: _updateProject,
+                      );
                     },
                   );
                 });
               },
             ),
             PopupMenuItem<menuMore>(
-              value: menuMore.edit_detail,
+              value: menuMore.duplicate,
               child: Text(
                 "Duplicate Project",
-                style: TextStyle(
+                style: GoogleFonts.montserrat(
                   fontSize: 12 * effectiveScale,
                   color: Colors.black,
                 ),
               ),
+              onTap: () => _duplicateProject(projectData),
             ),
             PopupMenuItem<menuMore>(
               value: menuMore.delete,
@@ -375,16 +455,29 @@ class ProjectState extends State<Projectnavigator> {
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Text(
                     "Delete Project",
-                    style: TextStyle(
+                    style: GoogleFonts.montserrat(
                       fontSize: 12 * effectiveScale,
                       color: Colors.white,
                     ),
                   ),
                 ),
               ),
+              onTap: () {
+                Future.delayed(const Duration(milliseconds: 100), () {
+                  showDialog(
+                    context: context,
+                    builder:
+                        (ctx) => DeleteProjectDialog(
+                          scale: scale,
+                          isMobile: isMobile,
+                          projectName: projectData['project_name'] ?? 'Project',
+                          onConfirm: _deleteProject,
+                        ),
+                  );
+                });
+              },
             ),
           ],
-
       color: Colors.white,
       shadowColor: Colors.grey,
       offset: Offset(0, 40),
@@ -392,472 +485,459 @@ class ProjectState extends State<Projectnavigator> {
       child: FaIcon(FontAwesomeIcons.ellipsis, size: 24 * effectiveScale),
     );
   }
+}
 
-  //popup edit project detail
-  Widget popupEditDetail(double scale, bool isMobile) {
-    final effectiveScale = isMobile ? 1.0 : scale;
+// --- DIALOG: EDIT PROJECT ---
+class EditProjectDialog extends StatefulWidget {
+  final double scale;
+  final bool isMobile;
+  final Map<String, dynamic> projectData;
+  final Function(Map<String, dynamic>) onSave;
 
-    return StatefulBuilder(
-      builder: (context, dialogState) {
-        return Dialog(
-          insetPadding:
-              isMobile
-                  ? EdgeInsets.zero
-                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: Container(
-            padding: EdgeInsets.all(20 * effectiveScale),
-            width: isMobile ? double.infinity : 600 * scale,
-            height: isMobile ? double.infinity : null,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-            ),
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  const EditProjectDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.projectData,
+    required this.onSave,
+  });
+
+  @override
+  State<EditProjectDialog> createState() => _EditProjectDialogState();
+}
+
+class _EditProjectDialogState extends State<EditProjectDialog> {
+  late TextEditingController _projectNameCtrl;
+  late TextEditingController _groomNameCtrl;
+  late TextEditingController _brideNameCtrl;
+  late TextEditingController _emailCtrl;
+  late PhoneController _phoneCtrl;
+
+  DateTime? _eventDate;
+  String _selectedStatus = 'on_going';
+
+  @override
+  void initState() {
+    super.initState();
+    final data = widget.projectData;
+
+    _projectNameCtrl = TextEditingController(text: data['project_name']);
+    _groomNameCtrl = TextEditingController(text: data['groom_name'] ?? '');
+    _brideNameCtrl = TextEditingController(text: data['bride_name'] ?? '');
+    _emailCtrl = TextEditingController(text: data['client_email'] ?? '');
+
+    _phoneCtrl = PhoneController(
+      initialValue: PhoneNumber(
+        isoCode: IsoCode.ID,
+        nsn: data['client_phone'] ?? '',
+      ),
+    );
+
+    if (data['event_date'] != null) {
+      _eventDate = DateTime.parse(data['event_date']);
+    }
+    _selectedStatus = data['status'] ?? 'on_going';
+  }
+
+  @override
+  void dispose() {
+    _projectNameCtrl.dispose();
+    _groomNameCtrl.dispose();
+    _brideNameCtrl.dispose();
+    _emailCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
+
+    return Dialog(
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * effectiveScale),
+        width: widget.isMobile ? double.infinity : 600 * widget.scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Text(
+                  'Edit Project Details',
+                  style: GoogleFonts.montserrat(
+                    fontSize: 16 * effectiveScale,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              SizedBox(height: 30),
+
+              _buildLabel('PROJECT NAME', effectiveScale),
+              _buildInput(_projectNameCtrl, 'Project Name', effectiveScale),
+              SizedBox(height: 20),
+
+              Row(
                 children: [
-                  Center(
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('GROOM NAME', effectiveScale),
+                        _buildInput(_groomNameCtrl, 'Groom', effectiveScale),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('BRIDE NAME', effectiveScale),
+                        _buildInput(_brideNameCtrl, 'Bride', effectiveScale),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 20),
+
+              _buildLabel('EVENT DATE', effectiveScale),
+              DateTimeFormField(
+                initialValue: _eventDate,
+                decoration: _inputDecoration(
+                  effectiveScale,
+                  icon: Icons.calendar_month_rounded,
+                ),
+                mode: DateTimeFieldPickerMode.date,
+                onChanged: (dt) => _eventDate = dt,
+                dateFormat: DateFormat('dd MMMM yyyy'),
+              ),
+              SizedBox(height: 20),
+
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('CLIENT EMAIL', effectiveScale),
+                        _buildInput(_emailCtrl, 'Email', effectiveScale),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('CLIENT PHONE', effectiveScale),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Color(0xffEFE8F3),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: PhoneFormField(
+                            controller: _phoneCtrl,
+                            countrySelectorNavigator:
+                                const CountrySelectorNavigator.dialog(),
+                            isCountryButtonPersistent: true,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 20),
+
+              // UPDATE: STATUS RADIO ROW
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildStatusRadio(
+                      'On-Going',
+                      'on_going',
+                      effectiveScale,
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildStatusRadio(
+                      'Done',
+                      'completed',
+                      effectiveScale,
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildStatusRadio(
+                      'Canceled',
+                      'cancelled',
+                      effectiveScale,
+                    ),
+                  ),
+                ],
+              ),
+
+              SizedBox(height: 30),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffD5D4DF),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      elevation: 0,
+                    ),
                     child: Text(
-                      'Edit Project Details',
-                      style: TextStyle(
-                        fontSize: 14 * effectiveScale,
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
+                      'CANCEL',
+                      style: GoogleFonts.montserrat(
+                        color: Color(0xff5E5757),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12 * effectiveScale,
                       ),
                     ),
                   ),
-
-                  SizedBox(height: 30),
-
-                  Expanded(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'PROJECT NAME',
-                            style: TextStyle(
-                              fontSize: 14 * effectiveScale,
-                              color: Colors.black,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          TextFormField(
-                            controller: projectNameController,
-                            decoration: InputDecoration(
-                              hintText: 'Adam - Eve Wedding',
-                              hintStyle: TextStyle(
-                                fontSize: 14 * effectiveScale,
-                                color: Color(0xffCBC5CF),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-
-                              filled: true,
-                              fillColor: Color(0xffEFE8F3),
-                            ),
-                            onChanged: (value) {},
-                            validator:
-                                (value) =>
-                                    value!.isEmpty
-                                        ? 'Please enter project name'
-                                        : null,
-                          ),
-
-                          SizedBox(height: 20),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'CLIENT NAME',
-                                      style: TextStyle(
-                                        fontSize: 14 * effectiveScale,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    SizedBox(height: 5),
-                                    TextFormField(
-                                      controller: clientNameController1,
-                                      decoration: InputDecoration(
-                                        hintText: 'Adam',
-                                        hintStyle: TextStyle(
-                                          fontSize: 14 * effectiveScale,
-                                          color: Color(0xffCBC5CF),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide.none,
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide.none,
-                                        ),
-                                        filled: true,
-                                        fillColor: Color(0xffEFE8F3),
-                                      ),
-                                      onChanged: (value) {},
-                                      validator:
-                                          (value) =>
-                                              value!.isEmpty
-                                                  ? 'Please enter client name'
-                                                  : null,
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              SizedBox(width: 20),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: clientNameController2,
-                                  decoration: InputDecoration(
-                                    hintText: 'Eve',
-                                    hintStyle: TextStyle(
-                                      fontSize: 14 * effectiveScale,
-                                      color: Color(0xffCBC5CF),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                    filled: true,
-                                    fillColor: Color(0xffEFE8F3),
-                                  ),
-                                  onChanged: (value) {},
-                                  validator:
-                                      (value) =>
-                                          value!.isEmpty
-                                              ? 'Please enter client name'
-                                              : null,
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          SizedBox(height: 20),
-
-                          Text(
-                            'EVENT DATE',
-                            style: TextStyle(
-                              fontSize: 14 * effectiveScale,
-                              color: Colors.black,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-
-                          // Date Field
-                          DateTimeFormField(
-                            decoration: InputDecoration(
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              filled: true,
-                              fillColor: Color(0xffEFE8F3),
-                              suffixIcon: Icon(
-                                Icons.calendar_month_rounded,
-                                color: Color(0xffE673B2),
-                                size: 20 * effectiveScale,
-                              ),
-                            ),
-                            mode: DateTimeFieldPickerMode.date,
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime.now().add(
-                              const Duration(days: 365),
-                            ),
-                            initialPickerDateTime: DateTime.now().add(
-                              const Duration(days: 30),
-                            ),
-                            dateFormat: DateFormat('dd MMMM yyyy'),
-                          ),
-
-                          SizedBox(height: 20),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'CLIENT CONTACTS',
-                                      style: TextStyle(
-                                        fontSize: 14 * effectiveScale,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    SizedBox(height: 5),
-                                    TextFormField(
-                                      controller: emailController,
-                                      decoration: InputDecoration(
-                                        hintText: 'example@email.com',
-                                        hintStyle: TextStyle(
-                                          fontSize: 14 * effectiveScale,
-                                          color: Color(0xffCBC5CF),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide.none,
-                                        ),
-                                        focusedBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          borderSide: BorderSide.none,
-                                        ),
-                                        filled: true,
-                                        fillColor: Color(0xffEFE8F3),
-                                      ),
-                                      onChanged: (value) {},
-                                      validator:
-                                          (value) =>
-                                              value!.isEmpty
-                                                  ? 'Please enter client email'
-                                                  : null,
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              SizedBox(width: 20),
-                              Expanded(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: Color(0xffEFE8F3),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-
-                                  child: PhoneFormField(
-                                    controller: phoneController,
-                                    countrySelectorNavigator:
-                                        const CountrySelectorNavigator.dialog(),
-                                    onChanged:
-                                        (phoneNumber) =>
-                                            print('changed into $phoneNumber'),
-                                    enabled: true,
-                                    style: TextStyle(
-                                      fontSize: 14 * effectiveScale,
-                                      color: Colors.black,
-                                    ),
-                                    isCountrySelectionEnabled: true,
-                                    isCountryButtonPersistent: true,
-                                    decoration: InputDecoration(
-                                      contentPadding: EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 14,
-                                      ),
-                                      border: InputBorder.none,
-                                    ),
-                                    countryButtonStyle: CountryButtonStyle(
-                                      showDialCode: true,
-                                      showIsoCode: true,
-                                      showFlag: false,
-                                      dropdownIconColor: Color(0xffCBC5CF),
-                                      textStyle: TextStyle(
-                                        fontSize: 14 * effectiveScale,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          SizedBox(height: 20),
-
-                          Row(
-                            children: [
-                              Flexible(
-                                child: RadioListTile<menuStatus>(
-                                  value: menuStatus.ongoing,
-                                  groupValue: selectedStatus,
-                                  activeColor: Color(0xffE673B2),
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    'On - Going',
-                                    style: TextStyle(
-                                      fontSize: 14 * effectiveScale,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-
-                                  onChanged: (menuStatus? value) {
-                                    dialogState(() {
-                                      selectedStatus = value;
-                                    });
-                                  },
-                                ),
-                              ),
-
-                              Flexible(
-                                child: RadioListTile<menuStatus>(
-                                  value: menuStatus.done,
-                                  groupValue: selectedStatus,
-                                  activeColor: Color(0xffE673B2),
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    'Done',
-                                    style: TextStyle(
-                                      fontSize: 14 * effectiveScale,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                  onChanged: (menuStatus? value) {
-                                    dialogState(() {
-                                      selectedStatus = value;
-                                    });
-                                  },
-                                ),
-                              ),
-
-                              Flexible(
-                                child: RadioListTile<menuStatus>(
-                                  value: menuStatus.canceled,
-                                  groupValue: selectedStatus,
-                                  activeColor: Color(0xffE673B2),
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    'Canceled',
-                                    style: TextStyle(
-                                      fontSize: 14 * effectiveScale,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                  onChanged: (menuStatus? value) {
-                                    dialogState(() {
-                                      selectedStatus = value;
-                                    });
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          SizedBox(height: 30),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ElevatedButton(
-                                onPressed: () {
-                                  Navigator.pop(context);
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Color(0xffD5D4DF),
-                                  padding:
-                                      isMobile
-                                          ? EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 12,
-                                          )
-                                          : EdgeInsets.symmetric(
-                                            vertical: 20 * effectiveScale,
-                                            horizontal: 16 * effectiveScale,
-                                          ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                ),
-                                child: Text(
-                                  'CANCEL',
-                                  style: TextStyle(
-                                    fontSize:
-                                        isMobile ? 12 : 12 * effectiveScale,
-                                    color: Color(0xff5E5757),
-                                  ),
-                                ),
-                              ),
-
-                              SizedBox(width: 10),
-                              ElevatedButton(
-                                onPressed: () {
-                                  //nanti tambahin state dan action untuk update ke database
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Color(0xffE673B2),
-                                  padding:
-                                      isMobile
-                                          ? EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 12,
-                                          )
-                                          : EdgeInsets.symmetric(
-                                            vertical: 20 * effectiveScale,
-                                            horizontal: 16 * effectiveScale,
-                                          ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                ),
-                                child: Text(
-                                  'SAVE CHANGES',
-                                  style: TextStyle(
-                                    fontSize:
-                                        isMobile ? 12 : 12 * effectiveScale,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: () {
+                      final updatedData = {
+                        'project_name': _projectNameCtrl.text,
+                        'groom_name': _groomNameCtrl.text,
+                        'bride_name': _brideNameCtrl.text,
+                        'client_name':
+                            "${_groomNameCtrl.text} & ${_brideNameCtrl.text}",
+                        'client_email': _emailCtrl.text,
+                        'client_phone': _phoneCtrl.value?.nsn ?? '',
+                        'event_date': _eventDate?.toIso8601String(),
+                        'status': _selectedStatus,
+                      };
+                      widget.onSave(updatedData);
+                      Navigator.pop(context);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffE673B2),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: Text(
+                      'SAVE CHANGES',
+                      style: GoogleFonts.montserrat(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12 * effectiveScale,
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
-  PopupMenuItem<menuStatus> status(String title, menuStatus option) {
-    return PopupMenuItem<menuStatus>(
-      enabled: false,
-      padding: EdgeInsets.zero,
-      child: CheckboxListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        title: Text(title, style: TextStyle(color: Colors.black, fontSize: 14)),
-        value: selectedStatus == option,
-        onChanged: (isChecked) {
-          setState(() {
-            selectedStatus = option;
-          });
-          Navigator.pop(context);
-        },
+  Widget _buildStatusRadio(String label, String val, double scale) {
+    return RadioListTile<String>(
+      value: val,
+      groupValue: _selectedStatus,
+      activeColor: Color(0xffE673B2),
+      contentPadding: EdgeInsets.zero,
+      dense: true, // Padatkan agar muat di row
+      title: Text(
+        label,
+        style: GoogleFonts.montserrat(
+          fontSize: 12 * scale,
+          color: Colors.black,
+        ),
+      ),
+      onChanged: (v) => setState(() => _selectedStatus = v!),
+    );
+  }
+
+  Widget _buildLabel(String text, double scale) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Text(
+      text,
+      style: GoogleFonts.montserrat(
+        fontSize: 12 * scale,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+
+  Widget _buildInput(TextEditingController c, String h, double s) =>
+      TextFormField(controller: c, decoration: _inputDecoration(s, hint: h));
+
+  InputDecoration _inputDecoration(
+    double scale, {
+    String? hint,
+    IconData? icon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: GoogleFonts.montserrat(
+        fontSize: 14 * scale,
+        color: const Color(0xffCBC5CF),
+      ),
+      filled: true,
+      fillColor: const Color(0xffEFE8F3),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide.none,
+      ),
+      suffixIcon:
+          icon != null
+              ? Icon(icon, size: 20 * scale, color: Color(0xffE673B2))
+              : null,
+    );
+  }
+}
+
+// --- DIALOG: DELETE PROJECT (Consistent Style) ---
+class DeleteProjectDialog extends StatelessWidget {
+  final double scale;
+  final bool isMobile;
+  final String projectName;
+  final VoidCallback onConfirm;
+
+  const DeleteProjectDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.projectName,
+    required this.onConfirm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * effectiveScale),
+        width: isMobile ? double.infinity : 400 * scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Text(
+                "Delete Project?",
+                style: GoogleFonts.montserrat(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16 * effectiveScale,
+                ),
+              ),
+            ),
+            SizedBox(height: 30),
+            RichText(
+              text: TextSpan(
+                style: GoogleFonts.montserrat(
+                  fontSize: 14 * effectiveScale,
+                  color: Colors.black87,
+                ),
+                children: [
+                  const TextSpan(
+                    text: "Are you sure you want to delete project ",
+                  ),
+                  TextSpan(
+                    text: projectName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const TextSpan(text: "? This action cannot be undone."),
+                ],
+              ),
+            ),
+            SizedBox(height: 30),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffD5D4DF),
+                    foregroundColor: const Color(0xff5E5757),
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "CANCEL",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context); // Tutup Dialog Dulu
+                    onConfirm(); // Baru jalankan delete & redirect
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffDE6060), // Merah
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "DELETE",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

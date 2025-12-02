@@ -7,8 +7,9 @@ import 'package:date_field/date_field.dart';
 import 'package:intl/intl.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/widgets/addButton.dart';
-import 'package:vow_web/utils/pdf_generator.dart';
+import 'package:vow_web/utility/pdf_generator.dart';
 import 'package:vow_web/models/enumBudget.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // Enum Status Invoice
 enum paymentStatus { DP, paid, pending }
@@ -66,23 +67,40 @@ class _InvoicesState extends State<Invoices> {
 
   Future<void> _generatePdf(Map<String, dynamic> invoiceData) async {
     try {
-      // 1. Kita butuh data project (Client Name) juga agar lengkap di PDF
-      // Ambil data project berdasarkan project_id yang ada di invoiceData
+      // 1. Ambil data project (Client Name & Owner ID)
       final projectRes =
           await Supabase.instance.client
               .from('projects')
-              .select('client_name, client_email, project_name')
+              .select(
+                'client_name, client_email, project_name, owner_id',
+              ) // Ambil owner_id juga
               .eq('id', invoiceData['project_id'])
               .single();
 
-      // 2. Gabungkan data invoice dengan data project
+      // 2. Ambil Company Settings berdasarkan Owner ID project
+      Map<String, dynamic> companySettings = {};
+      if (projectRes['owner_id'] != null) {
+        final settingsRes =
+            await Supabase.instance.client
+                .from('company_settings')
+                .select()
+                .eq('owner_id', projectRes['owner_id'])
+                .maybeSingle();
+
+        if (settingsRes != null) {
+          companySettings = settingsRes;
+        }
+      }
+
+      // 3. Gabungkan semua data
       final Map<String, dynamic> fullData = {
         ...invoiceData,
-        'projects':
-            projectRes, // Masukkan data project ke key 'projects' agar dibaca pdf_generator
+        'projects': projectRes,
+        'company':
+            companySettings, // Data Company (Name, Logo, Bank, Footer) masuk sini
       };
 
-      // 3. Panggil Generator
+      // 4. Panggil Generator
       await PdfInvoiceApi.generate(fullData);
     } catch (e) {
       debugPrint("PDF Error: $e");
@@ -126,6 +144,8 @@ class _InvoicesState extends State<Invoices> {
               return {
                 'id': item['id'],
                 'invoice_number': item['invoice_number'] ?? '-',
+                'item_name':
+                    item['item_name'] ?? '-', // Tambahkan ini utk search
                 'issue_date': issue,
                 'due_date': due,
                 'amount': currencyFormat.format(item['total_amount'] ?? 0),
@@ -179,7 +199,7 @@ class _InvoicesState extends State<Invoices> {
 
               return Container(
                 height: 900 * scaleFactor,
-                child: invoiceTable(scaleFactor, isMobile, processedList),
+                child: invoiceTable(scaleFactor, isMobile, filteredList),
               );
             },
           ),
@@ -199,7 +219,7 @@ class _InvoicesState extends State<Invoices> {
     final rowData = getInvoiceTableData(
       context: context,
       effectiveScale: effectiveScale,
-      invoiceData: data, // Pass data real
+      invoiceData: data,
       onEdit: (item) {
         showDialog(
           context: context,
@@ -209,37 +229,22 @@ class _InvoicesState extends State<Invoices> {
               scaleFactor: scale,
               isMobile: isMobile,
               projectId: widget.projectId,
-              initialData: item['full_data'], // Kirim data untuk diedit
+              initialData: item['full_data'],
             );
           },
         );
       },
       onGeneratePdf: (item) => _generatePdf(item['full_data']),
+      // --- UPDATE: Menggunakan DeleteInvoiceDialog ---
       onDelete: (item) {
         showDialog(
           context: context,
           builder:
-              (ctx) => AlertDialog(
-                title: const Text("Delete Invoice?"),
-                content: Text(
-                  "Are you sure you want to delete ${item['invoice_number']}?",
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text("Cancel"),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _deleteInvoice(item['id']);
-                    },
-                    child: const Text(
-                      "Delete",
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
-                ],
+              (context) => DeleteInvoiceDialog(
+                scale: scale,
+                isMobile: isMobile,
+                invoiceNumber: item['invoice_number'],
+                onConfirm: () => _deleteInvoice(item['id']),
               ),
         );
       },
@@ -265,13 +270,131 @@ class _InvoicesState extends State<Invoices> {
   }
 }
 
-// --- MODAL ADD INVOICE (Desain Asli + Logic Baru) ---
+// --- DIALOG BARU: DELETE INVOICE (Style Consistent) ---
+class DeleteInvoiceDialog extends StatelessWidget {
+  final double scale;
+  final bool isMobile;
+  final String invoiceNumber;
+  final VoidCallback onConfirm;
+
+  const DeleteInvoiceDialog({
+    super.key,
+    required this.scale,
+    required this.isMobile,
+    required this.invoiceNumber,
+    required this.onConfirm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveScale = isMobile ? 1.0 : scale;
+    return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * effectiveScale),
+        width: isMobile ? double.infinity : 400 * scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Text(
+                "Delete Invoice?",
+                style: GoogleFonts.montserrat(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 16 * effectiveScale,
+                ),
+              ),
+            ),
+            SizedBox(height: 30),
+            RichText(
+              text: TextSpan(
+                style: GoogleFonts.montserrat(
+                  fontSize: 14 * effectiveScale,
+                  color: Colors.black87,
+                ),
+                children: [
+                  const TextSpan(
+                    text: "Are you sure you want to delete invoice ",
+                  ),
+                  TextSpan(
+                    text: invoiceNumber,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const TextSpan(text: "?"),
+                ],
+              ),
+            ),
+            SizedBox(height: 30),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffD5D4DF),
+                    foregroundColor: const Color(0xff5E5757),
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "CANCEL",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    onConfirm();
+                    Navigator.pop(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xffDE6060),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  child: Text(
+                    "DELETE",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12 * effectiveScale,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// --- MODAL ADD INVOICE ---
 
 class InvoiceDialog extends StatefulWidget {
   final double scaleFactor;
   final bool isMobile;
   final String projectId;
-  final Map<String, dynamic>? initialData; // Data awal untuk mode Edit
+  final Map<String, dynamic>? initialData;
 
   const InvoiceDialog({
     super.key,
@@ -286,7 +409,6 @@ class InvoiceDialog extends StatefulWidget {
 }
 
 class _InvoiceDialogState extends State<InvoiceDialog> {
-  // Controllers
   late TextEditingController _invoiceNumber;
   late TextEditingController _itemName;
   late TextEditingController _itemDescription;
@@ -295,13 +417,11 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   late TextEditingController _discount;
   late TextEditingController _taxRate;
 
-  // State
   paymentStatus selectedPaymentStatus = paymentStatus.DP;
   DateTime? _issueDate;
   DateTime? _dueDate;
   bool _isSaving = false;
 
-  // Calc Result
   double _subtotalVal = 0;
   double _taxVal = 0;
   double _totalVal = 0;
@@ -317,8 +437,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   @override
   void initState() {
     super.initState();
-
-    // Inisialisasi Controller dengan Data (jika Edit) atau Kosong (jika Add)
     final data = widget.initialData;
 
     _invoiceNumber = TextEditingController(
@@ -343,13 +461,11 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       text: data != null ? (data['tax_rate'] ?? 0).toString() : '0',
     );
 
-    // Inisialisasi State
     if (data != null) {
       if (data['issue_date'] != null)
         _issueDate = DateTime.parse(data['issue_date']);
       if (data['due_date'] != null) _dueDate = DateTime.parse(data['due_date']);
 
-      // Status Enum Parsing
       String st = (data['status'] ?? 'pending').toString().toLowerCase();
       if (st == 'paid')
         selectedPaymentStatus = paymentStatus.paid;
@@ -358,11 +474,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       else
         selectedPaymentStatus = paymentStatus.DP;
 
-      // Hitung total awal
       _calculate();
     }
 
-    // Listeners
     _quantity.addListener(_calculate);
     _price.addListener(_calculate);
     _discount.addListener(_calculate);
@@ -423,13 +537,11 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       };
 
       if (isEditMode) {
-        // Update
         await Supabase.instance.client
             .from('invoices')
             .update(dataToSave)
             .eq('id', widget.initialData!['id']);
       } else {
-        // Insert
         await Supabase.instance.client.from('invoices').insert(dataToSave);
       }
 
@@ -486,7 +598,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 30),
 
-              // INVOICE NUMBER
               Text(
                 'INVOICE NUMBER',
                 style: TextStyle(fontSize: 14 * effectiveScale),
@@ -498,7 +609,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // DATES
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -512,7 +622,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                         ),
                         SizedBox(height: 5),
                         DateTimeFormField(
-                          initialValue: _issueDate, // Set Initial Value
+                          initialValue: _issueDate,
                           decoration: _inputDeco(
                             '',
                             effectiveScale,
@@ -535,7 +645,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                         ),
                         SizedBox(height: 5),
                         DateTimeFormField(
-                          initialValue: _dueDate, // Set Initial Value
+                          initialValue: _dueDate,
                           decoration: _inputDeco(
                             '',
                             effectiveScale,
@@ -551,7 +661,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // ITEM DETAILS
               Text(
                 'ITEM NAME',
                 style: TextStyle(fontSize: 14 * effectiveScale),
@@ -619,7 +728,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // SUBTOTAL (Readonly)
               Text('SUBTOTAL', style: TextStyle(fontSize: 14 * effectiveScale)),
               SizedBox(height: 5),
               Container(
@@ -636,7 +744,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // DISCOUNT
               Text(
                 'DISCOUNT (%)',
                 style: TextStyle(fontSize: 14 * effectiveScale),
@@ -730,7 +837,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // FINAL TOTAL DISPLAY
               Container(
                 padding: EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -762,7 +868,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
 
               SizedBox(height: 30),
 
-              // ACTION BUTTONS
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [

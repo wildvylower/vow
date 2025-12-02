@@ -184,14 +184,14 @@ class _MyProfilePageState extends State<MyProfilePage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xffF4F7FE),
+      backgroundColor: const Color.fromARGB(255, 251, 237, 247),
       appBar:
           isMobile
               ? AppBar(
                 title: Text(
                   "My Profile",
                   style: GoogleFonts.montserrat(
-                    color: Colors.black,
+                    color: const Color.fromARGB(255, 0, 0, 0),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -211,7 +211,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 style: GoogleFonts.montserrat(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xff2B3674),
+                  color: const Color.fromARGB(255, 0, 0, 0),
                 ),
               ),
               const SizedBox(height: 30),

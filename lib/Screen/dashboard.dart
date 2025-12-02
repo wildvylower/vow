@@ -3,7 +3,6 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:vow_web/widgets/header.dart';
-import 'package:vow_web/widgets/sidebar.dart';
 import 'package:super_bullet_list/bullet_list.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:vow_web/widgets/projectNavigator.dart';
@@ -35,7 +34,7 @@ class _DashboardState extends State<Dashboard> {
   @override
   void initState() {
     super.initState();
-    _fetchUserProfile(); // 1. Fetch Nama User
+    _fetchUserProfile();
     _fetchProjects();
   }
 
@@ -77,7 +76,7 @@ class _DashboardState extends State<Dashboard> {
         data = await supabase
             .from('projects')
             .select('id, project_name, event_date')
-            .eq('linked_client_id', user.id) // <--- KUNCI UTAMA CLIENT
+            .eq('linked_client_id', user.id)
             .order('created_at');
       }
       // --- LOGIKA 2: JIKA MANAJER / TIM INTERNAL ---
@@ -88,12 +87,12 @@ class _DashboardState extends State<Dashboard> {
         data = await supabase
             .from('projects')
             .select('id, project_name, event_date')
-            .eq('owner_id', managerId) // Manager/Tim melihat berdasarkan Owner
-            .eq('status', 'on_going') // Opsional: Hanya project aktif
+            .eq('owner_id', managerId)
+            .eq('status', 'on_going')
             .order('created_at');
       }
 
-      // --- PROSES DATA (SAMA UNTUK SEMUA) ---
+      // --- PROSES DATA ---
       final prefs = await SharedPreferences.getInstance();
       final lastSelectedId = prefs.getString('last_selected_project_id');
 
@@ -221,7 +220,6 @@ class _DashboardState extends State<Dashboard> {
                                         ),
                                       ),
                                       SizedBox(height: 10 * scaleFactor),
-                                      // 2. Tampilkan Nama User dari Profile
                                       Text(
                                         "Welcome back, ${_userFullName.isNotEmpty ? _userFullName : (isClient ? 'Client' : 'Manager')}!",
                                         style: TextStyle(
@@ -319,13 +317,21 @@ class _DashboardState extends State<Dashboard> {
 
                                   // Statistik Logic
                                   final totalTaskCount = tasks.length;
+
+                                  // -- PERBAIKAN LOGIKA FILTER --
+                                  // Pastikan status dicek secara case-insensitive
                                   final overdueCount =
                                       tasks.where((t) {
                                         if (t['due_date'] == null) return false;
                                         final due = DateTime.parse(
                                           t['due_date'],
                                         );
-                                        return t['status'] != 'Completed' &&
+                                        final status =
+                                            (t['status'] ?? '')
+                                                .toString()
+                                                .toLowerCase();
+
+                                        return status != 'completed' &&
                                             due.isBefore(
                                               now.subtract(
                                                 const Duration(days: 1),
@@ -338,14 +344,16 @@ class _DashboardState extends State<Dashboard> {
                                   );
 
                                   // Attention List (Pending & Due Date terdekat)
+                                  // HANYA MENAMPILKAN YANG BELUM SELESAI
                                   final pendingTasks =
-                                      tasks
-                                          .where(
-                                            (t) =>
-                                                t['status'] != 'Completed' &&
-                                                t['due_date'] != null,
-                                          )
-                                          .toList()
+                                      tasks.where((t) {
+                                          final status =
+                                              (t['status'] ?? '')
+                                                  .toString()
+                                                  .toLowerCase();
+                                          return status != 'completed' &&
+                                              t['due_date'] != null;
+                                        }).toList()
                                         ..sort(
                                           (a, b) => DateTime.parse(
                                             a['due_date'],
@@ -353,10 +361,11 @@ class _DashboardState extends State<Dashboard> {
                                             DateTime.parse(b['due_date']),
                                           ),
                                         );
+
                                   final attentionList =
                                       pendingTasks.take(2).toList();
 
-                                  // Activity List
+                                  // Activity List (Semua task, diurutkan updated_at)
                                   final recentTasks =
                                       List<Map<String, dynamic>>.from(
                                         tasks,
@@ -372,139 +381,139 @@ class _DashboardState extends State<Dashboard> {
                                   final activityList =
                                       recentTasks.take(3).toList();
 
-                                  return IntrinsicHeight(child: ResponsiveRowColumn(
-                                    layout:
-                                        isMobile
-                                            ? ResponsiveRowColumnType.COLUMN
-                                            : ResponsiveRowColumnType.ROW,
-                                    rowMainAxisAlignment:
-                                        MainAxisAlignment.start,
-                                    rowCrossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    columnSpacing: 10,
-                                    rowSpacing: 10,
-                                    children: [
-                                      // Left Section
-                                      ResponsiveRowColumnItem(
-                                        rowFlex: 3,
-                                        child: Column(
-                                          children: [
-                                            // Row 1: Task Card + List
-                                            ResponsiveRowColumn(
-                                              layout:
-                                                  isMobile
-                                                      ? ResponsiveRowColumnType
-                                                          .COLUMN
-                                                      : ResponsiveRowColumnType
-                                                          .ROW,
-                                              rowMainAxisAlignment:
-                                                  MainAxisAlignment.start,
-                                              rowCrossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              columnSpacing: 10,
-                                              rowSpacing: 10,
-                                              children: [
-                                                ResponsiveRowColumnItem(
-                                                  rowFlex: 1,
-                                                  child: Task(
-                                                    scaleFactor,
-                                                    isMobile,
-                                                    totalTaskCount.toString(),
-                                                    isClient
-                                                  ),
-                                                ),
-                                                ResponsiveRowColumnItem(
-                                                  rowFlex: 2,
-                                                  child: TaskList(
-                                                    scaleFactor,
-                                                    isMobile,
-                                                    pendingTasks,
-                                                    isClient
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            SizedBox(height: 8 * scaleFactor),
-
-                                            // Row 2: Three Cards
-                                            ResponsiveRowColumn(
-                                              layout:
-                                                  isMobile
-                                                      ? ResponsiveRowColumnType
-                                                          .COLUMN
-                                                      : ResponsiveRowColumnType
-                                                          .ROW,
-                                              rowMainAxisAlignment:
-                                                  MainAxisAlignment.start,
-                                              rowCrossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              columnSpacing: 10,
-                                              rowSpacing: 10,
-                                              children: [
-                                                ResponsiveRowColumnItem(
-                                                  rowFlex: 1,
-                                                  child: Overdue(
-                                                    scaleFactor,
-                                                    isMobile,
-                                                    overdueCount.toString(),
-                                                    isClient
-                                                  ),
-                                                ),
-                                                ResponsiveRowColumnItem(
-                                                  rowFlex: 1,
-                                                  child: Dday(
-                                                    scaleFactor,
-                                                    isMobile,
-                                                    dDay,
-                                                    isClient
-                                                  ),
-                                                ),
-                                                ResponsiveRowColumnItem(
-                                                  rowFlex: 1,
-                                                  child: Details(
-                                                    scaleFactor,
-                                                    isMobile,
-                                                    isClient
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            SizedBox(height: 8 * scaleFactor),
-
-                                            // Row 3: Need Your Attention Card
-                                            // 3. LOGIKA VISIBILITY BARU:
-                                            // Tampilkan jika BUKAN CLIENT (Manager & Team Internal bisa lihat)
-                                            if (!isClient)
+                                  return IntrinsicHeight(
+                                    child: ResponsiveRowColumn(
+                                      layout:
+                                          isMobile
+                                              ? ResponsiveRowColumnType.COLUMN
+                                              : ResponsiveRowColumnType.ROW,
+                                      rowMainAxisAlignment:
+                                          MainAxisAlignment.start,
+                                      rowCrossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      columnSpacing: 10,
+                                      rowSpacing: 10,
+                                      children: [
+                                        // Left Section
+                                        ResponsiveRowColumnItem(
+                                          rowFlex: 3,
+                                          child: Column(
+                                            children: [
+                                              // Row 1: Task Card + List
                                               ResponsiveRowColumn(
                                                 layout:
-                                                    ResponsiveRowColumnType.ROW,
+                                                    isMobile
+                                                        ? ResponsiveRowColumnType
+                                                            .COLUMN
+                                                        : ResponsiveRowColumnType
+                                                            .ROW,
+                                                rowMainAxisAlignment:
+                                                    MainAxisAlignment.start,
+                                                rowCrossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                columnSpacing: 10,
+                                                rowSpacing: 10,
                                                 children: [
                                                   ResponsiveRowColumnItem(
                                                     rowFlex: 1,
-                                                    child: Attention(
+                                                    child: Task(
                                                       scaleFactor,
                                                       isMobile,
-                                                      attentionList,
+                                                      totalTaskCount.toString(),
+                                                      isClient,
+                                                    ),
+                                                  ),
+                                                  ResponsiveRowColumnItem(
+                                                    rowFlex: 2,
+                                                    child: TaskList(
+                                                      scaleFactor,
+                                                      isMobile,
+                                                      pendingTasks,
+                                                      isClient,
                                                     ),
                                                   ),
                                                 ],
                                               ),
-                                          ],
-                                        ),
-                                      ),
+                                              SizedBox(height: 8 * scaleFactor),
 
-                                      // Right Section (Latest Activity)
-                                      ResponsiveRowColumnItem(
-                                        rowFlex: 1,
-                                        child: LatestActivity(
-                                          scaleFactor,
-                                          isMobile,
-                                          activityList,
+                                              // Row 2: Three Cards
+                                              ResponsiveRowColumn(
+                                                layout:
+                                                    isMobile
+                                                        ? ResponsiveRowColumnType
+                                                            .COLUMN
+                                                        : ResponsiveRowColumnType
+                                                            .ROW,
+                                                rowMainAxisAlignment:
+                                                    MainAxisAlignment.start,
+                                                rowCrossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                columnSpacing: 10,
+                                                rowSpacing: 10,
+                                                children: [
+                                                  ResponsiveRowColumnItem(
+                                                    rowFlex: 1,
+                                                    child: Overdue(
+                                                      scaleFactor,
+                                                      isMobile,
+                                                      overdueCount.toString(),
+                                                      isClient,
+                                                    ),
+                                                  ),
+                                                  ResponsiveRowColumnItem(
+                                                    rowFlex: 1,
+                                                    child: Dday(
+                                                      scaleFactor,
+                                                      isMobile,
+                                                      dDay,
+                                                      isClient,
+                                                    ),
+                                                  ),
+                                                  ResponsiveRowColumnItem(
+                                                    rowFlex: 1,
+                                                    child: Details(
+                                                      scaleFactor,
+                                                      isMobile,
+                                                      isClient,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              SizedBox(height: 8 * scaleFactor),
+
+                                              // Row 3: Need Your Attention Card
+                                              if (!isClient)
+                                                ResponsiveRowColumn(
+                                                  layout:
+                                                      ResponsiveRowColumnType
+                                                          .ROW,
+                                                  children: [
+                                                    ResponsiveRowColumnItem(
+                                                      rowFlex: 1,
+                                                      child: Attention(
+                                                        scaleFactor,
+                                                        isMobile,
+                                                        attentionList,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ));
-                                  
+
+                                        // Right Section (Latest Activity)
+                                        ResponsiveRowColumnItem(
+                                          rowFlex: 1,
+                                          child: LatestActivity(
+                                            scaleFactor,
+                                            isMobile,
+                                            activityList,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
                                 },
                               ),
                           const SizedBox(height: 20),
@@ -521,13 +530,16 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  // --- WIDGET HELPERS (Sama seperti sebelumnya) ---
+  // --- WIDGET HELPERS ---
 
   Widget Task(double scale, bool isMobile, String count, bool isClient) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: !isMobile && isClient? BoxConstraints(minHeight: 300 * effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints:
+          !isMobile && isClient
+              ? BoxConstraints(minHeight: 300 * effectiveScale)
+              : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: const Color(0xff917492),
         borderRadius: BorderRadius.circular(8),
@@ -588,7 +600,10 @@ class _DashboardState extends State<Dashboard> {
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.all(16 * effectiveScale),
-        constraints: !isMobile && isClient? BoxConstraints(minHeight: 170* effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
+        constraints:
+            !isMobile && isClient
+                ? BoxConstraints(minHeight: 170 * effectiveScale)
+                : BoxConstraints(minHeight: 150 * effectiveScale),
         decoration: BoxDecoration(
           color: const Color(0xffE673B2),
           borderRadius: BorderRadius.circular(8),
@@ -615,12 +630,15 @@ class _DashboardState extends State<Dashboard> {
     double scale,
     bool isMobile,
     List<Map<String, dynamic>> tasks,
-    bool isClient
+    bool isClient,
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
     return Container(
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: !isMobile && isClient? BoxConstraints(minHeight: 300 * effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints:
+          !isMobile && isClient
+              ? BoxConstraints(minHeight: 300 * effectiveScale)
+              : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -672,7 +690,10 @@ class _DashboardState extends State<Dashboard> {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: !isMobile && isClient? BoxConstraints(minHeight: 170* effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints:
+          !isMobile && isClient
+              ? BoxConstraints(minHeight: 170 * effectiveScale)
+              : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: const Color(0xffDB6978),
         borderRadius: BorderRadius.circular(8),
@@ -718,7 +739,10 @@ class _DashboardState extends State<Dashboard> {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(14 * effectiveScale),
-      constraints: !isMobile && isClient? BoxConstraints(minHeight: 170* effectiveScale) : BoxConstraints(minHeight: 150 * effectiveScale),
+      constraints:
+          !isMobile && isClient
+              ? BoxConstraints(minHeight: 170 * effectiveScale)
+              : BoxConstraints(minHeight: 150 * effectiveScale),
       decoration: BoxDecoration(
         color: const Color(0xffAF9FC1),
         borderRadius: BorderRadius.circular(8),
@@ -872,8 +896,14 @@ class _DashboardState extends State<Dashboard> {
                         separator: Gap(8 * scale),
                         items:
                             activities.map((t) {
+                              // --- UPDATE: FORMAT KALIMAT BARU ---
+                              String rawStatus =
+                                  (t['status'] ?? 'unknown').toString();
+                              String displayStatus =
+                                  rawStatus.replaceAll('_', ' ').toUpperCase();
+
                               return Text(
-                                'Task "${t['title']}" updated',
+                                'Task ${t['title']} status is updated to $displayStatus',
                                 style: TextStyle(
                                   fontSize: 14 * scale,
                                   color: Colors.black,

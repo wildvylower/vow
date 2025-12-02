@@ -205,7 +205,7 @@ class _ProgressState extends State<Progress> {
                       "Active Project's Task",
                       style: TextStyle(
                         fontSize: isMobile ? 28 : 28 * scaleFactor,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.bold,
                         color: Colors.black,
                       ),
                     ),

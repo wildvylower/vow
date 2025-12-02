@@ -166,13 +166,15 @@ class _CompanySettingsState extends State<CompanySettings> {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
     return Scaffold(
-      backgroundColor: const Color(0xffF4F7FE),
+      backgroundColor: const Color.fromARGB(255, 251, 237, 247),
       appBar:
           isMobile
               ? AppBar(
                 title: Text(
                   "Company Settings",
-                  style: GoogleFonts.montserrat(color: Colors.black),
+                  style: GoogleFonts.montserrat(
+                    color: const Color.fromARGB(255, 0, 0, 0),
+                  ),
                 ),
                 backgroundColor: Colors.white,
                 elevation: 0,

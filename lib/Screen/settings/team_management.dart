@@ -4,6 +4,8 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
+import 'package:http/http.dart' as http; // Import HTTP
+import 'dart:convert'; // Import Json Codec
 
 class TeamManagement extends StatefulWidget {
   const TeamManagement({super.key});
@@ -16,7 +18,7 @@ class _TeamManagementState extends State<TeamManagement> {
   final supabase = Supabase.instance.client;
   final dateFormat = DateFormat('dd MMM yyyy');
 
-  String? currentOwnerId; // ID Manager Pemilik Data
+  String? currentOwnerId;
   bool isLoading = true;
 
   @override
@@ -25,13 +27,12 @@ class _TeamManagementState extends State<TeamManagement> {
     _fetchOwnerId();
   }
 
-  // --- 1. LOGIKA ISOLASI (PENTING) ---
+  // --- 1. LOGIKA UTAMA ---
   Future<void> _fetchOwnerId() async {
     try {
       final user = supabase.auth.currentUser;
       if (user == null) return;
 
-      // Ambil data user yang login
       final userData =
           await supabase
               .from('profiles')
@@ -41,10 +42,8 @@ class _TeamManagementState extends State<TeamManagement> {
 
       setState(() {
         if (userData['role'] == 'MANAJEMEN_WO') {
-          // Jika saya Manager, sayalah Owner-nya
           currentOwnerId = userData['id'];
         } else {
-          // Jika saya Tim, Owner-nya adalah Manager saya
           currentOwnerId = userData['manager_id'];
         }
         isLoading = false;
@@ -55,7 +54,129 @@ class _TeamManagementState extends State<TeamManagement> {
     }
   }
 
-  // --- ACTIONS: TEAM MEMBERS (PROFILES) ---
+  // --- ACTIONS: SYSTEM ACCOUNTS ---
+
+  Future<void> _addSystemAccount({
+    required String email,
+    required String password,
+    required String fullName,
+  }) async {
+    if (currentOwnerId == null) return;
+
+    // Supabase Config
+    const String mySupabaseUrl = 'https://hpzufhjbywxnkzcgjpsr.supabase.co';
+    const String mySupabaseKey =
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU';
+
+    try {
+      // 1. Sign Up User Baru via HTTP (Anti-Logout)
+      // Kita menembak langsung API Auth Supabase agar tidak menyentuh LocalStorage browser/HP.
+      final url = Uri.parse('$mySupabaseUrl/auth/v1/signup');
+      final response = await http.post(
+        url,
+        headers: {'apikey': mySupabaseKey, 'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'password': password}),
+      );
+
+      // Cek error dari API Auth
+      if (response.statusCode != 200) {
+        final errorData = jsonDecode(response.body);
+        throw errorData['msg'] ??
+            errorData['error_description'] ??
+            "Failed to create account";
+      }
+
+      final responseData = jsonDecode(response.body);
+
+      // Ambil ID dan Token user baru
+      final newUserId = responseData['id'] ?? responseData['user']?['id'];
+      final newUserToken = responseData['access_token'];
+
+      if (newUserId == null) throw "Failed to retrieve User ID.";
+
+      // Jika token null, berarti butuh konfirmasi email (pastikan setting confirm email OFF di Supabase)
+      if (newUserToken == null) {
+        throw "Account created but verify email is required. Please disable 'Confirm Email' in Supabase Auth settings.";
+      }
+
+      // 2. Insert Profile (Menggunakan PostgrestClient Isolated)
+      // Kita menggunakan client DB yang terisolasi dengan token user baru
+      final tempRestClient = PostgrestClient(
+        '$mySupabaseUrl/rest/v1',
+        headers: {
+          'apikey': mySupabaseKey,
+          'Authorization':
+              'Bearer $newUserToken', // Login sebagai user baru SEMENTARA
+        },
+      );
+
+      // Insert data ke tabel profiles
+      await tempRestClient.from('profiles').upsert({
+        'id': newUserId,
+        'full_name': fullName,
+        'role': 'TIM_INTERNAL_WO', // Role untuk tim internal
+        'manager_id': currentOwnerId,
+        'is_active': true,
+      });
+
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Account created successfully!"),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+      setState(() {}); // Refresh UI
+    } catch (e) {
+      if (mounted) {
+        String message = e.toString();
+        // Bersihkan pesan error agar lebih user friendly
+        if (message.contains("User already registered")) {
+          message = "Email is already registered!";
+        }
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $message")));
+      }
+    }
+  }
+
+  Future<void> _deleteSystemAccount(String id, String name) async {
+    try {
+      // Gunakan RPC untuk menghapus user dari Auth & Profiles sekaligus
+      await supabase.rpc('delete_team_user', params: {'target_user_id': id});
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("$name account has been permanently deleted."),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+      setState(() {}); // Refresh UI
+    } catch (e) {
+      if (mounted) {
+        // Handle error spesifik
+        String errorMessage = e.toString();
+        if (errorMessage.contains("Unauthorized")) {
+          errorMessage = "You are not authorized to delete this user.";
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error: $errorMessage"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // --- ACTIONS: TEAM PROFILES (NON-LOGIN) ---
 
   Future<void> _addOrUpdateMember({
     String? id,
@@ -68,7 +189,7 @@ class _TeamManagementState extends State<TeamManagement> {
 
     try {
       final data = {
-        'manager_id': currentOwnerId, // ISOLASI: Disimpan atas nama Manager
+        'manager_id': currentOwnerId,
         'name': name,
         'role': role,
         'status': status,
@@ -76,21 +197,12 @@ class _TeamManagementState extends State<TeamManagement> {
       };
 
       if (id == null) {
-        // Create
         await supabase.from('team_members').insert(data);
-        if (mounted)
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text("Member added!")));
       } else {
-        // Update
         await supabase.from('team_members').update(data).eq('id', id);
-        if (mounted)
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text("Member updated!")));
       }
-      setState(() {}); // Refresh UI
+      setState(() {});
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       ScaffoldMessenger.of(
         context,
@@ -101,11 +213,7 @@ class _TeamManagementState extends State<TeamManagement> {
   Future<void> _deleteMember(String id) async {
     try {
       await supabase.from('team_members').delete().eq('id', id);
-      setState(() {}); // Refresh UI
-      if (mounted)
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Member deleted!")));
+      setState(() {});
     } catch (e) {
       ScaffoldMessenger.of(
         context,
@@ -121,24 +229,26 @@ class _TeamManagementState extends State<TeamManagement> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // Jika Owner ID gagal didapat (misal akun tim belum dilink ke manager)
     if (currentOwnerId == null) {
       return const Scaffold(
-        body: Center(
-          child: Text("Error: No Company/Manager linked to this account."),
-        ),
+        body: Center(child: Text("Error: No Manager linked.")),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xffF4F7FE),
+      backgroundColor: const Color.fromARGB(
+        255,
+        251,
+        237,
+        247,
+      ), //INI BACKGROUND COLORNYA
       appBar:
           isMobile
               ? AppBar(
                 title: Text(
                   "Team Management",
                   style: GoogleFonts.montserrat(
-                    color: Colors.black,
+                    color: const Color.fromARGB(255, 0, 0, 0),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -164,28 +274,49 @@ class _TeamManagementState extends State<TeamManagement> {
               const SizedBox(height: 30),
             ],
 
-            // --- SECTION 1: SYSTEM ACCOUNTS (LOGIN USERS) ---
-            _buildSectionHeader(
-              "System Accounts",
-              "Users with login access to this company",
+            // --- SECTION 1: SYSTEM ACCOUNTS ---
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: _buildSectionHeader(
+                    "System Accounts",
+                    "Users with login access (Internal & Clients)",
+                  ),
+                ),
+                _buildAddButton(
+                  label: "Add Account",
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder:
+                          (context) => SystemAccountDialog(
+                            isMobile: isMobile,
+                            onSave: _addSystemAccount,
+                          ),
+                    );
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 15),
-            _buildAccountsTable(isMobile),
+            _buildSystemAccountsTable(isMobile),
 
             const SizedBox(height: 40),
 
-            // --- SECTION 2: TEAM PROFILES (NON-LOGIN) ---
+            // --- SECTION 2: TEAM PROFILES ---
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: _buildSectionHeader(
                     "Team Profiles",
-                    "Staff members (Non-login) for this company",
+                    "Staff members / Crew (Non-login)",
                   ),
                 ),
-                ElevatedButton.icon(
-                  onPressed: () {
+                _buildAddButton(
+                  label: "Add Member",
+                  onTap: () {
                     showDialog(
                       context: context,
                       builder:
@@ -195,24 +326,11 @@ class _TeamManagementState extends State<TeamManagement> {
                           ),
                     );
                   },
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text("Add Member"),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xffE673B2),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 16,
-                    ),
-                  ),
                 ),
               ],
             ),
             const SizedBox(height: 15),
-            _buildMembersTable(isMobile),
+            _buildTeamProfilesTable(isMobile),
           ],
         ),
       ),
@@ -228,7 +346,7 @@ class _TeamManagementState extends State<TeamManagement> {
           style: GoogleFonts.montserrat(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: const Color(0xff2B3674),
+            color: const Color.fromARGB(255, 0, 0, 0),
           ),
         ),
         Text(
@@ -239,61 +357,76 @@ class _TeamManagementState extends State<TeamManagement> {
     );
   }
 
-  // --- TABEL 1: SYSTEM ACCOUNTS ---
-  // Menampilkan Akun Manager + Akun Tim Internal milik Manager tersebut
-  Widget _buildAccountsTable(bool isMobile) {
-    return FutureBuilder(
-      future: supabase
-          .from('profiles')
-          .select()
-          // LOGIKA FILTER: Ambil user yang ID-nya ownerID ATAU manager_id-nya ownerID
-          .or('id.eq.$currentOwnerId,manager_id.eq.$currentOwnerId')
-          .order('created_at'),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData)
-          return const Center(child: CircularProgressIndicator());
-        final users = snapshot.data as List<dynamic>;
+  Widget _buildAddButton({required String label, required VoidCallback onTap}) {
+    return ElevatedButton.icon(
+      onPressed: onTap,
+      icon: const Icon(Icons.add, size: 18),
+      label: Text(label),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xffE673B2),
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      ),
+    );
+  }
 
-        return Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.grey.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
+  // --- TABEL 1: SYSTEM ACCOUNTS ---
+  Widget _buildSystemAccountsTable(bool isMobile) {
+    return StreamBuilder(
+      stream: supabase
+          .from('profiles')
+          .stream(primaryKey: ['id'])
+          .order('full_name', ascending: true),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final allUsers = snapshot.data as List<dynamic>;
+        // Filter Client Side
+        final users =
+            allUsers.where((u) {
+              final id = u['id'];
+              final mgrId = u['manager_id'];
+              return id == currentOwnerId || mgrId == currentOwnerId;
+            }).toList();
+
+        if (users.isEmpty) return _emptyState("No system accounts found.");
+
+        return _tableContainer(
           child: DataTable(
             horizontalMargin: 24,
             columnSpacing: 20,
             columns: [
-              DataColumn(
-                label: Text(
-                  "Email / ID",
-                  style: GoogleFonts.montserrat(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
-                  ),
-                ),
-              ),
-              DataColumn(
-                label: Text(
-                  "Role",
-                  style: GoogleFonts.montserrat(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
-                  ),
-                ),
-              ),
+              _headerColumn("NAME / ID"),
+              _headerColumn("ROLE"),
+              _headerColumn("STATUS"),
+              const DataColumn(label: Text("")), // Action Column
             ],
             rows:
                 users.map((user) {
+                  final role = user['role'] ?? '-';
+                  final bool isActive = user['is_active'] ?? true;
+                  final bool isMe = user['id'] == supabase.auth.currentUser?.id;
+
+                  // Styling Badge
+                  Color badgeBg = Colors.blue.withOpacity(0.1);
+                  Color badgeTxt = Colors.blue;
+                  if (role == 'MANAJEMEN_WO') {
+                    badgeBg = Colors.purple.withOpacity(0.1);
+                    badgeTxt = Colors.purple;
+                  } else if (role == 'CLIENT') {
+                    badgeBg = Colors.orange.withOpacity(0.1);
+                    badgeTxt = Colors.orange;
+                  } else {
+                    badgeBg = Colors.green.withOpacity(0.1);
+                    badgeTxt = Colors.green;
+                  }
+
                   return DataRow(
                     cells: [
+                      // NAME
                       DataCell(
                         Row(
                           children: [
@@ -313,14 +446,12 @@ class _TeamManagementState extends State<TeamManagement> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    user['full_name'] ?? 'User',
+                                    user['full_name'] ?? 'System User',
                                     style: GoogleFonts.montserrat(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   Text(
-                                    // Email tidak ada di tabel public.profiles default supabase auth
-                                    // Kita pakai ID pendek atau nama saja
                                     'ID: ${user['id'].toString().substring(0, 6)}...',
                                     style: GoogleFonts.montserrat(
                                       fontSize: 12,
@@ -333,33 +464,182 @@ class _TeamManagementState extends State<TeamManagement> {
                           ],
                         ),
                       ),
+                      // ROLE
                       DataCell(
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                (user['role'] == 'MANAJEMEN_WO')
-                                    ? Colors.purple.withOpacity(0.1)
-                                    : Colors.blue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            (user['role'] ?? '-').toString().replaceAll(
-                              '_',
-                              ' ',
+                        _statusBadge(role.toString(), badgeBg, badgeTxt),
+                      ),
+                      // STATUS
+                      DataCell(
+                        _statusBadge(
+                          isActive ? "Active" : "Inactive",
+                          isActive
+                              ? const Color(0xffE6F7ED)
+                              : const Color(0xffFEEBEB),
+                          isActive ? Colors.green : Colors.red,
+                        ),
+                      ),
+                      // ACTIONS (DELETE)
+                      DataCell(
+                        isMe
+                            ? const SizedBox.shrink() // Cannot delete self here
+                            : IconButton(
+                              icon: const Icon(
+                                Icons.delete,
+                                color: Color(0xffDE6060),
+                              ),
+                              tooltip: "Delete Account",
+                              onPressed: () {
+                                _showDeleteDialog(
+                                  title: "Delete Account?",
+                                  content:
+                                      "Are you sure you want to remove ${user['full_name']}? They will no longer be able to log in.",
+                                  onConfirm: () {
+                                    _deleteSystemAccount(
+                                      user['id'],
+                                      user['full_name'] ?? 'User',
+                                    );
+                                  },
+                                );
+                              },
                             ),
-                            style: GoogleFonts.montserrat(
-                              color:
-                                  (user['role'] == 'MANAJEMEN_WO')
-                                      ? Colors.purple
-                                      : Colors.blue,
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                      ),
+                    ],
+                  );
+                }).toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  // --- TABEL 2: TEAM PROFILES (Dari tabel team_members) ---
+  Widget _buildTeamProfilesTable(bool isMobile) {
+    return StreamBuilder(
+      stream: supabase
+          .from('team_members')
+          .stream(primaryKey: ['id'])
+          .eq('manager_id', currentOwnerId!)
+          .order('created_at'),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final members = snapshot.data!;
+
+        if (members.isEmpty) return _emptyState("No team profiles added yet.");
+
+        return _tableContainer(
+          child: DataTable(
+            horizontalMargin: 24,
+            columnSpacing: 20,
+            columns: [
+              _headerColumn("NAME"),
+              _headerColumn("ROLE"),
+              _headerColumn("JOINED"),
+              _headerColumn("STATUS"),
+              const DataColumn(label: Text("")), // Actions
+            ],
+            rows:
+                members.map((member) {
+                  final bool isActive =
+                      (member['status'] ?? 'Active') == 'Active';
+
+                  return DataRow(
+                    cells: [
+                      // NAME
+                      DataCell(
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: Colors.grey[200],
+                              backgroundImage:
+                                  member['photo_url'] != null
+                                      ? NetworkImage(member['photo_url'])
+                                      : null,
+                              child:
+                                  member['photo_url'] == null
+                                      ? Text(
+                                        (member['name'] as String)[0]
+                                            .toUpperCase(),
+                                        style: const TextStyle(
+                                          color: Colors.grey,
+                                        ),
+                                      )
+                                      : null,
                             ),
-                          ),
+                            const SizedBox(width: 12),
+                            Text(
+                              member['name'],
+                              style: GoogleFonts.montserrat(
+                                fontWeight: FontWeight.bold,
+                                color: const Color.fromARGB(255, 0, 0, 0),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // ROLE
+                      DataCell(
+                        Text(
+                          member['role'],
+                          style: GoogleFonts.montserrat(color: Colors.black87),
+                        ),
+                      ),
+                      // JOINED
+                      DataCell(
+                        Text(
+                          member['joined_date'] != null
+                              ? dateFormat.format(
+                                DateTime.parse(member['joined_date']),
+                              )
+                              : '-',
+                          style: GoogleFonts.montserrat(color: Colors.black87),
+                        ),
+                      ),
+                      // STATUS
+                      DataCell(
+                        _statusBadge(
+                          isActive ? "Active" : "Inactive",
+                          isActive
+                              ? const Color(0xffE6F7ED)
+                              : const Color(0xffFEEBEB),
+                          isActive ? Colors.green : Colors.red,
+                        ),
+                      ),
+                      // ACTIONS (EDIT & DELETE)
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit, color: Colors.grey),
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder:
+                                      (context) => MemberDialog(
+                                        isMobile: isMobile,
+                                        initialData: member,
+                                        onSave: _addOrUpdateMember,
+                                      ),
+                                );
+                              },
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete,
+                                color: Color(0xffDE6060),
+                              ),
+                              onPressed: () {
+                                _showDeleteDialog(
+                                  title: "Remove Profile?",
+                                  content:
+                                      "Are you sure you want to remove ${member['name']} from the list?",
+                                  onConfirm: () => _deleteMember(member['id']),
+                                );
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -371,270 +651,257 @@ class _TeamManagementState extends State<TeamManagement> {
     );
   }
 
-  // --- TABEL 2: TEAM MEMBERS (Isolasi by manager_id) ---
-  Widget _buildMembersTable(bool isMobile) {
-    return StreamBuilder(
-      stream: supabase
-          .from('team_members')
-          .stream(primaryKey: ['id'])
-          .eq('manager_id', currentOwnerId!) // FILTER ISOLASI
-          .order('created_at'),
-      builder: (context, snapshot) {
-        if (!snapshot.hasData)
-          return const Center(child: CircularProgressIndicator());
-        final members = snapshot.data!;
+  // --- HELPER WIDGETS ---
 
-        if (members.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(40),
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Center(
-              child: Text(
-                "No profiles added yet.",
-                style: GoogleFonts.montserrat(color: Colors.grey),
+  Container _tableContainer({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  DataColumn _headerColumn(String label) {
+    return DataColumn(
+      label: Text(
+        label,
+        style: GoogleFonts.montserrat(
+          fontWeight: FontWeight.bold,
+          color: Colors.grey,
+        ),
+      ),
+    );
+  }
+
+  Widget _statusBadge(String text, Color bgColor, Color txtColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text.toUpperCase().replaceAll('_', ' '),
+        style: GoogleFonts.montserrat(
+          color: txtColor,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState(String message) {
+    return Container(
+      padding: const EdgeInsets.all(40),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Center(
+        child: Text(message, style: GoogleFonts.montserrat(color: Colors.grey)),
+      ),
+    );
+  }
+
+  void _showDeleteDialog({
+    required String title,
+    required String content,
+    required VoidCallback onConfirm,
+  }) {
+    showDialog(
+      context: context,
+      builder:
+          (ctx) => AlertDialog(
+            title: Text(title, style: GoogleFonts.montserrat()),
+            content: Text(content, style: GoogleFonts.montserrat()),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text("Cancel"),
               ),
-            ),
-          );
-        }
-
-        return Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.grey.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 5),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onConfirm();
+                },
+                child: const Text(
+                  "Delete",
+                  style: TextStyle(color: Colors.red),
+                ),
               ),
             ],
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: MediaQuery.of(context).size.width - 48,
+    );
+  }
+}
+
+// --- DIALOGS ---
+
+class SystemAccountDialog extends StatefulWidget {
+  final bool isMobile;
+  final Function({
+    required String email,
+    required String password,
+    required String fullName,
+  })
+  onSave;
+
+  const SystemAccountDialog({
+    super.key,
+    required this.isMobile,
+    required this.onSave,
+  });
+
+  @override
+  State<SystemAccountDialog> createState() => _SystemAccountDialogState();
+}
+
+class _SystemAccountDialogState extends State<SystemAccountDialog> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        width: widget.isMobile ? double.infinity : 500,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "Add System Account",
+                style: GoogleFonts.montserrat(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              child: DataTable(
-                horizontalMargin: 24,
-                columnSpacing: 30,
-                headingRowHeight: 60,
-                dataRowMinHeight: 70,
-                dataRowMaxHeight: 70,
-                columns: [
-                  DataColumn(
-                    label: Text(
-                      "NAME",
-                      style: GoogleFonts.montserrat(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
+              const SizedBox(height: 25),
+              _buildLabel("FULL NAME"),
+              TextFormField(
+                controller: _nameController,
+                decoration: _inputDeco("e.g. Staff Internal"),
+                validator: (v) => v!.isEmpty ? "Required" : null,
+              ),
+              const SizedBox(height: 15),
+              _buildLabel("EMAIL"),
+              TextFormField(
+                controller: _emailController,
+                decoration: _inputDeco("e.g. staff@company.com"),
+                validator: (v) => v!.isEmpty ? "Required" : null,
+              ),
+              const SizedBox(height: 15),
+              _buildLabel("PASSWORD"),
+              TextFormField(
+                controller: _passwordController,
+                decoration: _inputDeco("******"),
+                validator: (v) => v!.isEmpty ? "Required" : null,
+              ),
+              const SizedBox(height: 30),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _cancelButton(context),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (_formKey.currentState!.validate()) {
+                        widget.onSave(
+                          email: _emailController.text,
+                          password: _passwordController.text,
+                          fullName: _nameController.text,
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffE673B2),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
                       ),
                     ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      "ROLE / JOB",
+                    child: Text(
+                      "CREATE ACCOUNT",
                       style: GoogleFonts.montserrat(
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey,
+                        fontSize: 12,
                       ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      "JOINED DATE",
-                      style: GoogleFonts.montserrat(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      "STATUS",
-                      style: GoogleFonts.montserrat(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ),
-                  const DataColumn(
-                    label: Text(
-                      "ACTIONS",
-                      style: TextStyle(color: Colors.transparent),
                     ),
                   ),
                 ],
-                rows:
-                    members.map((member) {
-                      bool isActive =
-                          (member['status'] ?? 'Active') == 'Active';
-                      return DataRow(
-                        cells: [
-                          // Name & Photo
-                          DataCell(
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 20,
-                                  backgroundImage:
-                                      member['photo_url'] != null
-                                          ? NetworkImage(member['photo_url'])
-                                          : null,
-                                  backgroundColor: Colors.grey[200],
-                                  child:
-                                      member['photo_url'] == null
-                                          ? Text(
-                                            member['name'][0].toUpperCase(),
-                                            style: const TextStyle(
-                                              color: Colors.grey,
-                                            ),
-                                          )
-                                          : null,
-                                ),
-                                const SizedBox(width: 15),
-                                Text(
-                                  member['name'],
-                                  style: GoogleFonts.montserrat(
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xff2B3674),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              member['role'],
-                              style: GoogleFonts.montserrat(
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              member['joined_date'] != null
-                                  ? dateFormat.format(
-                                    DateTime.parse(member['joined_date']),
-                                  )
-                                  : '-',
-                              style: GoogleFonts.montserrat(
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color:
-                                    isActive
-                                        ? const Color(0xffE6F7ED)
-                                        : const Color(0xffFEEBEB),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isActive
-                                        ? Icons.check_circle
-                                        : Icons.cancel,
-                                    size: 14,
-                                    color: isActive ? Colors.green : Colors.red,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isActive ? "Active" : "Inactive",
-                                    style: GoogleFonts.montserrat(
-                                      color:
-                                          isActive ? Colors.green : Colors.red,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Row(
-                              children: [
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.edit,
-                                    size: 20,
-                                    color: Colors.grey,
-                                  ),
-                                  onPressed: () {
-                                    showDialog(
-                                      context: context,
-                                      builder:
-                                          (context) => MemberDialog(
-                                            isMobile: isMobile,
-                                            initialData: member,
-                                            onSave: _addOrUpdateMember,
-                                          ),
-                                    );
-                                  },
-                                ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete,
-                                    size: 20,
-                                    color: Color(0xffDE6060),
-                                  ),
-                                  onPressed: () {
-                                    showDialog(
-                                      context: context,
-                                      builder:
-                                          (ctx) => AlertDialog(
-                                            title: const Text("Remove Member?"),
-                                            content: Text(
-                                              "Are you sure you want to remove ${member['name']} from the profile list?",
-                                            ),
-                                            actions: [
-                                              TextButton(
-                                                onPressed:
-                                                    () => Navigator.pop(ctx),
-                                                child: const Text("Cancel"),
-                                              ),
-                                              TextButton(
-                                                onPressed: () {
-                                                  Navigator.pop(ctx);
-                                                  _deleteMember(member['id']);
-                                                },
-                                                child: const Text(
-                                                  "Remove",
-                                                  style: TextStyle(
-                                                    color: Colors.red,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLabel(String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 5),
+    child: Text(
+      label,
+      style: GoogleFonts.montserrat(fontSize: 12, fontWeight: FontWeight.w600),
+    ),
+  );
+
+  InputDecoration _inputDeco(String hint) => InputDecoration(
+    hintText: hint,
+    filled: true,
+    fillColor: const Color(0xffEFE8F3),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide.none,
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  );
+
+  Widget _cancelButton(BuildContext context) {
+    return ElevatedButton(
+      onPressed: () => Navigator.pop(context),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xffD5D4DF),
+        foregroundColor: const Color(0xff5E5757),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      ),
+      child: Text(
+        "CANCEL",
+        style: GoogleFonts.montserrat(
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }
@@ -676,7 +943,12 @@ class _MemberDialogState extends State<MemberDialog> {
     _nameController = TextEditingController(text: data?['name'] ?? '');
     _roleController = TextEditingController(text: data?['role'] ?? '');
     if (data != null) {
-      _status = data['status'] ?? 'Active';
+      String dbStatus = data['status'] ?? 'Active';
+      if (dbStatus != 'Active' && dbStatus != 'Inactive') {
+        dbStatus = 'Active';
+      }
+      _status = dbStatus;
+
       if (data['joined_date'] != null) {
         _joinedDate = DateTime.parse(data['joined_date']);
       }
@@ -686,11 +958,11 @@ class _MemberDialogState extends State<MemberDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
+      backgroundColor: Colors.transparent,
       insetPadding:
           widget.isMobile
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      backgroundColor: Colors.transparent,
       child: Container(
         padding: const EdgeInsets.all(24),
         width: widget.isMobile ? double.infinity : 500,
@@ -714,7 +986,6 @@ class _MemberDialogState extends State<MemberDialog> {
                 ),
               ),
               const SizedBox(height: 25),
-
               _buildLabel("FULL NAME"),
               TextFormField(
                 controller: _nameController,
@@ -722,7 +993,6 @@ class _MemberDialogState extends State<MemberDialog> {
                 validator: (v) => v!.isEmpty ? "Required" : null,
               ),
               const SizedBox(height: 15),
-
               _buildLabel("ROLE / JOB TITLE"),
               TextFormField(
                 controller: _roleController,
@@ -730,7 +1000,6 @@ class _MemberDialogState extends State<MemberDialog> {
                 validator: (v) => v!.isEmpty ? "Required" : null,
               ),
               const SizedBox(height: 15),
-
               Row(
                 children: [
                   Expanded(
@@ -787,33 +1056,11 @@ class _MemberDialogState extends State<MemberDialog> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 30),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xffD5D4DF),
-                      foregroundColor: const Color(0xff5E5757),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
-                      ),
-                    ),
-                    child: Text(
-                      "CANCEL",
-                      style: GoogleFonts.montserrat(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
+                  _cancelButton(context),
                   const SizedBox(width: 10),
                   ElevatedButton(
                     onPressed: () {
@@ -825,7 +1072,6 @@ class _MemberDialogState extends State<MemberDialog> {
                           status: _status,
                           joinedDate: _joinedDate,
                         );
-                        Navigator.pop(context);
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -864,16 +1110,33 @@ class _MemberDialogState extends State<MemberDialog> {
     ),
   );
 
-  InputDecoration _inputDeco(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: const Color(0xffEFE8F3),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
+  InputDecoration _inputDeco(String hint) => InputDecoration(
+    hintText: hint,
+    filled: true,
+    fillColor: const Color(0xffEFE8F3),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide.none,
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  );
+
+  Widget _cancelButton(BuildContext context) {
+    return ElevatedButton(
+      onPressed: () => Navigator.pop(context),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xffD5D4DF),
+        foregroundColor: const Color(0xff5E5757),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Text(
+        "CANCEL",
+        style: GoogleFonts.montserrat(
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }

@@ -4,8 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:google_fonts/google_fonts.dart'; // Pastikan import ini ada
 
-// Import Widget Eksternal (Hanya ini yang eksternal sesuai kode asli Anda)
+// Import Widget Eksternal
 import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
 
 class Overview extends StatefulWidget {
@@ -19,26 +20,37 @@ class Overview extends StatefulWidget {
 class _OverviewState extends State<Overview> {
   final supabase = Supabase.instance.client;
 
-  // --- HELPER: Fetch Team (Tanpa setState agar tidak loop) ---
+  // --- HELPER: Fetch Team ---
   Future<List<Map<String, dynamic>>> _fetchActiveTeam(String projectId) async {
     try {
-      // Ambil task untuk melihat siapa yang aktif (assigned/completed)
-      final tasks = await supabase
-          .from('tasks')
-          .select('assigned_to, completed_by')
+      // JOIN TABLE: project_members -> team_members
+      // 'team_members(name, role, photo_url)' artinya kita mengambil kolom tersebut dari tabel relasi
+      final response = await supabase
+          .from('project_members')
+          .select('team_members(name, role, photo_url)')
           .eq('project_id', projectId);
 
-      final Set<String> uniqueNames = {};
-      for (var task in tasks) {
-        if (task['assigned_to'] != null && task['assigned_to'].toString().isNotEmpty) {
-           uniqueNames.add(task['assigned_to']);
-        }
-        if (task['completed_by'] != null && task['completed_by'].toString().isNotEmpty) {
-           uniqueNames.add(task['completed_by']);
+      List<Map<String, dynamic>> teamList = [];
+
+      for (var item in response) {
+        // Karena join, datanya ada di dalam key 'team_members'
+        final memberData = item['team_members'];
+
+        if (memberData != null) {
+          teamList.add({
+            'name': memberData['name'], // Pastikan ini 'name' sesuai tabel
+            'role': memberData['role'] ?? 'Staff',
+            'photo_url': memberData['photo_url'],
+          });
         }
       }
 
-      return uniqueNames.map((e) => {'full_name': e}).toList();
+      // Sort Abjad
+      teamList.sort(
+        (a, b) => (a['name'] as String).compareTo(b['name'] as String),
+      );
+
+      return teamList;
     } catch (e) {
       debugPrint('Error fetching team: $e');
       return [];
@@ -58,7 +70,6 @@ class _OverviewState extends State<Overview> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            
             Text(
               value,
               style: const TextStyle(
@@ -91,8 +102,10 @@ class _OverviewState extends State<Overview> {
           .stream(primaryKey: ['id'])
           .eq('id', widget.projectId!),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-        if (snapshot.data!.isEmpty) return const Center(child: Text("Data not found"));
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
+        if (snapshot.data!.isEmpty)
+          return const Center(child: Text("Data not found"));
 
         final project = snapshot.data!.first;
         final String creatorId = project['created_by'] ?? '';
@@ -100,7 +113,8 @@ class _OverviewState extends State<Overview> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
-            final scaleFactor = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+            final scaleFactor =
+                isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
             return SingleChildScrollView(
               child: Column(
@@ -109,7 +123,10 @@ class _OverviewState extends State<Overview> {
                   // --- BARIS 1: EVENT & CLIENT ---
                   IntrinsicHeight(
                     child: ResponsiveRowColumn(
-                      layout: isMobile ? ResponsiveRowColumnType.COLUMN : ResponsiveRowColumnType.ROW,
+                      layout:
+                          isMobile
+                              ? ResponsiveRowColumnType.COLUMN
+                              : ResponsiveRowColumnType.ROW,
                       rowCrossAxisAlignment: CrossAxisAlignment.start,
                       columnSpacing: 10,
                       rowSpacing: 20,
@@ -120,17 +137,26 @@ class _OverviewState extends State<Overview> {
                             title: 'Event Details',
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
-                            // Memanggil Class Internal editEvent
-                            onEdit: () => showDialog(
-                              context: context, 
-                              builder: (_) => editEvent(projectData: project)
-                            ),
+                            onEdit:
+                                () => showDialog(
+                                  context: context,
+                                  builder:
+                                      (_) => editEvent(projectData: project),
+                                ),
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildInfoRow("Ceremony", "${project['ceremony_venue'] ?? '-'} \n${project['ceremony_time'] ?? '-'}", scaleFactor),
+                                _buildInfoRow(
+                                  "Ceremony",
+                                  "${project['ceremony_venue'] ?? '-'} \n${project['ceremony_time'] ?? '-'}",
+                                  scaleFactor,
+                                ),
                                 const SizedBox(height: 10),
-                                _buildInfoRow("Reception", "${project['reception_venue'] ?? '-'} \n${project['reception_time'] ?? '-'}", scaleFactor),
+                                _buildInfoRow(
+                                  "Reception",
+                                  "${project['reception_venue'] ?? '-'} \n${project['reception_time'] ?? '-'}",
+                                  scaleFactor,
+                                ),
                               ],
                             ),
                           ),
@@ -141,17 +167,26 @@ class _OverviewState extends State<Overview> {
                             title: 'Client Information',
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
-                            // Memanggil Class Internal clientInfo
-                            onEdit: () => showDialog(
-                              context: context, 
-                              builder: (_) => clientInfo(projectData: project)
-                            ),
+                            onEdit:
+                                () => showDialog(
+                                  context: context,
+                                  builder:
+                                      (_) => clientInfo(projectData: project),
+                                ),
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildInfoRow("Groom", "${project['groom_name'] ?? '-'} \nParents: ${project['groom_parents'] ?? '-'}", scaleFactor),
+                                _buildInfoRow(
+                                  "Groom",
+                                  "${project['groom_name'] ?? '-'} \nParents: ${project['groom_parents'] ?? '-'}",
+                                  scaleFactor,
+                                ),
                                 const SizedBox(height: 10),
-                                _buildInfoRow("Bride", "${project['bride_name'] ?? '-'} \nParents: ${project['bride_parents'] ?? '-'}", scaleFactor),
+                                _buildInfoRow(
+                                  "Bride",
+                                  "${project['bride_name'] ?? '-'} \nParents: ${project['bride_parents'] ?? '-'}",
+                                  scaleFactor,
+                                ),
                               ],
                             ),
                           ),
@@ -165,7 +200,10 @@ class _OverviewState extends State<Overview> {
                   // --- BARIS 2: PROGRESS & BUDGET ---
                   IntrinsicHeight(
                     child: ResponsiveRowColumn(
-                      layout: isMobile ? ResponsiveRowColumnType.COLUMN : ResponsiveRowColumnType.ROW,
+                      layout:
+                          isMobile
+                              ? ResponsiveRowColumnType.COLUMN
+                              : ResponsiveRowColumnType.ROW,
                       rowCrossAxisAlignment: CrossAxisAlignment.start,
                       columnSpacing: 10,
                       rowSpacing: 20,
@@ -177,14 +215,19 @@ class _OverviewState extends State<Overview> {
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
                             content: StreamBuilder(
-                              // Stream Tasks khusus di sini (Anti Loop)
                               stream: supabase
                                   .from('tasks')
                                   .stream(primaryKey: ['id'])
                                   .eq('project_id', widget.projectId!),
                               builder: (context, taskSnapshot) {
-                                if (taskSnapshot.connectionState == ConnectionState.waiting) {
-                                  return const SizedBox(height: 250, child: Center(child: CircularProgressIndicator()));
+                                if (taskSnapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const SizedBox(
+                                    height: 250,
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
                                 }
 
                                 final tasks = taskSnapshot.data ?? [];
@@ -194,73 +237,129 @@ class _OverviewState extends State<Overview> {
                                 int todo = 0;
 
                                 for (var t in tasks) {
-                                  String status = (t['status'] ?? '').toString().toLowerCase().trim().replaceAll(' ', '_');
-                                  if (status == 'completed' || status == 'done') completed++;
-                                  else if (status == 'in_progress' || status == 'ongoing') progress++;
-                                  else todo++;
+                                  String status = (t['status'] ?? '')
+                                      .toString()
+                                      .toLowerCase()
+                                      .trim()
+                                      .replaceAll(' ', '_');
+                                  if (status == 'completed' || status == 'done')
+                                    completed++;
+                                  else if (status == 'in_progress' ||
+                                      status == 'ongoing')
+                                    progress++;
+                                  else
+                                    todo++;
                                 }
 
-                                double completedPercent = total == 0 ? 0 : (completed / total) * 100;
-                                double onProgressPercent = total == 0 ? 0 : (progress / total) * 100;
-                                double todoPercent = total == 0 ? 100 : (todo / total) * 100;
+                                double completedPercent =
+                                    total == 0 ? 0 : (completed / total) * 100;
+                                double onProgressPercent =
+                                    total == 0 ? 0 : (progress / total) * 100;
+                                double todoPercent =
+                                    total == 0 ? 100 : (todo / total) * 100;
 
                                 return Column(
                                   children: [
-                                    // CHART (ATAS)
                                     SizedBox(
                                       height: 200,
-                                      child: total == 0
-                                          ? Center(child: Text("No Data", style: TextStyle(color: Colors.grey, fontSize: 12 * scaleFactor)))
-                                          : PieChart(
-                                              PieChartData(
-                                                sectionsSpace: 0,
-                                                centerSpaceRadius: 40,
-                                                sections: [
-                                                  PieChartSectionData(
-                                                    color: const Color(0xffE673B2),
-                                                    value: total == 0 ? 0 : completedPercent,
-                                                    title: "${completedPercent.toStringAsFixed(0)}%",
-                                                    titleStyle: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.white,),
-                                                    radius: 45,
+                                      child:
+                                          total == 0
+                                              ? Center(
+                                                child: Text(
+                                                  "No Data",
+                                                  style: TextStyle(
+                                                    color: Colors.grey,
+                                                    fontSize: 12 * scaleFactor,
                                                   ),
-                                                  PieChartSectionData(
-                                                    color: const Color(0xffAF9FC1),
-                                                    value: total == 0 ? 0 : onProgressPercent,
-                                                    title: "${onProgressPercent.toStringAsFixed(0)}%",
-                                                    titleStyle: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.white,),
-                                                    radius: 45,
-                                                  ),
-                                                  PieChartSectionData(
-                                                    color: const Color(0xffDDC1C1),
-                                                    value: total == 0 ? 1 :todoPercent,
-                                                    title: "${todoPercent.toStringAsFixed(0)}%",
-                                                    titleStyle: const TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: Colors.white,),
-                                                    radius: 45,
-                                                  ),
-                                                ],
+                                                ),
+                                              )
+                                              : PieChart(
+                                                PieChartData(
+                                                  sectionsSpace: 0,
+                                                  centerSpaceRadius: 40,
+                                                  sections: [
+                                                    PieChartSectionData(
+                                                      color: const Color(
+                                                        0xffE673B2,
+                                                      ),
+                                                      value:
+                                                          total == 0
+                                                              ? 0
+                                                              : completedPercent,
+                                                      title:
+                                                          "${completedPercent.toStringAsFixed(0)}%",
+                                                      titleStyle:
+                                                          const TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Colors.white,
+                                                          ),
+                                                      radius: 45,
+                                                    ),
+                                                    PieChartSectionData(
+                                                      color: const Color(
+                                                        0xffAF9FC1,
+                                                      ),
+                                                      value:
+                                                          total == 0
+                                                              ? 0
+                                                              : onProgressPercent,
+                                                      title:
+                                                          "${onProgressPercent.toStringAsFixed(0)}%",
+                                                      titleStyle:
+                                                          const TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Colors.white,
+                                                          ),
+                                                      radius: 45,
+                                                    ),
+                                                    PieChartSectionData(
+                                                      color: const Color(
+                                                        0xffDDC1C1,
+                                                      ),
+                                                      value:
+                                                          total == 0
+                                                              ? 1
+                                                              : todoPercent,
+                                                      title:
+                                                          "${todoPercent.toStringAsFixed(0)}%",
+                                                      titleStyle:
+                                                          const TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Colors.white,
+                                                          ),
+                                                      radius: 45,
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
                                     ),
-                                    
                                     const SizedBox(height: 20),
-
                                     Wrap(
                                       spacing: 16,
                                       runSpacing: 10,
                                       alignment: WrapAlignment.center,
                                       children: [
-                                        _legendItem(const Color(0xffE673B2), "Completed", "$completed"),
-                                        _legendItem(const Color(0xffAF9FC1), "On Progress", "$progress"),
-                                        _legendItem(const Color(0xffDDC1C1), "To Do", "$todo"),
+                                        _legendItem(
+                                          const Color(0xffE673B2),
+                                          "Completed",
+                                          "$completed",
+                                        ),
+                                        _legendItem(
+                                          const Color(0xffAF9FC1),
+                                          "On Progress",
+                                          "$progress",
+                                        ),
+                                        _legendItem(
+                                          const Color(0xffDDC1C1),
+                                          "To Do",
+                                          "$todo",
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -270,7 +369,6 @@ class _OverviewState extends State<Overview> {
                           ),
                         ),
 
-                        // BUDGET SUMMARY
                         ResponsiveRowColumnItem(
                           rowFlex: 1,
                           child: _buildCard(
@@ -278,7 +376,10 @@ class _OverviewState extends State<Overview> {
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
                             content: StreamBuilder(
-                              stream: supabase.from('budgets').stream(primaryKey: ['id']).eq('project_id', widget.projectId!),
+                              stream: supabase
+                                  .from('budgets')
+                                  .stream(primaryKey: ['id'])
+                                  .eq('project_id', widget.projectId!),
                               builder: (context, budgetSnapshot) {
                                 double totalUsed = 0;
                                 if (budgetSnapshot.hasData) {
@@ -286,17 +387,28 @@ class _OverviewState extends State<Overview> {
                                     totalUsed += (item['actual_cost'] ?? 0);
                                   }
                                 }
-                                double limit = (project['total_budget_limit'] ?? 0).toDouble();
-                                double percent = limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0);
+                                double limit =
+                                    (project['total_budget_limit'] ?? 0)
+                                        .toDouble();
+                                double percent =
+                                    limit == 0
+                                        ? 0
+                                        : (totalUsed / limit).clamp(0.0, 1.0);
 
                                 return Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 40,
+                                  ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)}",
-                                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                       const SizedBox(height: 10),
                                       ClipRRect(
@@ -305,11 +417,18 @@ class _OverviewState extends State<Overview> {
                                           value: percent,
                                           minHeight: 15,
                                           backgroundColor: Colors.grey[200],
-                                          valueColor: AlwaysStoppedAnimation<Color>(percent > 1.0 ? Colors.red : const Color(0xffF799BB)),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                percent > 1.0
+                                                    ? Colors.red
+                                                    : const Color(0xffF799BB),
+                                              ),
                                         ),
                                       ),
                                       const SizedBox(height: 10),
-                                      Text("Used: ${(percent * 100).toStringAsFixed(1)}%"),
+                                      Text(
+                                        "Used: ${(percent * 100).toStringAsFixed(1)}%",
+                                      ),
                                     ],
                                   ),
                                 );
@@ -324,12 +443,21 @@ class _OverviewState extends State<Overview> {
                   const SizedBox(height: 20),
 
                   // --- BARIS 3: LATEST ACTIVITY ---
-                  _buildLatestActivitySection(widget.projectId!, isMobile, scaleFactor),
+                  _buildLatestActivitySection(
+                    widget.projectId!,
+                    isMobile,
+                    scaleFactor,
+                  ),
 
                   const SizedBox(height: 20),
 
-                  // --- BARIS 4: ACTIVE TEAM ---
-                  _buildActiveTeamSection(widget.projectId!, creatorId, isMobile, scaleFactor),
+                  // --- BARIS 4: ACTIVE TEAM (UPDATED) ---
+                  _buildActiveTeamSection(
+                    widget.projectId!,
+                    creatorId,
+                    isMobile,
+                    scaleFactor,
+                  ),
 
                   const SizedBox(height: 20),
                 ],
@@ -341,37 +469,70 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  Widget _buildLatestActivitySection(String projectId, bool isMobile, double scale) {
+  Widget _buildLatestActivitySection(
+    String projectId,
+    bool isMobile,
+    double scale,
+  ) {
     return StreamBuilder(
-      stream: supabase.from('tasks').stream(primaryKey: ['id']).eq('project_id', projectId).order('updated_at').limit(5),
+      stream: supabase
+          .from('tasks')
+          .stream(primaryKey: ['id'])
+          .eq('project_id', projectId)
+          .order('updated_at')
+          .limit(5),
       builder: (context, snapshot) {
         List<Widget> activityWidgets = [];
         if (snapshot.hasData && snapshot.data!.isNotEmpty) {
           final tasks = snapshot.data!;
-          tasks.sort((a, b) => (b['updated_at'] ?? '').compareTo(a['updated_at'] ?? ''));
+          tasks.sort(
+            (a, b) => (b['updated_at'] ?? '').compareTo(a['updated_at'] ?? ''),
+          );
           for (var task in tasks) {
-            final dateStr = task['updated_at'] != null ? DateFormat('dd MMM HH:mm').format(DateTime.parse(task['updated_at'])) : '-';
+            final dateStr =
+                task['updated_at'] != null
+                    ? DateFormat(
+                      'dd MMM HH:mm',
+                    ).format(DateTime.parse(task['updated_at']))
+                    : '-';
             activityWidgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
-                child: Text("• '${task['title']}' updated to '${task['status']}' ($dateStr)", style: TextStyle(fontSize: 14 * scale, color: Colors.black87)),
+                child: Text(
+                  "• '${task['title']}' updated to '${task['status']}' ($dateStr)",
+                  style: TextStyle(fontSize: 14 * scale, color: Colors.black87),
+                ),
               ),
             );
           }
         } else {
-          activityWidgets.add(Text("No recent activity.", style: TextStyle(color: Colors.grey, fontSize: 14 * scale)));
+          activityWidgets.add(
+            Text(
+              "No recent activity.",
+              style: TextStyle(color: Colors.grey, fontSize: 14 * scale),
+            ),
+          );
         }
         return _buildCard(
-          title: "Latest Activity", 
-          scaleFactor: scale, 
-          isMobile: isMobile, 
-          content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: activityWidgets)
+          title: "Latest Activity",
+          scaleFactor: scale,
+          isMobile: isMobile,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: activityWidgets,
+          ),
         );
       },
     );
   }
 
-  Widget _buildActiveTeamSection(String projectId, String creatorId, bool isMobile, double scale) {
+  // UPDATE: Kartu Active Team dengan Bullet List
+  Widget _buildActiveTeamSection(
+    String projectId,
+    String creatorId,
+    bool isMobile,
+    double scale,
+  ) {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _fetchActiveTeam(projectId),
       builder: (context, snapshot) {
@@ -385,21 +546,75 @@ class _OverviewState extends State<Overview> {
           extraAction: IconButton(
             icon: const Icon(Icons.add_circle_outline),
             onPressed: () async {
-               await showDialog(context: context, builder: (_) => AddTeamToProjectDialog(projectId: projectId));
-               setState(() {});
+              await showDialog(
+                context: context,
+                builder: (_) => AddTeamToProjectDialog(projectId: projectId),
+              );
+              setState(() {}); // Refresh setelah dialog tutup
             },
           ),
-          content: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: teamMembers.map((member) {
-              return Chip(
-                avatar: const CircleAvatar(backgroundColor: Color(0xffF799BB), child: Icon(Icons.person, size: 16, color: Colors.white)),
-                label: Text(member['full_name'] ?? 'User', style: TextStyle(fontSize: 12 * scale)),
-                backgroundColor: const Color(0xffEFE8F3),
-              );
-            }).toList(),
-          ),
+          // PERBAIKAN: Menggunakan Widget List yang diminta
+          content:
+              teamMembers.isEmpty
+                  ? Text(
+                    "- No team members yet -",
+                    style: TextStyle(color: Colors.grey, fontSize: 14 * scale),
+                  )
+                  : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children:
+                        teamMembers.map((member) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4.0),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Bullet Point
+                                Text(
+                                  "• ",
+                                  style: TextStyle(
+                                    fontSize: 16 * scale,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xff2B3674),
+                                  ),
+                                ),
+                                // Nama dan Role
+                                Expanded(
+                                  child: RichText(
+                                    text: TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text:
+                                              "${member['name']} ", // Akses key 'name'
+                                          style: TextStyle(
+                                            fontSize: 14 * scale,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.black87,
+                                            fontFamily:
+                                                GoogleFonts.montserrat()
+                                                    .fontFamily,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text:
+                                              "(${member['role']})", // Akses key 'role'
+                                          style: TextStyle(
+                                            fontSize: 12 * scale,
+                                            color: Colors.grey,
+                                            fontFamily:
+                                                GoogleFonts.montserrat()
+                                                    .fontFamily,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                  ),
         );
       },
     );
@@ -419,7 +634,13 @@ class _OverviewState extends State<Overview> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xffA0A0A0), width: 1),
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 4, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,11 +648,25 @@ class _OverviewState extends State<Overview> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 16 * scaleFactor, fontWeight: FontWeight.bold)),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16 * scaleFactor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               Row(
                 children: [
                   if (extraAction != null) extraAction,
-                  if (onEdit != null) IconButton(icon: const Icon(Icons.edit, size: 18, color: Colors.grey), onPressed: onEdit),
+                  if (onEdit != null)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.edit,
+                        size: 18,
+                        color: Colors.grey,
+                      ),
+                      onPressed: onEdit,
+                    ),
                 ],
               ),
             ],
@@ -447,9 +682,19 @@ class _OverviewState extends State<Overview> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12 * scale)),
+        Text(
+          label,
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.grey,
+            fontSize: 12 * scale,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text(value, style: TextStyle(fontSize: 14 * scale, fontWeight: FontWeight.w500)),
+        Text(
+          value,
+          style: TextStyle(fontSize: 14 * scale, fontWeight: FontWeight.w500),
+        ),
       ],
     );
   }
@@ -473,7 +718,10 @@ class _editEventState extends State<editEvent> {
   @override
   void initState() {
     super.initState();
-    _ceremonyVenue.text = widget.projectData['ceremony_venue'] ?? widget.projectData['venue_location'] ?? '';
+    _ceremonyVenue.text =
+        widget.projectData['ceremony_venue'] ??
+        widget.projectData['venue_location'] ??
+        '';
     _ceremonyTime.text = widget.projectData['ceremony_time'] ?? '';
     _receptionVenue.text = widget.projectData['reception_venue'] ?? '';
     _receptionTime.text = widget.projectData['reception_time'] ?? '';
@@ -494,7 +742,9 @@ class _editEventState extends State<editEvent> {
 
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -509,14 +759,18 @@ class _editEventState extends State<editEvent> {
         final scale = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
         return Dialog(
-          insetPadding: isMobile ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
           child: Container(
             padding: EdgeInsets.all(20 * scale),
             width: isMobile ? double.infinity : 600 * scale,
             height: isMobile ? double.infinity : null,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
             ),
             child: SafeArea(
               child: SingleChildScrollView(
@@ -530,13 +784,21 @@ class _editEventState extends State<editEvent> {
                     SizedBox(height: 5),
                     _inputText(_ceremonyVenue, 'Venue', scale),
                     SizedBox(height: 10),
-                    _inputText(_ceremonyTime, 'Time (e.g. 08:00 - 10:00)', scale),
+                    _inputText(
+                      _ceremonyTime,
+                      'Time (e.g. 08:00 - 10:00)',
+                      scale,
+                    ),
                     SizedBox(height: 20),
                     _labelText('RECEPTION', scale),
                     SizedBox(height: 5),
                     _inputText(_receptionVenue, 'Venue', scale),
                     SizedBox(height: 10),
-                    _inputText(_receptionTime, 'Time (e.g. 11:00 - 13:00)', scale),
+                    _inputText(
+                      _receptionTime,
+                      'Time (e.g. 11:00 - 13:00)',
+                      scale,
+                    ),
                     SizedBox(height: 30),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
@@ -545,20 +807,42 @@ class _editEventState extends State<editEvent> {
                           onPressed: () => Navigator.pop(context),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Color(0xffD5D4DF),
-                            padding: EdgeInsets.symmetric(vertical: 20 * scale, horizontal: 16 * scale),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                            padding: EdgeInsets.symmetric(
+                              vertical: 20 * scale,
+                              horizontal: 16 * scale,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                          child: Text('CANCEL', style: TextStyle(fontSize: 12 * scale, color: Color(0xff5E5757))),
+                          child: Text(
+                            'CANCEL',
+                            style: TextStyle(
+                              fontSize: 12 * scale,
+                              color: Color(0xff5E5757),
+                            ),
+                          ),
                         ),
                         SizedBox(width: 10),
                         ElevatedButton(
                           onPressed: _isLoading ? null : _save,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Color(0xffE673B2),
-                            padding: EdgeInsets.symmetric(vertical: 20 * scale, horizontal: 16 * scale),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                            padding: EdgeInsets.symmetric(
+                              vertical: 20 * scale,
+                              horizontal: 16 * scale,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                          child: Text('SAVE CHANGES', style: TextStyle(fontSize: 12 * scale, color: Colors.white)),
+                          child: Text(
+                            'SAVE CHANGES',
+                            style: TextStyle(
+                              fontSize: 12 * scale,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -573,17 +857,30 @@ class _editEventState extends State<editEvent> {
   }
 
   Widget _labelText(String text, double scale) {
-    return Text(text, style: TextStyle(fontSize: 14 * scale, color: Colors.black));
+    return Text(
+      text,
+      style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+    );
   }
 
-  Widget _inputText(TextEditingController controller, String hintText, double scale) {
+  Widget _inputText(
+    TextEditingController controller,
+    String hintText,
+    double scale,
+  ) {
     return TextFormField(
       controller: controller,
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * scale),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
         filled: true,
         fillColor: Color(0xffEFE8F3),
       ),
@@ -629,7 +926,9 @@ class _clientInfoState extends State<clientInfo> {
           .eq('id', widget.projectData['id']);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -640,14 +939,24 @@ class _clientInfoState extends State<clientInfo> {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scale = isMobile ? 1.0 : (MediaQuery.of(context).size.width / 1200).clamp(0.75, 1.0);
+        final scale =
+            isMobile
+                ? 1.0
+                : (MediaQuery.of(context).size.width / 1200).clamp(0.75, 1.0);
         return Dialog(
-          insetPadding: isMobile ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
           child: Container(
             padding: EdgeInsets.all(20 * scale),
             width: isMobile ? double.infinity : 600 * scale,
             height: isMobile ? double.infinity : null,
-            decoration: BoxDecoration(color: Colors.white, borderRadius: isMobile ? BorderRadius.zero : BorderRadius.circular(20)),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius:
+                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+            ),
             child: SafeArea(
               child: SingleChildScrollView(
                 child: Column(
@@ -658,9 +967,25 @@ class _clientInfoState extends State<clientInfo> {
                     SizedBox(height: 30),
                     Row(
                       children: [
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_labelText('Groom Name', scale), _inputText(_groomName, 'Groom Name', scale)])),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _labelText('Groom Name', scale),
+                              _inputText(_groomName, 'Groom Name', scale),
+                            ],
+                          ),
+                        ),
                         SizedBox(width: 10),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_labelText('Bride Name', scale), _inputText(_brideName, 'Bride Name', scale)])),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _labelText('Bride Name', scale),
+                              _inputText(_brideName, 'Bride Name', scale),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                     SizedBox(height: 30),
@@ -679,20 +1004,42 @@ class _clientInfoState extends State<clientInfo> {
                           onPressed: () => Navigator.pop(context),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Color(0xffD5D4DF),
-                            padding: EdgeInsets.symmetric(vertical: 20 * scale, horizontal: 16 * scale),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                            padding: EdgeInsets.symmetric(
+                              vertical: 20 * scale,
+                              horizontal: 16 * scale,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                          child: Text('CANCEL', style: TextStyle(fontSize: 12 * scale, color: Color(0xff5E5757))),
+                          child: Text(
+                            'CANCEL',
+                            style: TextStyle(
+                              fontSize: 12 * scale,
+                              color: Color(0xff5E5757),
+                            ),
+                          ),
                         ),
                         SizedBox(width: 10),
                         ElevatedButton(
                           onPressed: _isLoading ? null : _save,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Color(0xffE673B2),
-                            padding: EdgeInsets.symmetric(vertical: 20 * scale, horizontal: 16 * scale),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                            padding: EdgeInsets.symmetric(
+                              vertical: 20 * scale,
+                              horizontal: 16 * scale,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                           ),
-                          child: Text('SAVE CHANGES', style: TextStyle(fontSize: 12 * scale, color: Colors.white)),
+                          child: Text(
+                            'SAVE CHANGES',
+                            style: TextStyle(
+                              fontSize: 12 * scale,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -707,17 +1054,30 @@ class _clientInfoState extends State<clientInfo> {
   }
 
   Widget _labelText(String text, double scale) {
-    return Text(text, style: TextStyle(fontSize: 14 * scale, color: Colors.black));
+    return Text(
+      text,
+      style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+    );
   }
 
-  Widget _inputText(TextEditingController controller, String hintText, double scale) {
+  Widget _inputText(
+    TextEditingController controller,
+    String hintText,
+    double scale,
+  ) {
     return TextFormField(
       controller: controller,
       decoration: InputDecoration(
         hintText: hintText,
         hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * scale),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
         filled: true,
         fillColor: Color(0xffEFE8F3),
       ),

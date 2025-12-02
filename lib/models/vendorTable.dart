@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_data_table/flutter_data_table.dart'; // Pastikan package ini terinstall
+import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -12,7 +12,7 @@ ColumnWidgetModel getVendorColumnList(double effectiveScale) {
       label: "Vendor Name",
       orderNumber: 1,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30, 
+      fixedWidth: 30,
     ),
     ColumnHeaderModel(
       id: 2,
@@ -46,12 +46,9 @@ ColumnWidgetModel getVendorColumnList(double effectiveScale) {
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: 30,
     ),
-    // Kolom Address dihapus dari tabel utama agar tidak terlalu padat
-    // Atau bisa ditaruh di urutan akhir jika mau
-    
     ColumnHeaderModel(
-      slug: "actions", // Slug bebas
-      label: '', // Header kosong untuk tombol aksi
+      slug: "actions",
+      label: '', // Header kosong
       orderNumber: 6,
       columnType: RowFieldWidgetType.customWidget,
       fixedWidth: 20,
@@ -60,13 +57,13 @@ ColumnWidgetModel getVendorColumnList(double effectiveScale) {
 
   return ColumnWidgetModel(
     columnsList: columnList,
-    backgroundColor: const Color(0xffF799BB), // Warna Header Pink sesuai tema
+    backgroundColor: const Color(0xffF799BB),
     headerBorder: true,
     headerBorderColor: Colors.black,
     style: GoogleFonts.montserrat(
-      color: Colors.white, 
-      fontSize: 12, 
-      fontWeight: FontWeight.bold
+      color: Colors.white,
+      fontSize: 12,
+      fontWeight: FontWeight.bold,
     ),
   );
 }
@@ -75,7 +72,7 @@ ColumnWidgetModel getVendorColumnList(double effectiveScale) {
 List<RowWidgetModel> getVendorTableData({
   required BuildContext context,
   required double effectiveScale,
-  List<Map<String, dynamic>>? vendorData, // Data dari Supabase
+  List<Map<String, dynamic>>? vendorData,
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDelete,
 }) {
@@ -133,7 +130,7 @@ List<RowWidgetModel> getVendorTableData({
               fontSize: 12 * effectiveScale,
             ),
           ),
-          // 6. Actions (Edit & Delete Buttons)
+          // 6. Actions
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
             value: _vendorActionButtons(
@@ -163,36 +160,37 @@ Widget _vendorActionButtons(
     mainAxisSize: MainAxisSize.min,
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      // Tombol Edit
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.pen,
-          size: 12 * effectiveScale,
-          color: Colors.black, // Warna ikon Edit
+      // UPDATE: Tombol hanya muncul jika fungsi onEdit TIDAK NULL
+      if (onEdit != null)
+        IconButton(
+          icon: FaIcon(
+            FontAwesomeIcons.pen,
+            size: 12 * effectiveScale,
+            color: Colors.black,
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => onEdit(vendor),
+          tooltip: "Edit",
         ),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
-        onPressed: () {
-          if (onEdit != null) onEdit(vendor);
-        },
-        tooltip: "Edit",
-      ),
-      SizedBox(width: 12 * effectiveScale), // Spasi antar ikon
-      
-      // Tombol Delete
-      IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.trash,
-          size: 12 * effectiveScale,
-          color: const Color(0xffDE6060), // Warna ikon Delete (Merah)
+
+      if (onEdit != null && onDelete != null)
+        SizedBox(
+          width: 12 * effectiveScale,
+        ), // Spasi antar ikon jika keduanya ada
+      // UPDATE: Tombol hanya muncul jika fungsi onDelete TIDAK NULL
+      if (onDelete != null)
+        IconButton(
+          icon: FaIcon(
+            FontAwesomeIcons.trash,
+            size: 12 * effectiveScale,
+            color: const Color(0xffDE6060),
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(),
+          onPressed: () => onDelete(vendor),
+          tooltip: "Delete",
         ),
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
-        onPressed: () {
-          if (onDelete != null) onDelete(vendor);
-        },
-        tooltip: "Delete",
-      ),
     ],
   );
 }

@@ -39,9 +39,8 @@ class _SidebarState extends State<Sidebar> {
   ];
 
   List<Map<String, dynamic>> get _navItems {
-    if (widget.userRole == 'client') {
-      // Klien hanya boleh lihat: Dashboard, Project (Miliknya), Task (Tertentu), Vendor (List), Guidebook
-      // Kita sembunyikan Report & Settings yang sensitif
+    // 1. ROLE CLIENT
+    if (widget.userRole == 'CLIENT') {
       return _allNavItems
           .where(
             (item) =>
@@ -52,7 +51,19 @@ class _SidebarState extends State<Sidebar> {
           )
           .toList();
     }
-    return _allNavItems; // Manager lihat semua
+    // 2. ROLE TIM INTERNAL WO
+    else if (widget.userRole == 'TIM_INTERNAL_WO') {
+      // Tim Internal bisa lihat: Dashboard, My Projects, Task, Vendors
+      // Tidak bisa lihat: Report, Settings
+      return _allNavItems
+          .where(
+            (item) => item['title'] != 'Report' && item['title'] != 'Settings',
+          )
+          .toList();
+    }
+
+    // 3. ROLE MANAGER (Default) - Lihat Semua
+    return _allNavItems;
   }
 
   // Fungsi callback untuk navigasi dari child screen

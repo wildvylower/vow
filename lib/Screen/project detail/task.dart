@@ -57,7 +57,6 @@ class _TaskTabState extends State<TaskTab> {
 
   // --- CRUD ACTIONS ---
 
-  // 1. ADD / UPDATE TASK (Disesuaikan dengan tabel public.tasks)
   Future<void> _saveTask({
     String? id,
     required String title,
@@ -67,13 +66,12 @@ class _TaskTabState extends State<TaskTab> {
     required String priority,
   }) async {
     try {
-      // Mapping sesuai tabel: id, project_id, title, description, due_date, status
       final data = {
         'project_id': widget.projectId,
         'title': title,
-        'description': description, // Text nullable
-        'due_date': dueDate?.toIso8601String(), // Date nullable
-        'status': _mapStatusToDb(status), // Enum type
+        'description': description,
+        'due_date': dueDate?.toIso8601String(),
+        'status': _mapStatusToDb(status),
       };
 
       if (id == null) {
@@ -97,7 +95,6 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // 2. DELETE TASK
   Future<void> _deleteTask(String id) async {
     try {
       await supabase.from('tasks').delete().eq('id', id);
@@ -113,7 +110,6 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // 3. DUPLICATE TASK
   Future<void> _duplicateTask(Map<String, dynamic> item) async {
     try {
       await supabase.from('tasks').insert({
@@ -121,7 +117,7 @@ class _TaskTabState extends State<TaskTab> {
         'title': "${item['task']} (Copy)",
         'description': item['description'],
         'due_date': item['deadline_raw'],
-        'status': 'todo', // Default ke todo
+        'status': 'todo',
       });
       if (mounted)
         ScaffoldMessenger.of(
@@ -135,16 +131,13 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // 4. START TASK (TO DO -> IN PROGRESS)
   Future<void> _startTask(String id, String picName) async {
     try {
-      // PERBAIKAN: Simpan nama PIC ke kolom 'completed_by'
-      // agar nama ini muncul di kolom Executed By.
       await supabase
           .from('tasks')
           .update({
             'status': 'in_progress',
-            'completed_by': picName, // <--- SIMPAN NAMA DI SINI
+            'completed_by': picName,
             'updated_at': DateTime.now().toIso8601String(),
           })
           .eq('id', id);
@@ -164,13 +157,8 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // 5. COMPLETE TASK (IN PROGRESS -> COMPLETED)
   Future<void> _markAsCompleted(String id) async {
     try {
-      // PERBAIKAN: Hanya update status jadi completed.
-      // Kita TIDAK mengambil user login lagi, agar nama 'completed_by'
-      // yang diisi saat '_startTask' tidak tertimpa/hilang.
-
       await supabase
           .from('tasks')
           .update({
@@ -194,7 +182,6 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // Helper Mappings (Enum PostgreSQL ke UI)
   String _mapStatusToDb(String uiStatus) {
     switch (uiStatus) {
       case 'To Do':
@@ -204,14 +191,13 @@ class _TaskTabState extends State<TaskTab> {
       case 'Completed':
         return 'completed';
       case 'Overdue':
-        return 'overdue'; // Jika enum mendukung
+        return 'overdue';
       default:
         return 'todo';
     }
   }
 
   String _mapStatusToUi(String? dbStatus) {
-    // Handle null atau lowercase dari DB
     final st = (dbStatus ?? 'todo').toLowerCase();
     switch (st) {
       case 'todo':
@@ -230,6 +216,7 @@ class _TaskTabState extends State<TaskTab> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final bool isManager = currentUserRole == 'MANAJEMEN_WO';
 
     return SizedBox(
       width: double.infinity,
@@ -264,8 +251,10 @@ class _TaskTabState extends State<TaskTab> {
                       ),
                     ),
                   },
-                  const SizedBox(width: 10),
-                  addButton(scaleFactor, isMobile),
+                  if (isManager) ...[
+                    const SizedBox(width: 10),
+                    addButton(scaleFactor, isMobile),
+                  ],
                 ],
               ),
               const SizedBox(height: 20),
@@ -300,21 +289,17 @@ class _TaskTabState extends State<TaskTab> {
                             'completed_by': t['completed_by'] ?? '-',
                             'deadline': dateUi,
                             'deadline_raw': dateRaw,
-                            'priority':
-                                'High', // Default visual, kolom priority tidak ada di tabel
+                            'priority': 'High',
                             'status': _mapStatusToUi(t['status']),
                           };
                         }).toList();
 
-                    // Filtering
                     final filteredData =
                         processedData.where((item) {
                           final title = item['task'].toString().toLowerCase();
                           final desc =
                               item['description'].toString().toLowerCase();
                           final query = searchQuery.toLowerCase();
-
-                          // Search
                           final matchSearch =
                               title.contains(query) || desc.contains(query);
 
@@ -346,7 +331,6 @@ class _TaskTabState extends State<TaskTab> {
     );
   }
 
-  // ... (Sisa kode Widget Helper seperti filterButton, addButton sama, tidak berubah) ...
   String getFilterText(filterOptions option) {
     switch (option) {
       case filterOptions.all:
@@ -405,7 +389,8 @@ class _TaskTabState extends State<TaskTab> {
     List<Map<String, dynamic>> data,
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    final columnModel = getColumnList(effectiveScale);
+    // PERBAIKAN: Kirim context ke getColumnList
+    final columnModel = getColumnList(context, effectiveScale);
 
     final rowData = getTaskTableData(
       context: context,
@@ -437,11 +422,9 @@ class _TaskTabState extends State<TaskTab> {
               ),
         );
       },
-      // --- LOGIC COMPLETE BUTTON ---
       onComplete: (item) {
         final String status = item['status'];
 
-        // 1. TO DO -> Start Working
         if (status == 'To Do' || status == 'Overdue') {
           showDialog(
             context: context,
@@ -452,9 +435,7 @@ class _TaskTabState extends State<TaskTab> {
                   onConfirm: (picName) => _startTask(item['id'], picName),
                 ),
           );
-        }
-        // 2. IN PROGRESS -> Confirm Complete
-        else if (status == 'In Progress') {
+        } else if (status == 'In Progress') {
           showDialog(
             context: context,
             builder:
@@ -487,7 +468,8 @@ class _TaskTabState extends State<TaskTab> {
   }
 }
 
-// --- DIALOG BARU: START TASK ---
+// --- DIALOGS ---
+
 class StartTaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -541,7 +523,7 @@ class _StartTaskDialogState extends State<StartTaskDialog> {
               ),
               SizedBox(height: 30),
               Text(
-                "Who will do this work?",
+                "WHO WILL DO THIS WORK?",
                 style: GoogleFonts.montserrat(fontSize: 14 * effectiveScale),
               ),
               SizedBox(height: 5),
@@ -630,7 +612,6 @@ class _StartTaskDialogState extends State<StartTaskDialog> {
   }
 }
 
-// --- MODAL ADD & EDIT TASK ---
 class TaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -743,9 +724,11 @@ class _TaskDialogState extends State<TaskDialog> {
                 ),
               ),
               SizedBox(height: 30),
+
               _buildLabel('TASK NAME', effectiveScale),
               _buildInput(taskName, 'Enter task name', effectiveScale),
               SizedBox(height: 20),
+
               _buildLabel('DESCRIPTION', effectiveScale),
               TextFormField(
                 controller: taskDescription,
@@ -943,7 +926,6 @@ class _TaskDialogState extends State<TaskDialog> {
   );
 }
 
-// --- DIALOG BARU: COMPLETE TASK (Style Updated) ---
 class CompleteTaskDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
@@ -1045,7 +1027,6 @@ class CompleteTaskDialog extends StatelessWidget {
   }
 }
 
-// --- DIALOG BARU: DELETE TASK (Style Updated) ---
 class DeleteTaskDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
@@ -1136,7 +1117,7 @@ class DeleteTaskDialog extends StatelessWidget {
                     Navigator.pop(context);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xffDE6060), // Warna Merah
+                    backgroundColor: const Color(0xffDE6060),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),

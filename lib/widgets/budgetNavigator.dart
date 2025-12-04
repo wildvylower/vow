@@ -44,8 +44,7 @@ class BudgetState extends State<Budgetnavigator> {
         return Invoices(
           projectId: widget.projectId,
           searchQuery: searchQuery,
-          filter:
-              selectedStatus, // Mengirim filter yang sama (bisa disesuaikan jika invoice butuh enum beda)
+          filter: selectedStatus,
         );
       default:
         return Container();
@@ -162,6 +161,7 @@ class BudgetState extends State<Budgetnavigator> {
                                         ),
                                       ),
                                       scaleFactor: scaleFactor,
+                                      width: 500 * scaleFactor,
                                       // Update state search query saat mengetik
                                       onChanged: (value) {
                                         setState(() {
@@ -256,7 +256,7 @@ class BudgetState extends State<Budgetnavigator> {
       icon: FontAwesomeIcons.plus,
       onPressed: () {
         if (isDetailsPage) {
-          // PANGGIL AddBudgetDialog (bukan EditBudgets)
+          // 1. PANGGIL AddBudgetDialog
           showDialog(
             context: context,
             builder:
@@ -269,26 +269,36 @@ class BudgetState extends State<Budgetnavigator> {
                   ...result,
                   'project_id': widget.projectId,
                 });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Item added successfully!")),
-                );
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text("Item added successfully!")),
+                  );
+                }
               } catch (e) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text("Error: $e")));
+                if (mounted) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text("Error: $e")));
+                }
               }
             }
           });
         } else {
+          // 2. PANGGIL InvoiceDialog (REVISI TERBARU)
           showDialog(
             context: context,
             builder:
-                (context) => addInvoice(
+                (context) => InvoiceDialog(
+                  // Menggunakan InvoiceDialog yang sudah direvisi
                   scaleFactor: scale,
                   isMobile: isMobile,
                   projectId: widget.projectId,
+                  initialData: null, // null menandakan Mode Add New
                 ),
-          );
+          ).then((_) {
+            // Tidak perlu handle insert manual di sini karena InvoiceDialog sudah menanganinya
+            setState(() {});
+          });
         }
       },
       scale: effectiveScale,
@@ -362,7 +372,7 @@ class _budgetSummary extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: 20),
+          const SizedBox(height: 20),
 
           // Progress Bar
           Center(
@@ -377,7 +387,7 @@ class _budgetSummary extends StatelessWidget {
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: LinearProgressIndicator(
@@ -392,7 +402,7 @@ class _budgetSummary extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: 60),
+          const SizedBox(height: 60),
 
           // 4 KARTU SUMMARY (Sesuai Request)
           Row(
@@ -405,7 +415,7 @@ class _budgetSummary extends StatelessWidget {
                   Colors.blue,
                 ),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(
                 child: _buildDetailBox(
                   formatter.format(totalUsed),
@@ -414,7 +424,7 @@ class _budgetSummary extends StatelessWidget {
                   Colors.orange,
                 ),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(
                 child: _buildDetailBox(
                   formatter.format(totalPaid),
@@ -423,7 +433,7 @@ class _budgetSummary extends StatelessWidget {
                   Colors.green,
                 ),
               ),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(
                 child: _buildDetailBox(
                   formatter.format(remaining),
@@ -446,17 +456,13 @@ class _budgetSummary extends StatelessWidget {
     Color borderColor,
   ) {
     return Container(
-      padding: EdgeInsets.all(10),
+      padding: const EdgeInsets.all(10),
       height: 100 * scale,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
+        boxShadow: const [
+          BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2)),
         ],
         border: Border(left: BorderSide(color: borderColor, width: 4)),
       ),
@@ -469,7 +475,7 @@ class _budgetSummary extends StatelessWidget {
             style: TextStyle(fontSize: 16 * scale, fontWeight: FontWeight.bold),
             overflow: TextOverflow.ellipsis,
           ),
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
           Text(
             label,
             style: TextStyle(fontSize: 10 * scale, color: Colors.grey[700]),
@@ -638,564 +644,6 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
           ],
         ),
       ),
-    );
-  }
-}
-
-// --- ADD INVOICE DIALOG ---
-class addInvoice extends StatefulWidget {
-  final double scaleFactor;
-  final bool isMobile;
-  final String projectId;
-
-  const addInvoice({
-    super.key,
-    required this.scaleFactor,
-    required this.isMobile,
-    required this.projectId,
-  });
-
-  @override
-  State<addInvoice> createState() => _addInvoiceState();
-}
-
-class _addInvoiceState extends State<addInvoice> {
-  // Controllers
-  late TextEditingController _invoiceNumber;
-  late TextEditingController _itemName;
-  late TextEditingController _itemDescription;
-  late TextEditingController _quantity;
-  late TextEditingController _price;
-  late TextEditingController _discount; // %
-  late TextEditingController _taxRate; // %
-
-  // Status & Dates
-  budgetStatus _invoiceStatus = budgetStatus.DP;
-  DateTime? _issueDate;
-  DateTime? _dueDate;
-  bool _isSaving = false;
-
-  // Calculated Values (Untuk Display & Simpan)
-  double _subtotalVal = 0;
-  double _taxVal = 0;
-  double _totalVal = 0;
-
-  final currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _invoiceNumber = TextEditingController();
-    _itemName = TextEditingController();
-    _itemDescription = TextEditingController();
-
-    _quantity = TextEditingController(text: '1');
-    _price = TextEditingController(text: '0');
-    _discount = TextEditingController(text: '0');
-    _taxRate = TextEditingController(
-      text: '0',
-    ); // Default pajak 0, bisa diubah misal 11
-
-    // Add Listeners for Auto Calculation
-    _quantity.addListener(_calculateTotal);
-    _price.addListener(_calculateTotal);
-    _discount.addListener(_calculateTotal);
-    _taxRate.addListener(_calculateTotal);
-  }
-
-  @override
-  void dispose() {
-    _invoiceNumber.dispose();
-    _itemName.dispose();
-    _itemDescription.dispose();
-    _quantity.dispose();
-    _price.dispose();
-    _discount.dispose();
-    _taxRate.dispose();
-    super.dispose();
-  }
-
-  void _calculateTotal() {
-    double qty = double.tryParse(_quantity.text) ?? 0;
-    double price =
-        double.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    double discPercent = double.tryParse(_discount.text) ?? 0;
-    double taxPercent = double.tryParse(_taxRate.text) ?? 0;
-
-    // 1. Hitung Subtotal
-    double sub = qty * price;
-
-    // 2. Hitung Diskon (Nominal)
-    double discAmount = sub * (discPercent / 100);
-
-    // 3. Hitung Dasar Pengenaan Pajak (Subtotal - Diskon)
-    double taxable = sub - discAmount;
-
-    // 4. Hitung Pajak
-    double tax = taxable * (taxPercent / 100);
-
-    // 5. Hitung Total Akhir
-    double total = taxable + tax;
-
-    setState(() {
-      _subtotalVal = sub;
-      _taxVal = tax;
-      _totalVal = total;
-    });
-  }
-
-  Future<void> _saveInvoice() async {
-    setState(() => _isSaving = true);
-    try {
-      await Supabase.instance.client.from('invoices').insert({
-        'project_id': widget.projectId,
-        'invoice_number': _invoiceNumber.text,
-        'issue_date': _issueDate?.toIso8601String(),
-        'due_date': _dueDate?.toIso8601String(),
-        'status': _invoiceStatus.name.toLowerCase(),
-
-        // New Fields
-        'item_name': _itemName.text,
-        'item_description': _itemDescription.text,
-        'quantity': int.tryParse(_quantity.text) ?? 1,
-        'price':
-            double.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
-        'subtotal': _subtotalVal,
-        'discount': double.tryParse(_discount.text) ?? 0,
-        'tax_rate': double.tryParse(_taxRate.text) ?? 0,
-        'tax_amount': _taxVal,
-        'total_amount': _totalVal, // Final Total
-      });
-
-      if (mounted) {
-        Navigator.pop(context);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Invoice Created!")));
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Error: $e")));
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final effectiveScale = widget.isMobile ? 1.0 : widget.scaleFactor;
-    final isMobile = widget.isMobile;
-
-    return Dialog(
-      insetPadding:
-          isMobile
-              ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      backgroundColor: Colors.transparent,
-      child: Container(
-        padding: EdgeInsets.all(20 * effectiveScale),
-        width: isMobile ? double.infinity : 600 * widget.scaleFactor,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius:
-              isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // --- HEADER ---
-              Center(
-                child: Text(
-                  'Create New Invoice',
-                  style: TextStyle(
-                    fontSize: 16 * effectiveScale,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-              SizedBox(height: 30),
-
-              // --- 1. INVOICE NUMBER ---
-              _buildLabel('INVOICE NUMBER', effectiveScale),
-              TextFormField(
-                controller: _invoiceNumber,
-                decoration: _inputDecoration('INV-001', effectiveScale),
-              ),
-              SizedBox(height: 20),
-
-              // --- 2. ISSUE DATE ---
-              _buildLabel('ISSUE DATE', effectiveScale),
-              DateTimeFormField(
-                decoration: _inputDecoration(
-                  'Select Issue Date',
-                  effectiveScale,
-                  icon: Icons.calendar_month_rounded,
-                ),
-                mode: DateTimeFieldPickerMode.date,
-                onChanged: (dt) => _issueDate = dt,
-              ),
-              SizedBox(height: 20),
-
-              // --- 3. DUE DATE ---
-              _buildLabel('DUE DATE', effectiveScale),
-              DateTimeFormField(
-                decoration: _inputDecoration(
-                  'Select Due Date',
-                  effectiveScale,
-                  icon: Icons.calendar_month_rounded,
-                ),
-                mode: DateTimeFieldPickerMode.date,
-                onChanged: (dt) => _dueDate = dt,
-              ),
-              SizedBox(height: 20),
-
-              // --- 4. ITEM NAME ---
-              _buildLabel('ITEM NAME', effectiveScale),
-              TextFormField(
-                controller: _itemName,
-                decoration: _inputDecoration(
-                  'e.g., Wedding Package',
-                  effectiveScale,
-                ),
-              ),
-              SizedBox(height: 20),
-
-              // --- 5. ITEM DESCRIPTION ---
-              _buildLabel('ITEM DESCRIPTION', effectiveScale),
-              TextFormField(
-                controller: _itemDescription,
-                maxLines: 3,
-                decoration: _inputDecoration(
-                  'Describe the services...',
-                  effectiveScale,
-                ),
-              ),
-              SizedBox(height: 20),
-
-              // --- 6 & 7. QUANTITY & PRICE (Row) ---
-              Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel('QUANTITY', effectiveScale),
-                        TextFormField(
-                          controller: _quantity,
-                          keyboardType: TextInputType.number,
-                          decoration: _inputDecoration('1', effectiveScale),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 16),
-                  Expanded(
-                    flex: 2,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel('PRICE', effectiveScale),
-                        TextFormField(
-                          controller: _price,
-                          keyboardType: TextInputType.number,
-                          decoration: _inputDecoration('0', effectiveScale),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 20),
-
-              // --- 8. SUBTOTAL (Read Only, Auto Calculated) ---
-              _buildLabel('SUBTOTAL (Auto)', effectiveScale),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: Colors.grey[200], // Beda warna agar terlihat read-only
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  currencyFormat.format(_subtotalVal),
-                  style: TextStyle(
-                    fontSize: 14 * effectiveScale,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
-                  ),
-                ),
-              ),
-              SizedBox(height: 20),
-
-              // --- 9. DISCOUNT (%) ---
-              _buildLabel('DISCOUNT (%)', effectiveScale),
-              TextFormField(
-                controller: _discount,
-                keyboardType: TextInputType.number,
-                decoration: _inputDecoration(
-                  '0',
-                  effectiveScale,
-                  icon: FontAwesomeIcons.percent,
-                ),
-              ),
-
-              SizedBox(height: 30),
-              Divider(thickness: 1, color: Colors.grey[300]),
-              SizedBox(height: 20),
-
-              // --- FINAL CALCULATION SECTION (Tampilan Bawah) ---
-              Text(
-                "PAYMENT DETAILS",
-                style: TextStyle(
-                  fontSize: 14 * effectiveScale,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey,
-                ),
-              ),
-              SizedBox(height: 10),
-
-              // TAX RATE
-              Row(
-                children: [
-                  Expanded(child: _buildLabel('TAX RATE (%)', effectiveScale)),
-                  SizedBox(width: 10),
-                  Expanded(child: _buildLabel('STATUS', effectiveScale)),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _taxRate,
-                      keyboardType: TextInputType.number,
-                      decoration: _inputDecoration(
-                        '0',
-                        effectiveScale,
-                        icon: FontAwesomeIcons.percent,
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xffEFE8F3),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<budgetStatus>(
-                          value: _invoiceStatus,
-                          isExpanded: true,
-                          items:
-                              budgetStatus.values
-                                  .map(
-                                    (s) => DropdownMenuItem(
-                                      value: s,
-                                      child: Text(getStatusText(s)),
-                                    ),
-                                  )
-                                  .toList(),
-                          onChanged: (v) => setState(() => _invoiceStatus = v!),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 20),
-
-              // TAX AMOUNT & TOTAL (Read Only)
-              _buildSummaryRow(
-                'Subtotal',
-                currencyFormat.format(_subtotalVal),
-                effectiveScale,
-              ),
-              _buildSummaryRow(
-                'Discount',
-                '- ${currencyFormat.format(_subtotalVal * ((double.tryParse(_discount.text) ?? 0) / 100))}',
-                effectiveScale,
-                color: Colors.red,
-              ),
-              _buildSummaryRow(
-                'Tax (${_taxRate.text}%)',
-                currencyFormat.format(_taxVal),
-                effectiveScale,
-              ),
-              SizedBox(height: 10),
-              Container(
-                padding: EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Color(0xffE673B2).withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'TOTAL',
-                      style: TextStyle(
-                        fontSize: 16 * effectiveScale,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xffE673B2),
-                      ),
-                    ),
-                    Text(
-                      currencyFormat.format(_totalVal),
-                      style: TextStyle(
-                        fontSize: 18 * effectiveScale,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xffE673B2),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(height: 30),
-
-              // --- ACTIONS ---
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xffD5D4DF),
-                        foregroundColor: const Color(0xff5E5757),
-                        elevation: 0,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isMobile ? 12 : 24,
-                          vertical: isMobile ? 12 : 20 * effectiveScale,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                      ),
-                      child: Text(
-                        "CANCEL",
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12 * effectiveScale,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    ElevatedButton(
-                      onPressed: _isSaving ? null : _saveInvoice,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xffE673B2),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isMobile ? 12 : 24,
-                          vertical: isMobile ? 12 : 20 * effectiveScale,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                      ),
-                      child:
-                          _isSaving
-                              ? SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                              : Text(
-                                "CREATE INVOICE",
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12 * effectiveScale,
-                                ),
-                              ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // --- HELPER WIDGETS ---
-  Widget _buildLabel(String text, double scale) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 5),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 14 * scale, color: Colors.black),
-      ),
-    );
-  }
-
-  Widget _buildSummaryRow(
-    String label,
-    String value,
-    double scale, {
-    Color color = Colors.black,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 14 * scale, color: Colors.grey[600]),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 14 * scale,
-              fontWeight: FontWeight.w600,
-              color: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(
-    String hint,
-    double scale, {
-    IconData? icon,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(
-        fontSize: 14 * scale,
-        color: const Color(0xffCBC5CF),
-      ),
-      filled: true,
-      fillColor: const Color(0xffEFE8F3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide.none,
-      ),
-      suffixIcon:
-          icon != null
-              ? Icon(icon, color: const Color(0xffE673B2), size: 16 * scale)
-              : null, // Icon kecil di kanan
     );
   }
 }

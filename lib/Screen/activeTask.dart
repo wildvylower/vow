@@ -390,6 +390,7 @@ class _ProgressState extends State<Progress> {
                 style: GoogleFonts.montserrat(
                   color: Colors.black,
                   fontSize: 12,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
 

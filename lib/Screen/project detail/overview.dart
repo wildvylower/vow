@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:google_fonts/google_fonts.dart'; // Pastikan import ini ada
+import 'package:google_fonts/google_fonts.dart';
 
 // Import Widget Eksternal
 import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
@@ -19,12 +19,35 @@ class Overview extends StatefulWidget {
 
 class _OverviewState extends State<Overview> {
   final supabase = Supabase.instance.client;
+  String _userRole =
+      'TIM_INTERNAL_WO'; // Default ke level terendah untuk keamanan
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserRole();
+  }
+
+  Future<void> _fetchUserRole() async {
+    final user = supabase.auth.currentUser;
+    if (user != null) {
+      final data =
+          await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+      if (mounted && data != null) {
+        setState(() {
+          _userRole = data['role'] ?? 'TIM_INTERNAL_WO';
+        });
+      }
+    }
+  }
 
   // --- HELPER: Fetch Team ---
   Future<List<Map<String, dynamic>>> _fetchActiveTeam(String projectId) async {
     try {
-      // JOIN TABLE: project_members -> team_members
-      // 'team_members(name, role, photo_url)' artinya kita mengambil kolom tersebut dari tabel relasi
       final response = await supabase
           .from('project_members')
           .select('team_members(name, role, photo_url)')
@@ -33,12 +56,10 @@ class _OverviewState extends State<Overview> {
       List<Map<String, dynamic>> teamList = [];
 
       for (var item in response) {
-        // Karena join, datanya ada di dalam key 'team_members'
         final memberData = item['team_members'];
-
         if (memberData != null) {
           teamList.add({
-            'name': memberData['name'], // Pastikan ini 'name' sesuai tabel
+            'name': memberData['name'],
             'role': memberData['role'] ?? 'Staff',
             'photo_url': memberData['photo_url'],
           });
@@ -91,6 +112,8 @@ class _OverviewState extends State<Overview> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    // Cek permission: Hanya MANAJEMEN_WO yang boleh edit/add
+    final bool canEdit = _userRole == 'MANAJEMEN_WO';
 
     if (widget.projectId == null) {
       return const Center(child: Text("No project selected"));
@@ -108,7 +131,6 @@ class _OverviewState extends State<Overview> {
           return const Center(child: Text("Data not found"));
 
         final project = snapshot.data!.first;
-        final String creatorId = project['created_by'] ?? '';
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -137,12 +159,16 @@ class _OverviewState extends State<Overview> {
                             title: 'Event Details',
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
+                            // LOGIC: Jika canEdit true, pass fungsi. Jika false, pass null (tombol hilang).
                             onEdit:
-                                () => showDialog(
-                                  context: context,
-                                  builder:
-                                      (_) => editEvent(projectData: project),
-                                ),
+                                canEdit
+                                    ? () => showDialog(
+                                      context: context,
+                                      builder:
+                                          (_) =>
+                                              editEvent(projectData: project),
+                                    )
+                                    : null,
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -168,11 +194,14 @@ class _OverviewState extends State<Overview> {
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
                             onEdit:
-                                () => showDialog(
-                                  context: context,
-                                  builder:
-                                      (_) => clientInfo(projectData: project),
-                                ),
+                                canEdit
+                                    ? () => showDialog(
+                                      context: context,
+                                      builder:
+                                          (_) =>
+                                              clientInfo(projectData: project),
+                                    )
+                                    : null,
                             content: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -451,12 +480,12 @@ class _OverviewState extends State<Overview> {
 
                   const SizedBox(height: 20),
 
-                  // --- BARIS 4: ACTIVE TEAM (UPDATED) ---
+                  // --- BARIS 4: ACTIVE TEAM ---
                   _buildActiveTeamSection(
                     widget.projectId!,
-                    creatorId,
                     isMobile,
                     scaleFactor,
+                    canEdit,
                   ),
 
                   const SizedBox(height: 20),
@@ -495,11 +524,15 @@ class _OverviewState extends State<Overview> {
                       'dd MMM HH:mm',
                     ).format(DateTime.parse(task['updated_at']))
                     : '-';
+
+            String rawStatus = task['status'].toString();
+            String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
             activityWidgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Text(
-                  "• '${task['title']}' updated to '${task['status']}' ($dateStr)",
+                  // Gunakan displayStatus yang sudah rapi di sini
+                  "• Task ${task['title']} status is updated to $displayStatus ($dateStr)",
                   style: TextStyle(fontSize: 14 * scale, color: Colors.black87),
                 ),
               ),
@@ -526,12 +559,12 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  // UPDATE: Kartu Active Team dengan Bullet List
+  // UPDATE: Active Team (Ada parameter canEdit)
   Widget _buildActiveTeamSection(
     String projectId,
-    String creatorId,
     bool isMobile,
     double scale,
+    bool canEdit,
   ) {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _fetchActiveTeam(projectId),
@@ -543,17 +576,21 @@ class _OverviewState extends State<Overview> {
           title: "Active Team",
           scaleFactor: scale,
           isMobile: isMobile,
-          extraAction: IconButton(
-            icon: const Icon(Icons.add_circle_outline),
-            onPressed: () async {
-              await showDialog(
-                context: context,
-                builder: (_) => AddTeamToProjectDialog(projectId: projectId),
-              );
-              setState(() {}); // Refresh setelah dialog tutup
-            },
-          ),
-          // PERBAIKAN: Menggunakan Widget List yang diminta
+          // LOGIC: Tombol tambah (+) hanya muncul jika canEdit = true
+          extraAction:
+              canEdit
+                  ? IconButton(
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () async {
+                      await showDialog(
+                        context: context,
+                        builder:
+                            (_) => AddTeamToProjectDialog(projectId: projectId),
+                      );
+                      setState(() {});
+                    },
+                  )
+                  : null,
           content:
               teamMembers.isEmpty
                   ? Text(
@@ -569,7 +606,6 @@ class _OverviewState extends State<Overview> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Bullet Point
                                 Text(
                                   "• ",
                                   style: TextStyle(
@@ -578,14 +614,12 @@ class _OverviewState extends State<Overview> {
                                     color: const Color(0xff2B3674),
                                   ),
                                 ),
-                                // Nama dan Role
                                 Expanded(
                                   child: RichText(
                                     text: TextSpan(
                                       children: [
                                         TextSpan(
-                                          text:
-                                              "${member['name']} ", // Akses key 'name'
+                                          text: "${member['name']} ",
                                           style: TextStyle(
                                             fontSize: 14 * scale,
                                             fontWeight: FontWeight.bold,
@@ -596,8 +630,7 @@ class _OverviewState extends State<Overview> {
                                           ),
                                         ),
                                         TextSpan(
-                                          text:
-                                              "(${member['role']})", // Akses key 'role'
+                                          text: "(${member['role']})",
                                           style: TextStyle(
                                             fontSize: 12 * scale,
                                             color: Colors.grey,
@@ -625,8 +658,8 @@ class _OverviewState extends State<Overview> {
     required double scaleFactor,
     required bool isMobile,
     required Widget content,
-    VoidCallback? onEdit,
-    Widget? extraAction,
+    VoidCallback? onEdit, // Jika null, tombol tidak muncul
+    Widget? extraAction, // Jika null, widget tidak muncul
   }) {
     return Container(
       padding: EdgeInsets.all(20 * scaleFactor),

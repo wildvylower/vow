@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -11,11 +12,9 @@ import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:http/http.dart' as http;
 
-// --- IMPORT PDF GENERATOR ---
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+// --- IMPORT KHUSUS WEB & JS ---
 import 'package:universal_html/html.dart' as html;
+import 'package:js/js_util.dart' as js_util;
 
 // --- MODELS ---
 class GuidePageModel {
@@ -32,37 +31,39 @@ class GuidePageModel {
     this.backgroundUrl,
     this.backgroundOpacity = 0.5,
   });
-  
-  // JSON Converters (Penting utk Save/Load Draft)
+
+  // JSON Serialization
   factory GuidePageModel.fromJson(Map<String, dynamic> json) {
     return GuidePageModel(
       id: json['id'] ?? DateTime.now().toString(),
       title: json['title'] ?? "Untitled",
       htmlContent: json['html_content'] ?? "",
       backgroundUrl: json['background_url'],
-      backgroundOpacity: (json['background_opacity'] is num)
-          ? (json['background_opacity'] as num).toDouble()
-          : 0.5,
+      backgroundOpacity:
+          (json['background_opacity'] is num)
+              ? (json['background_opacity'] as num).toDouble()
+              : 0.5,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'html_content': htmlContent,
-        'background_url': backgroundUrl,
-        'background_opacity': backgroundOpacity,
-      };
+    'id': id,
+    'title': title,
+    'html_content': htmlContent,
+    'background_url': backgroundUrl,
+    'background_opacity': backgroundOpacity,
+  };
 }
 
 class UploadedImageModel {
   final String name;
   final String url;
   UploadedImageModel({required this.name, required this.url});
+
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is UploadedImageModel && other.url == url;
+      identical(this, other) || other is UploadedImageModel && other.url == url;
+
   @override
   int get hashCode => url.hashCode;
 }
@@ -86,7 +87,11 @@ class GuidebookEditState extends State<GuidebookEdit> {
   bool _isLoading = true;
   bool _isSaving = false;
 
-  // --- DATA PROYEK ---
+  String? _editingPageId;
+  final TextEditingController _titleController = TextEditingController();
+  final FocusNode _titleFocusNode = FocusNode();
+
+  // Data Proyek
   String _projectName = "Wedding Guidebook";
   String _brideName = "...";
   String _groomName = "...";
@@ -103,12 +108,16 @@ class GuidebookEditState extends State<GuidebookEdit> {
   List<Map<String, dynamic>> _vendorList = [];
   List<Map<String, dynamic>> _memberList = [];
 
-  // Font & Editor State
+  // Image & Font State
+  List<UploadedImageModel> _uploadedImages = [];
+  UploadedImageModel? _selectedImage;
   String _currentFont = 'Arial';
   String _currentFontSize = '3';
+
+  // Editor Logic
   bool _isEditorVisible = true;
 
-  // --- CSS EDITOR (TAMPILAN EDIT) ---
+  // --- CSS EDITOR (Tampilan saat Edit) ---
   final String _antiFreezeCss = """
     <style>
       ::-webkit-scrollbar { display: none; width: 0px; background: transparent; }
@@ -143,7 +152,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
       h3 { text-align: center; color: #666; }
       p { text-align: center; margin: 5px 0; }
       
-      /* TABLE STYLE DI EDITOR */
       table { 
         width: 100% !important; 
         border-collapse: collapse; 
@@ -152,7 +160,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
         table-layout: fixed; 
       }
       th, td { 
-        border: 1px solid #ccc; 
+        border: 1px solid #000000; 
         padding: 8px; 
         word-wrap: break-word; 
         text-align: left; 
@@ -164,6 +172,46 @@ class GuidebookEditState extends State<GuidebookEdit> {
         font-weight: bold; 
         text-align: center; 
       }
+    </style>
+  """;
+
+  // --- CSS PDF (Agar Rapi saat dikirim ke JS) ---
+  final String _pdfCss = """
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Arial&display=swap');
+      body { margin: 0; padding: 0; font-family: 'Arial', sans-serif; -webkit-print-color-adjust: exact; }
+      
+      /* Container Halaman A4 */
+      .pdf-page {
+        position: relative;
+        width: 210mm; 
+        min-height: 296mm; 
+        padding: 20mm; 
+        box-sizing: border-box; 
+        page-break-after: always; 
+        overflow: hidden;
+        background-color: white;
+      }
+      
+      /* Background */
+      .page-bg {
+        position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0;
+        background-size: cover; background-position: center; background-repeat: no-repeat;
+      }
+      
+      /* Konten */
+      .page-content { position: relative; z-index: 1; }
+
+      /* Style Elemen SAMA PERSIS Editor */
+      h1 { text-align: center; color: #E673B2; margin-top: 0; font-size: 32px; }
+      h2 { text-align: center; color: #333; font-size: 24px; }
+      h3 { text-align: center; color: #666; font-size: 18px; }
+      p { text-align: center; margin: 5px 0; font-size: 14px; }
+      
+      table { width: 100% !important; border-collapse: collapse; margin-top: 20px;}
+      th, td { border: 1px solid #000000; padding: 10px; text-align: left; font-size: 14px; vertical-align: top; }
+      th { background-color: #FFF2F7 !important; color: #333; font-weight: bold; text-align: center; }
+      img { max-width: 100%; }
     </style>
   """;
 
@@ -183,17 +231,17 @@ class GuidebookEditState extends State<GuidebookEdit> {
     super.dispose();
   }
 
-  // --- FETCH DATA ---
   Future<void> _initializeData() async {
     try {
       await initializeDateFormatting('id_ID', null);
 
       // 1. Fetch Project
-      final projectData = await Supabase.instance.client
-          .from('projects')
-          .select('*')
-          .eq('id', widget.projectId)
-          .maybeSingle();
+      final projectData =
+          await Supabase.instance.client
+              .from('projects')
+              .select('*')
+              .eq('id', widget.projectId)
+              .maybeSingle();
 
       if (projectData != null) {
         setState(() {
@@ -212,8 +260,10 @@ class GuidebookEditState extends State<GuidebookEdit> {
           if (projectData['event_date'] != null) {
             try {
               DateTime dt = DateTime.parse(projectData['event_date']);
-              _formattedDate =
-                  DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(dt);
+              _formattedDate = DateFormat(
+                'EEEE, d MMMM yyyy',
+                'id_ID',
+              ).format(dt);
             } catch (e) {
               _formattedDate = projectData['event_date'];
             }
@@ -269,22 +319,23 @@ class GuidebookEditState extends State<GuidebookEdit> {
     StringBuffer vendorRows = StringBuffer();
     if (_vendorList.isEmpty) {
       vendorRows.write(
-          "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>");
+        "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>",
+      );
     } else {
       for (var v in _vendorList) {
         final d = v['vendors'] ?? {};
         String cat = (d['vendor_category'] ?? d['category'] ?? '-');
         String nam = (d['vendor_name'] ?? d['name'] ?? '-');
         String con = (d['phone'] ?? d['contact'] ?? '-');
-        vendorRows.write(
-            "<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
+        vendorRows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
       }
     }
 
     StringBuffer teamRows = StringBuffer();
     if (_memberList.isEmpty) {
       teamRows.write(
-          "<tr><td colspan='2' style='text-align:center;'>Belum ada data petugas</td></tr>");
+        "<tr><td colspan='2' style='text-align:center;'>Belum ada data petugas</td></tr>",
+      );
     } else {
       for (var m in _memberList) {
         final d = m['team_members'] ?? m;
@@ -304,7 +355,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
             <hr style="width: 50%; border: 1px solid #E673B2; margin: 20px auto;">
             <h3 style="font-size: 24px; color: #666;">WEDDING GUIDEBOOK</h3>
           </div>
-        """
+        """,
       ),
       GuidePageModel(
         id: '2',
@@ -326,7 +377,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
             <p>Pukul : $_receptionTime</p><br>
             <p> Tempat :$_receptionVenue </p><br>
           </div>
-        """
+        """,
       ),
       GuidePageModel(
         id: '3',
@@ -344,401 +395,165 @@ class GuidebookEditState extends State<GuidebookEdit> {
             <p>HP: $_phone</p>
             <p>Email: $_email</p>
           </div>
-        """
+        """,
       ),
       GuidePageModel(
         id: '4',
         title: "4. Vendor",
         htmlContent: """
           <h2 style="text-align: center; color: #E673B2;">DAFTAR VENDOR</h2><br>
-          <table border="1">
-            <thead><tr><th width="30%">KATEGORI</th><th width="40%">NAMA</th><th width="30%">KONTAK</th></tr></thead>
+          <table border="1" style="width: 100%; border-collapse: collapse;">
+            <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">KATEGORI</th><th width="40%">NAMA</th><th width="30%">KONTAK</th></tr></thead>
             <tbody>$vendorRows</tbody>
           </table>
-        """
+          <p><br></p>
+        """,
       ),
       GuidePageModel(
         id: '5',
         title: "5. Petugas",
         htmlContent: """
           <h2 style="text-align: center; color: #E673B2;">DAFTAR PETUGAS</h2><br>
-          <table border="1">
-            <thead><tr><th width="40%">TUGAS</th><th width="60%">NAMA</th></tr></thead>
+          <table border="1" style="width: 100%; border-collapse: collapse;">
+            <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">TUGAS</th><th width="60%">NAMA</th></tr></thead>
             <tbody>$teamRows</tbody>
           </table>
-        """
+          <p><br></p>
+        """,
       ),
     ];
   }
 
-  // --- FITUR DIRECT DOWNLOAD PDF (STYLED VERSION) ---
-  Future<void> _generateAndDownloadPdf() async {
-    setState(() => _isSaving = true);
-    try {
-      // 1. Simpan halaman aktif
-      String currentText = await _controller.getText();
-      _pages[_currentPageIndex].htmlContent = currentText;
+  void _startEditingTitle(GuidePageModel page) {
+    setState(() {
+      _editingPageId = page.id;
+      _titleController.text = page.title;
+    });
+    Future.delayed(const Duration(milliseconds: 100), () {
+      _titleFocusNode.requestFocus();
+    });
+  }
 
-      // Auto Save Draft ke DB
-      _saveProjectToDb(silent: true);
-
-      final pdf = pw.Document();
-
-      // Style & Font
-      final pinkColor = PdfColor.fromHex("E673B2");
-      final lightPink = PdfColor.fromHex("FFF2F7");
-      final greyColor = PdfColors.grey700;
-      final borderGrey = PdfColors.grey400;
-
-      final fontRegular = await PdfGoogleFonts.openSansRegular();
-      final fontBold = await PdfGoogleFonts.openSansBold();
-
-      // Helper: Clean Text
-      String cleanTextContent(String rawHtml) {
-        String noCss = rawHtml
-            .replaceAll(_antiFreezeCss, "")
-            .replaceAll(RegExp(r'<style[^>]*>[\s\S]*?</style>', caseSensitive: false), '');
-        String withNewLines = noCss
-            .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-            .replaceAll(RegExp(r'</p>', caseSensitive: false), '\n\n')
-            .replaceAll(RegExp(r'</div>', caseSensitive: false), '\n');
-        String plainText = withNewLines.replaceAll(RegExp(r'<[^>]*>'), '');
-        return plainText.replaceAll('&nbsp;', ' ').trim();
+  void _saveTitle() {
+    if (_editingPageId != null) {
+      int idx = _pages.indexWhere((p) => p.id == _editingPageId);
+      if (idx != -1) {
+        setState(() {
+          _pages[idx].title = _titleController.text;
+          _editingPageId = null;
+        });
+        _saveProjectToDb(silent: true); // Auto save
       }
-
-      // Helper: Download Image
-      Future<pw.ImageProvider?> fetchImage(String? url) async {
-        if (url == null || url.isEmpty) return null;
-        try {
-          final response = await http.get(Uri.parse(url));
-          if (response.statusCode == 200)
-            return pw.MemoryImage(response.bodyBytes);
-        } catch (e) {
-          return null;
-        }
-        return null;
-      }
-
-      // 3. LOOPING PAGE
-      for (var page in _pages) {
-        final bgImage = await fetchImage(page.backgroundUrl);
-
-        pw.PageTheme pageTheme = pw.PageTheme(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(40),
-          buildBackground: (ctx) => bgImage != null
-              ? pw.FullPage(
-                  ignoreMargins: true,
-                  child: pw.Opacity(
-                      opacity: page.backgroundOpacity,
-                      child: pw.Image(bgImage, fit: pw.BoxFit.cover)))
-              : pw.Container(),
-        );
-
-        // --- HALAMAN 1: SAMPUL ---
-        if (page.id == '1') {
-          pdf.addPage(pw.Page(
-              pageTheme: pageTheme,
-              build: (ctx) => pw.Center(
-                      child: pw.Column(
-                          mainAxisAlignment: pw.MainAxisAlignment.center,
-                          children: [
-                        pw.Text(_projectName,
-                            textAlign: pw.TextAlign.center,
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 40,
-                                color: pinkColor)),
-                        pw.SizedBox(height: 20),
-                        pw.Text("$_groomName & $_brideName",
-                            textAlign: pw.TextAlign.center,
-                            style: pw.TextStyle(
-                                font: fontBold, fontSize: 28)),
-                        pw.Divider(
-                            color: pinkColor,
-                            thickness: 2,
-                            indent: 50,
-                            endIndent: 50),
-                        pw.SizedBox(height: 20),
-                        pw.Text("WEDDING GUIDEBOOK",
-                            style: pw.TextStyle(
-                                font: fontRegular,
-                                fontSize: 18,
-                                color: PdfColors.grey)),
-                        pw.SizedBox(height: 30),
-                        pw.Text(_formattedDate,
-                            style: pw.TextStyle(
-                                font: fontBold, fontSize: 16)),
-                      ]))));
-        }
-        // --- HALAMAN 2: OVERVIEW ---
-        else if (page.id == '2') {
-          pdf.addPage(pw.Page(
-              pageTheme: pageTheme,
-              build: (ctx) => pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.center,
-                      children: [
-                        pw.Text("THE WEDDING OF",
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 24,
-                                color: pinkColor)),
-                        pw.SizedBox(height: 20),
-                        pw.Text(_groomName,
-                            style: pw.TextStyle(
-                                font: fontBold, fontSize: 18)),
-                        pw.Text("Putra dari $_groomParents",
-                            style: pw.TextStyle(
-                                font: fontRegular,
-                                fontSize: 12,
-                                color: greyColor)),
-                        pw.SizedBox(height: 10),
-                        pw.Text("&",
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 24,
-                                color: pinkColor)),
-                        pw.SizedBox(height: 10),
-                        pw.Text(_brideName,
-                            style: pw.TextStyle(
-                                font: fontBold, fontSize: 18)),
-                        pw.Text("Putri dari $_brideParents",
-                            style: pw.TextStyle(
-                                font: fontRegular,
-                                fontSize: 12,
-                                color: greyColor)),
-                        pw.Divider(indent: 50, endIndent: 50),
-                        pw.SizedBox(height: 20),
-                        pw.Text("WAKTU & TEMPAT",
-                            style: pw.TextStyle(
-                                font: fontBold, fontSize: 16)),
-                        pw.SizedBox(height: 10),
-                        pw.Text(
-                            "Akad: $_ceremonyTime\n$_ceremonyVenue",
-                            textAlign: pw.TextAlign.center,
-                            style: pw.TextStyle(font: fontRegular)),
-                        pw.SizedBox(height: 10),
-                        pw.Text(
-                            "Resepsi: $_receptionTime\n$_receptionVenue",
-                            textAlign: pw.TextAlign.center,
-                            style: pw.TextStyle(font: fontRegular)),
-                      ])));
-        }
-        // --- HALAMAN 3: DATA ---
-        else if (page.id == '3') {
-          pdf.addPage(pw.Page(
-              pageTheme: pageTheme,
-              build: (ctx) => pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.center,
-                      children: [
-                        pw.Text("DATA LENGKAP",
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 24,
-                                color: pinkColor)),
-                        pw.SizedBox(height: 30),
-                        pw.Text("Mempelai Pria",
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 16,
-                                color: pinkColor)),
-                        pw.Text("Nama: $_groomName",
-                            style: pw.TextStyle(font: fontRegular)),
-                        pw.Text("Ortu: $_groomParents",
-                            style: pw.TextStyle(font: fontRegular)),
-                        pw.SizedBox(height: 20),
-                        pw.Text("Mempelai Wanita",
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 16,
-                                color: pinkColor)),
-                        pw.Text("Nama: $_brideName",
-                            style: pw.TextStyle(font: fontRegular)),
-                        pw.Text("Ortu: $_brideParents",
-                            style: pw.TextStyle(font: fontRegular)),
-                        pw.SizedBox(height: 20),
-                        pw.Text("Kontak",
-                            style: pw.TextStyle(
-                                font: fontBold,
-                                fontSize: 16,
-                                color: pinkColor)),
-                        pw.Text("HP: $_phone",
-                            style: pw.TextStyle(font: fontRegular)),
-                        pw.Text("Email: $_email",
-                            style: pw.TextStyle(font: fontRegular)),
-                      ])));
-        }
-        // --- HALAMAN 4: VENDOR ---
-        else if (page.id == '4') {
-          pdf.addPage(pw.Page(
-              pageTheme: pageTheme,
-              build: (ctx) {
-                final List<List<String>> data = _vendorList.map((v) {
-                  final d = v['vendors'] ?? {};
-                  return [
-                    (d['vendor_category'] ?? '-').toString(),
-                    (d['vendor_name'] ?? '-').toString(),
-                    (d['phone'] ?? '-').toString(),
-                  ];
-                }).toList();
-                return pw.Column(children: [
-                  pw.Text("DAFTAR VENDOR",
-                      style: pw.TextStyle(
-                          font: fontBold,
-                          fontSize: 24,
-                          color: pinkColor)),
-                  pw.SizedBox(height: 20),
-                  pw.TableHelper.fromTextArray(
-                      headers: ["KATEGORI", "NAMA", "KONTAK"],
-                      data: data.isEmpty ? [["-", "-", "-"]] : data,
-                      headerStyle: pw.TextStyle(
-                          font: fontBold, color: PdfColors.grey800),
-                      headerDecoration: pw.BoxDecoration(color: lightPink),
-                      border: pw.TableBorder.all(
-                          color: borderGrey, width: 0.5),
-                      cellPadding: const pw.EdgeInsets.all(8),
-                      cellAlignments: {
-                        0: pw.Alignment.centerLeft,
-                        1: pw.Alignment.centerLeft,
-                        2: pw.Alignment.centerLeft
-                      })
-                ]);
-              }));
-        }
-        // --- HALAMAN 5: TEAM ---
-        else if (page.id == '5') {
-          pdf.addPage(pw.Page(
-              pageTheme: pageTheme,
-              build: (ctx) {
-                final List<List<String>> data = _memberList.map((m) {
-                  final d = m['team_members'] ?? m;
-                  return [
-                    (d['member_role'] ?? '-').toString(),
-                    (d['member_name'] ?? '-').toString()
-                  ];
-                }).toList();
-                return pw.Column(children: [
-                  pw.Text("SUSUNAN PETUGAS",
-                      style: pw.TextStyle(
-                          font: fontBold,
-                          fontSize: 24,
-                          color: pinkColor)),
-                  pw.SizedBox(height: 20),
-                  pw.TableHelper.fromTextArray(
-                      headers: ["TUGAS", "NAMA"],
-                      data: data.isEmpty ? [["-", "-"]] : data,
-                      headerStyle: pw.TextStyle(
-                          font: fontBold, color: PdfColors.grey800),
-                      headerDecoration: pw.BoxDecoration(color: lightPink),
-                      border: pw.TableBorder.all(color: borderGrey),
-                      cellPadding: const pw.EdgeInsets.all(8),
-                      columnWidths: {
-                        0: const pw.FlexColumnWidth(1),
-                        1: const pw.FlexColumnWidth(2)
-                      })
-                ]);
-              }));
-        }
-        // --- HALAMAN CUSTOM (GENERIC) ---
-        else {
-          // Deteksi Center
-          bool isCenter = page.htmlContent.contains('text-align: center') ||
-              page.htmlContent.contains('align="center"');
-          // Bersihkan Teks
-          final plainText = cleanTextContent(page.htmlContent);
-
-          pdf.addPage(pw.Page(
-              pageTheme: pageTheme,
-              build: (ctx) => pw.Column(
-                    crossAxisAlignment: isCenter
-                        ? pw.CrossAxisAlignment.center
-                        : pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Header(
-                          level: 1,
-                          child: pw.Text(page.title,
-                              textAlign: isCenter
-                                  ? pw.TextAlign.center
-                                  : pw.TextAlign.left,
-                              style: pw.TextStyle(
-                                  font: fontBold,
-                                  fontSize: 20,
-                                  color: pinkColor))),
-                      pw.SizedBox(height: 15),
-                      pw.Text(plainText,
-                          textAlign: isCenter
-                              ? pw.TextAlign.center
-                              : pw.TextAlign.left,
-                          style: pw.TextStyle(
-                              font: fontRegular,
-                              fontSize: 12,
-                              lineSpacing: 4)),
-                    ],
-                  )));
-        }
-      }
-
-      // 4. DOWNLOAD
-      final Uint8List pdfBytes = await pdf.save();
-      final blob = html.Blob([pdfBytes], 'application/pdf');
-      final url = html.Url.createObjectUrlFromBlob(blob);
-      html.AnchorElement(href: url)
-        ..setAttribute("download", "Guidebook_${widget.projectId}.pdf")
-        ..click();
-      html.Url.revokeObjectUrl(url);
-
-      // 5. UPLOAD
-      final fileName = "guidebook_${widget.projectId}.pdf";
-      await Supabase.instance.client.storage
-          .from('guidebook')
-          .uploadBinary("${widget.projectId}/$fileName", pdfBytes,
-              fileOptions: const FileOptions(
-                  contentType: 'application/pdf', upsert: true));
-      
-      final String pdfUrl = Supabase.instance.client.storage
-          .from('guidebook')
-          .getPublicUrl("${widget.projectId}/$fileName");
-          
-      await Supabase.instance.client
-          .from('projects')
-          .update({'guidebook_url': pdfUrl}).eq('id', widget.projectId);
-
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("PDF Berhasil Didownload!")));
-    } catch (e) {
-      debugPrint("PDF Error: $e");
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text("Gagal: $e")));
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  // --- SAVE KE DB ---
+  // --- FITUR UTAMA: DOWNLOAD PDF VIA JS (WYSIWYG) ---
+  // Ini kunci agar PDF 100% sama dengan yang diedit (Tabel, Gambar, Warna)
+  Future<void> _downloadPdfJs() async {
+    setState(() => _isSaving = true);
+    try {
+      // 1. Simpan Halaman Terakhir
+      String currentText = await _controller.getText();
+      _pages[_currentPageIndex].htmlContent = currentText;
+
+      // 2. Simpan Project ke DB (Backup Text)
+      await _saveProjectToDb(silent: true);
+
+      // 3. Susun HTML Lengkap
+      StringBuffer fullHtml = StringBuffer();
+      fullHtml.write("<html><head>$_pdfCss</head><body>");
+      fullHtml.write("<div id='pdf-root'>");
+
+      for (var page in _pages) {
+        // Bersihkan CSS internal agar tidak double/bocor
+        String cleanContent = page.htmlContent
+            .replaceAll(_antiFreezeCss, "")
+            .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
+
+        fullHtml.write('<div class="pdf-page">');
+
+        // Background
+        if (page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
+          fullHtml.write(
+            '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>',
+          );
+        }
+
+        // Konten (Gambar, Tabel, Teks masuk semua disini)
+        fullHtml.write('<div class="page-content">$cleanContent</div>');
+        fullHtml.write('</div>');
+      }
+      fullHtml.write("</div></body></html>");
+
+      // 4. BUAT ELEMEN DOM (HIDDEN) & PANGGIL JS
+      final element =
+          html.DivElement()
+            ..id = 'print-container'
+            ..style.position = 'absolute'
+            ..style.top = '-10000px'
+            ..style.left = '-10000px'
+            ..innerHtml = fullHtml.toString();
+
+      html.document.body!.append(element);
+
+      // PANGGIL FUNGSI JS (downloadPdfFromHtml)
+      js_util.callMethod(html.window, 'downloadPdfFromHtml', [
+        fullHtml.toString(),
+        'Guidebook_${widget.projectId}.pdf',
+      ]);
+
+      // Cleanup element
+      Future.delayed(const Duration(seconds: 3), () {
+        element.remove();
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text("PDF Downloaded!")));
+        }
+      });
+    } catch (e) {
+      setState(() => _isSaving = false);
+      debugPrint("JS Error: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Gagal Download: $e")));
+      }
+    }
+  }
+
+  // --- SAVE KE DB (TEXT ONLY) ---
   Future<void> _saveProjectToDb({bool silent = false}) async {
     try {
       String currentText = await _controller.getText();
       _pages[_currentPageIndex].htmlContent = currentText;
 
+      // Convert ke JSON
       final List<Map<String, dynamic>> dataToSave =
           _pages.map((page) => page.toJson()).toList();
 
       await Supabase.instance.client
           .from('projects')
-          .update({'guidebook_content': dataToSave}).eq(
-              'id', widget.projectId);
+          .update({'guidebook_content': dataToSave})
+          .eq('id', widget.projectId);
 
       if (!silent && mounted)
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text("Draft Berhasil Disimpan ke Cloud!")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Project Berhasil Disimpan ke Database!"),
+          ),
+        );
     } catch (e) {
       debugPrint("Save Draft Error: $e");
+      if (!silent && mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Gagal menyimpan draft: $e")));
     }
   }
 
-  // --- HELPERS ---
+  // --- HELPER NAVIGASI & EDITOR ---
   Future<void> _changePage(int newIndex) async {
     if (newIndex == _currentPageIndex) return;
     String txt = await _controller.getText();
@@ -758,15 +573,20 @@ class GuidebookEditState extends State<GuidebookEdit> {
   }
 
   void _addNewPage() async {
-    String txt = await _controller.getText();
-    _pages[_currentPageIndex].htmlContent = txt;
+    String currentText = await _controller.getText();
+    _pages[_currentPageIndex].htmlContent = currentText;
+
     setState(() {
-      _pages.add(GuidePageModel(
-          id: DateTime.now().toString(),
-          title: "Halaman ${_pages.length + 1}"));
+      var newPage = GuidePageModel(
+        id: DateTime.now().toString(),
+        title: "Halaman ${_pages.length + 1}",
+      );
+      _pages.add(newPage);
       _currentPageIndex = _pages.length - 1;
       _controller.setText(_antiFreezeCss + "<p><br></p>");
+      _startEditingTitle(newPage);
     });
+
     Future.delayed(const Duration(milliseconds: 300), () {
       _controller.setFocus();
     });
@@ -778,87 +598,113 @@ class GuidebookEditState extends State<GuidebookEdit> {
       bgCss =
           """<style id="page-bg">body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; background-image: url('${page.backgroundUrl}'); background-size: cover; background-position: center; opacity: ${page.backgroundOpacity}; }</style>""";
     }
-    String clean = page.htmlContent
-        .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '');
+    String clean = page.htmlContent.replaceAll(
+      RegExp(r'<style id="page-bg">.*?</style>', dotAll: true),
+      '',
+    );
     Future.delayed(const Duration(milliseconds: 50), () {
       _controller.setText(_antiFreezeCss + bgCss + clean);
     });
   }
 
+  // --- IMAGE & BG UTILS ---
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image =
-        await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+    final XFile? image = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+    );
     if (image != null) {
       try {
-        if (mounted)
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text("Uploading...")));
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text("Uploading...")));
+        }
         final bytes = await image.readAsBytes();
         final fileExt = image.name.split('.').last;
-        final filePath =
-            '${widget.projectId}/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+        final fileName =
+            'img_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+        final filePath = '${widget.projectId}/$fileName';
         String contentType = image.mimeType ?? 'image/$fileExt';
+
         await Supabase.instance.client.storage
             .from('image guidebook')
-            .uploadBinary(filePath, bytes,
-                fileOptions: FileOptions(contentType: contentType));
+            .uploadBinary(
+              filePath,
+              bytes,
+              fileOptions: FileOptions(contentType: contentType),
+            );
+
         final String imageUrl = Supabase.instance.client.storage
             .from('image guidebook')
             .getPublicUrl(filePath);
+
+        // Langsung Insert tanpa dropdown
         _insertHtmlImage(imageUrl);
+
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
       } catch (e) {
-        if (mounted)
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text("Error: $e")));
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("Error: $e")));
+        }
       }
     }
   }
 
   void _insertHtmlImage(String url) {
     _controller.insertHtml(
-        '<img src="$url" draggable="false" style="max-width: 100%; cursor: pointer;" /><br/>');
+      '<img src="$url" draggable="false" style="max-width: 100%; cursor: pointer;" /><br/>',
+    );
   }
 
   Future<void> _pickPageBackground() async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image =
-        await picker.pickImage(source: ImageSource.gallery);
+    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
       try {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Setting background...")));
+            const SnackBar(content: Text("Setting background...")),
+          );
+        }
         final bytes = await image.readAsBytes();
         final fileExt = image.name.split('.').last;
-        final filePath =
-            '${widget.projectId}/bg_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+        final fileName = 'bg_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+        final filePath = '${widget.projectId}/$fileName';
+
         await Supabase.instance.client.storage
             .from('image guidebook')
-            .uploadBinary(filePath, bytes,
-                fileOptions: FileOptions(
-                    contentType: image.mimeType ?? 'image/$fileExt'));
+            .uploadBinary(
+              filePath,
+              bytes,
+              fileOptions: FileOptions(
+                contentType: image.mimeType ?? 'image/$fileExt',
+              ),
+            );
+
         final String bgUrl = Supabase.instance.client.storage
             .from('image guidebook')
             .getPublicUrl(filePath);
+
         setState(() {
           _pages[_currentPageIndex].backgroundUrl = bgUrl;
         });
-        _refreshCurrentPageContent();
+
+        String currentContent = await _controller.getText();
+        _pages[_currentPageIndex].htmlContent = currentContent;
+        _reloadEditorContent(_pages[_currentPageIndex]);
+
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
       } catch (e) {
         if (mounted)
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text("Error: $e")));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text("Error: $e")));
       }
     }
-  }
-
-  void _refreshCurrentPageContent() async {
-    String currentText = await _controller.getText();
-    _pages[_currentPageIndex].htmlContent = currentText;
-    _reloadEditorContent(_pages[_currentPageIndex]);
   }
 
   void _updateOpacity(double val) {
@@ -867,15 +713,19 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
-  void _applyOpacityChange(double val) {
-    _refreshCurrentPageContent();
+  void _applyOpacityChange(double val) async {
+    String txt = await _controller.getText();
+    _pages[_currentPageIndex].htmlContent = txt;
+    _reloadEditorContent(_pages[_currentPageIndex]);
   }
 
   void _removePageBackground() async {
     setState(() {
       _pages[_currentPageIndex].backgroundUrl = null;
     });
-    _refreshCurrentPageContent();
+    String txt = await _controller.getText();
+    _pages[_currentPageIndex].htmlContent = txt;
+    _reloadEditorContent(_pages[_currentPageIndex]);
   }
 
   Future<void> _insertTable() async {
@@ -886,60 +736,174 @@ class GuidebookEditState extends State<GuidebookEdit> {
       _pages[_currentPageIndex].htmlContent = txt;
       _isEditorVisible = false;
     });
+
     await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
         final r = TextEditingController(text: '3');
         final c = TextEditingController(text: '3');
-        return AlertDialog(
-          title: const Text("Insert Table"),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: r,
-                decoration: const InputDecoration(labelText: "Rows"),
-                autofocus: true,
-              ),
-              TextField(
-                controller: c,
-                decoration: const InputDecoration(labelText: "Cols"),
-              )
-            ],
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 40,
+            vertical: 24,
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text("Cancel")),
-            ElevatedButton(
-                onPressed: () {
-                  rows = int.tryParse(r.text);
-                  cols = int.tryParse(c.text);
-                  Navigator.pop(ctx);
-                },
-                child: const Text("Insert"))
-          ],
+          child: Container(
+            width: 350,
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Text(
+                    "Insert Table",
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 30),
+
+                Text(
+                  "NUMBER OF ROWS",
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 5),
+                TextFormField(
+                  controller: r,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    hintText: "3",
+                    filled: true,
+                    fillColor: const Color(0xffEFE8F3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                Text(
+                  "NUMBER OF COLUMNS",
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 5),
+                TextFormField(
+                  controller: c,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    hintText: "3",
+                    filled: true,
+                    fillColor: const Color(0xffEFE8F3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 30),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffD5D4DF),
+                        foregroundColor: const Color(0xff5E5757),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "CANCEL",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: () {
+                        rows = int.tryParse(r.text);
+                        cols = int.tryParse(c.text);
+                        Navigator.pop(ctx);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffE673B2),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "INSERT",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
+
     if (rows != null) {
       StringBuffer sb = StringBuffer();
+      sb.write('<p><br></p>');
       sb.write(
-          '<p><br></p><table border="1" style="width: 100%; border-collapse: collapse;">');
+        '<p><br></p><table border="1" style="width: 100%; border-collapse: collapse;">',
+      );
       for (int i = 0; i < rows!; i++) {
         sb.write('<tr>');
         for (int j = 0; j < cols!; j++) {
-          if (i == 0)
+          if (i == 0) {
             sb.write(
-                '<th style="background-color: #FFF2F7; padding: 10px; border: 1px solid #E673B2;">Header</th>');
-          else
-            sb.write(
-                '<td style="padding: 10px; border: 1px solid #E673B2;">Data</td>');
+              '<th style="background-color: #FFF2F7; padding: 10px;">Header</th>',
+            );
+          } else {
+            sb.write('<td style="padding: 10px;">Data</td>');
+          }
         }
         sb.write('</tr>');
       }
       sb.write('</table><p><br></p>');
+      sb.write('<p><br></p>');
       _pages[_currentPageIndex].htmlContent = txt + sb.toString();
     }
     setState(() {
@@ -947,10 +911,13 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
-  void _zoomIn() => setState(() => _zoomLevel = (_zoomLevel + 0.1).clamp(0.5, 2.0));
-  void _zoomOut() => setState(() => _zoomLevel = (_zoomLevel - 0.1).clamp(0.5, 2.0));
+  void _zoomIn() =>
+      setState(() => _zoomLevel = (_zoomLevel + 0.1).clamp(0.5, 2.0));
+  void _zoomOut() =>
+      setState(() => _zoomLevel = (_zoomLevel - 0.1).clamp(0.5, 2.0));
   void _resetZoom() => setState(() => _zoomLevel = 1.0);
-  void _execCmd(String cmd, [String? arg]) => _controller.execCommand(cmd, argument: arg);
+  void _execCmd(String cmd, [String? arg]) =>
+      _controller.execCommand(cmd, argument: arg);
 
   void _changeFont(String? font) {
     if (font != null) {
@@ -972,9 +939,10 @@ class GuidebookEditState extends State<GuidebookEdit> {
               _pageScrollController.offset <
           200) {
         _pageScrollController.animateTo(
-            _pageScrollController.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut);
+          _pageScrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
       }
     }
   }
@@ -987,504 +955,747 @@ class GuidebookEditState extends State<GuidebookEdit> {
     } catch (e) {
       isMobile = MediaQuery.of(context).size.width < 800;
     }
-    return LayoutBuilder(builder: (context, constraints) {
-      final scaleFactor =
-          isMobile ? 1.0 : (constraints.maxWidth / 1400).clamp(0.8, 1.0);
-      if (isMobile) {
-        return const Material(child: Center(child: Text("Desktop Only")));
-      }
-      return Scaffold(
-        backgroundColor: const Color(0xffF0F2F5),
-        body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Stack(children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // KIRI
-                    Container(
-                      width: 280 * scaleFactor,
-                      color: Colors.white,
-                      child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaleFactor =
+            isMobile ? 1.0 : (constraints.maxWidth / 1400).clamp(0.8, 1.0);
+        if (isMobile) {
+          return const Material(child: Center(child: Text("Desktop Only")));
+        }
+
+        return Scaffold(
+          backgroundColor: const Color(0xffF0F2F5),
+          body:
+              _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : Stack(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          // 1. KIRI: PAGE LIST
                           Container(
-                            padding: EdgeInsets.all(16 * scaleFactor),
-                            decoration: const BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(color: Color(0xffD9D9D9)),
-                              ),
-                            ),
+                            width: 280 * scaleFactor,
+                            color: Colors.white,
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text(
-                                  "Guidebook Pages",
-                                  style: TextStyle(
-                                      fontSize: 16 * scaleFactor,
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 12),
-                                ElevatedButton.icon(
-                                  onPressed: _addNewPage,
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text("Tambah Halaman"),
-                                  style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xffE673B2),
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 16),
-                                      shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(8))),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            child: ReorderableListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: _pages.length,
-                              buildDefaultDragHandles: false,
-                              onReorder: (oldIndex, newIndex) {
-                                setState(() {
-                                  if (newIndex > oldIndex) newIndex -= 1;
-                                  final item = _pages.removeAt(oldIndex);
-                                  _pages.insert(newIndex, item);
-                                  if (_currentPageIndex == oldIndex) {
-                                    _currentPageIndex = newIndex;
-                                  }
-                                });
-                              },
-                              itemBuilder: (context, index) {
-                                bool isActive = _currentPageIndex == index;
-                                return Container(
-                                  key: ValueKey(_pages[index].id),
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  decoration: BoxDecoration(
-                                    color: isActive
-                                        ? const Color(0xffFFF2F7)
-                                        : Colors.white,
-                                    border: isActive
-                                        ? Border.all(
-                                            color: const Color(0xffE673B2),
-                                            width: 2)
-                                        : null,
-                                    borderRadius: BorderRadius.circular(8),
-                                    boxShadow: isActive
-                                        ? [
-                                            const BoxShadow(
-                                                color: Colors.black12,
-                                                blurRadius: 4,
-                                                offset: Offset(0, 2))
-                                          ]
-                                        : [],
+                                Container(
+                                  padding: EdgeInsets.all(16 * scaleFactor),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: Color(0xffD9D9D9),
+                                      ),
+                                    ),
                                   ),
-                                  child: ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 10),
-                                    leading: ReorderableDragStartListener(
-                                        index: index,
-                                        child: const Icon(Icons.drag_indicator,
-                                            color: Colors.grey)),
-                                    title: Text(_pages[index].title,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        "Guidebook Pages",
                                         style: TextStyle(
-                                            fontWeight: isActive
-                                                ? FontWeight.bold
-                                                : FontWeight.normal,
-                                            fontSize: 13 * scaleFactor)),
-                                    onTap: () => _changePage(index),
-                                    trailing: IconButton(
-                                      icon: const Icon(Icons.close,
-                                          size: 16, color: Colors.red),
-                                      onPressed: () {
-                                        if (_pages.length > 1) {
-                                          setState(() {
-                                            _pages.removeAt(index);
-                                            if (_currentPageIndex >=
-                                                _pages.length) {
-                                              _currentPageIndex =
-                                                  _pages.length - 1;
-                                            }
-                                            _changePage(_currentPageIndex);
-                                          });
-                                        }
-                                      },
-                                    ),
+                                          fontSize: 16 * scaleFactor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ElevatedButton.icon(
+                                        onPressed: _addNewPage,
+                                        icon: const Icon(Icons.add, size: 16),
+                                        label: const Text("Tambah Halaman"),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xffE673B2,
+                                          ),
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 16,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                );
-                              },
-                            ),
-                          )
-                        ],
-                      ),
-                    ),
+                                ),
+                                Expanded(
+                                  child: ReorderableListView.builder(
+                                    padding: const EdgeInsets.all(12),
+                                    itemCount: _pages.length,
+                                    buildDefaultDragHandles: false,
+                                    onReorder: (oldIndex, newIndex) {
+                                      setState(() {
+                                        if (newIndex > oldIndex) newIndex -= 1;
+                                        final item = _pages.removeAt(oldIndex);
+                                        _pages.insert(newIndex, item);
+                                        if (_currentPageIndex == oldIndex) {
+                                          _currentPageIndex = newIndex;
+                                        }
+                                      });
+                                    },
+                                    itemBuilder: (context, index) {
+                                      bool isActive =
+                                          _currentPageIndex == index;
+                                      return Container(
+                                        key: ValueKey(_pages[index].id),
+                                        margin: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              isActive
+                                                  ? const Color(0xffFFF2F7)
+                                                  : Colors.white,
+                                          border:
+                                              isActive
+                                                  ? Border.all(
+                                                    color: const Color(
+                                                      0xffE673B2,
+                                                    ),
+                                                    width: 2,
+                                                  )
+                                                  : null,
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          boxShadow:
+                                              isActive
+                                                  ? [
+                                                    const BoxShadow(
+                                                      color: Colors.black12,
+                                                      blurRadius: 4,
+                                                      offset: Offset(0, 2),
+                                                    ),
+                                                  ]
+                                                  : [],
+                                        ),
+                                        child: ListTile(
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                              ),
+                                          leading: ReorderableDragStartListener(
+                                            index: index,
+                                            child: const Icon(
+                                              Icons.drag_indicator,
+                                              color: Colors.grey,
+                                            ),
+                                          ),
 
-                    // TENGAH
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Container(
-                            height: 50,
-                            margin: const EdgeInsets.all(10),
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(25),
-                              boxShadow: [
-                                const BoxShadow(
-                                    color: Colors.black12, blurRadius: 5)
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Text("Editing: ${_pages[_currentPageIndex].title}",
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xffE673B2))),
-                                const Spacer(),
-                                IconButton(
-                                    icon: const Icon(Icons.remove, size: 16),
-                                    onPressed: _zoomOut),
-                                Text("${(_zoomLevel * 100).toInt()}%",
-                                    style: const TextStyle(fontSize: 12)),
-                                IconButton(
-                                    icon: const Icon(Icons.add, size: 16),
-                                    onPressed: _zoomIn),
-                                const VerticalDivider(
-                                    indent: 10, endIndent: 10),
-                                TextButton(
-                                  onPressed: _resetZoom,
-                                  child: const Text("Reset",
-                                      style: TextStyle(fontSize: 12)),
-                                )
+                                          // --- BAGIAN INI YANG DIUBAH ---
+                                          title:
+                                              _editingPageId == _pages[index].id
+                                                  ? TextField(
+                                                    controller:
+                                                        _titleController,
+                                                    focusNode: _titleFocusNode,
+                                                    // Simpan saat Enter atau Klik luar
+                                                    onSubmitted:
+                                                        (_) => _saveTitle(),
+                                                    onTapOutside:
+                                                        (_) => _saveTitle(),
+                                                    decoration:
+                                                        const InputDecoration(
+                                                          isDense: true,
+                                                          border:
+                                                              InputBorder.none,
+                                                          contentPadding:
+                                                              EdgeInsets.zero,
+                                                        ),
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          13 * scaleFactor,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  )
+                                                  : InkWell(
+                                                    onTap:
+                                                        () =>
+                                                            _changePage(index),
+                                                    // Double klik untuk rename
+                                                    onDoubleTap:
+                                                        () =>
+                                                            _startEditingTitle(
+                                                              _pages[index],
+                                                            ),
+                                                    child: Text(
+                                                      _pages[index].title,
+                                                      style: TextStyle(
+                                                        fontWeight:
+                                                            isActive
+                                                                ? FontWeight
+                                                                    .bold
+                                                                : FontWeight
+                                                                    .normal,
+                                                        fontSize:
+                                                            13 * scaleFactor,
+                                                      ),
+                                                    ),
+                                                  ),
+
+                                          // Ganti tombol silang dengan tombol centang saat edit
+                                          trailing: IconButton(
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 16,
+                                              color: Colors.red,
+                                            ),
+                                            onPressed: () {
+                                              if (_pages.length > 1) {
+                                                setState(() {
+                                                  _pages.removeAt(index);
+                                                  if (_currentPageIndex >=
+                                                      _pages.length) {
+                                                    _currentPageIndex =
+                                                        _pages.length - 1;
+                                                  }
+                                                  _changePage(
+                                                    _currentPageIndex,
+                                                  );
+                                                });
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
                               ],
                             ),
                           ),
+
+                          // 2. TENGAH: EDITOR
                           Expanded(
-                            child: SingleChildScrollView(
-                              controller: _pageScrollController,
-                              padding: const EdgeInsets.only(bottom: 200),
-                              child: Align(
-                                alignment: Alignment.topCenter,
-                                child: Transform.scale(
-                                  scale: _zoomLevel,
-                                  alignment: Alignment.topCenter,
-                                  child: Container(
-                                    width: _a4Width,
-                                    constraints: BoxConstraints(
-                                        minHeight: _a4Height),
-                                    margin: const EdgeInsets.all(10),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      boxShadow: [
-                                        BoxShadow(
-                                            color: Colors.black12,
-                                            blurRadius: 10)
-                                      ],
-                                    ),
-                                    child: Listener(
-                                      onPointerSignal: (event) {
-                                        if (event is PointerScrollEvent) {
-                                          final newOffset =
-                                              _pageScrollController.offset +
-                                                  event.scrollDelta.dy;
-                                          if (newOffset >=
-                                                  _pageScrollController.position
-                                                      .minScrollExtent &&
-                                              newOffset <=
-                                                  _pageScrollController.position
-                                                      .maxScrollExtent) {
-                                            _pageScrollController
-                                                .jumpTo(newOffset);
-                                          }
-                                        }
-                                      },
-                                      child: _isEditorVisible
-                                          ? HtmlEditor(
-                                              controller: _controller,
-                                              htmlEditorOptions:
-                                                  HtmlEditorOptions(
-                                                hint: "",
-                                                shouldEnsureVisible: true,
-                                                initialText: _antiFreezeCss +
-                                                    _pages[_currentPageIndex]
-                                                        .htmlContent,
-                                                autoAdjustHeight: true,
-                                                adjustHeightForKeyboard: false,
+                            child: Column(
+                              children: [
+                                Container(
+                                  height: 50,
+                                  margin: const EdgeInsets.all(10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(25),
+                                    boxShadow: [
+                                      const BoxShadow(
+                                        color: Colors.black12,
+                                        blurRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Text(
+                                        "Editing: ${_pages[_currentPageIndex].title}",
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xffE673B2),
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.remove,
+                                          size: 16,
+                                        ),
+                                        onPressed: _zoomOut,
+                                      ),
+                                      Text(
+                                        "${(_zoomLevel * 100).toInt()}%",
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(Icons.add, size: 16),
+                                        onPressed: _zoomIn,
+                                      ),
+                                      const VerticalDivider(
+                                        indent: 10,
+                                        endIndent: 10,
+                                      ),
+                                      TextButton(
+                                        onPressed: _resetZoom,
+                                        child: const Text(
+                                          "Reset",
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    controller: _pageScrollController,
+                                    padding: const EdgeInsets.only(bottom: 200),
+                                    child: Align(
+                                      alignment: Alignment.topCenter,
+                                      child: Transform.scale(
+                                        scale: _zoomLevel,
+                                        alignment: Alignment.topCenter,
+                                        child: Container(
+                                          width: _a4Width,
+                                          constraints: BoxConstraints(
+                                            minHeight: _a4Height,
+                                          ),
+                                          margin: const EdgeInsets.all(10),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black12,
+                                                blurRadius: 10,
                                               ),
-                                              callbacks: Callbacks(
-                                                  onChangeContent: (content) =>
-                                                      _scrollToBottomIfNeeded()),
-                                              htmlToolbarOptions:
-                                                  const HtmlToolbarOptions(
-                                                      toolbarPosition:
-                                                          ToolbarPosition
-                                                              .custom),
-                                              otherOptions: const OtherOptions(
-                                                  height: 800),
-                                            )
-                                          : Container(
-                                              height: 800,
-                                              alignment: Alignment.center,
-                                              child: const Text("Loading...",
-                                                  style: TextStyle(
-                                                      color: Colors.grey))),
+                                            ],
+                                          ),
+                                          child: Listener(
+                                            onPointerSignal: (event) {
+                                              if (event is PointerScrollEvent) {
+                                                final newOffset =
+                                                    _pageScrollController
+                                                        .offset +
+                                                    event.scrollDelta.dy;
+                                                if (newOffset >=
+                                                        _pageScrollController
+                                                            .position
+                                                            .minScrollExtent &&
+                                                    newOffset <=
+                                                        _pageScrollController
+                                                            .position
+                                                            .maxScrollExtent) {
+                                                  _pageScrollController.jumpTo(
+                                                    newOffset,
+                                                  );
+                                                }
+                                              }
+                                            },
+                                            child:
+                                                _isEditorVisible
+                                                    ? HtmlEditor(
+                                                      controller: _controller,
+                                                      htmlEditorOptions:
+                                                          HtmlEditorOptions(
+                                                            hint: "",
+                                                            shouldEnsureVisible:
+                                                                true,
+                                                            initialText:
+                                                                _antiFreezeCss +
+                                                                _pages[_currentPageIndex]
+                                                                    .htmlContent,
+                                                            autoAdjustHeight:
+                                                                true,
+                                                            adjustHeightForKeyboard:
+                                                                false,
+                                                          ),
+                                                      callbacks: Callbacks(
+                                                        onChangeContent:
+                                                            (content) =>
+                                                                _scrollToBottomIfNeeded(),
+                                                      ),
+                                                      htmlToolbarOptions:
+                                                          const HtmlToolbarOptions(
+                                                            toolbarPosition:
+                                                                ToolbarPosition
+                                                                    .custom,
+                                                          ),
+                                                      otherOptions:
+                                                          const OtherOptions(
+                                                            height: 800,
+                                                          ),
+                                                    )
+                                                    : Container(
+                                                      height: 800,
+                                                      alignment:
+                                                          Alignment.center,
+                                                      child: const Text(
+                                                        "Loading...",
+                                                        style: TextStyle(
+                                                          color: Colors.grey,
+                                                        ),
+                                                      ),
+                                                    ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
+                              ],
+                            ),
+                          ),
+
+                          // 3. KANAN: TOOLBAR
+                          Container(
+                            width: 300 * scaleFactor,
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              border: Border(
+                                left: BorderSide(color: Color(0xffD9D9D9)),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // KANAN
-                    Container(
-                      width: 300 * scaleFactor,
-                      decoration: const BoxDecoration(
-                          color: Colors.white,
-                          border: Border(
-                              left: BorderSide(color: Color(0xffD9D9D9)))),
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.all(16 * scaleFactor),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _buildHeader("Page Background", scaleFactor),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ElevatedButton.icon(
-                                    onPressed: _pickPageBackground,
-                                    icon: const Icon(Icons.wallpaper, size: 16),
-                                    label: const Text("Set Background"),
-                                    style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.white,
-                                        foregroundColor: Colors.black87,
-                                        elevation: 0,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                        side: const BorderSide(
-                                            color: Colors.grey)),
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.all(16 * scaleFactor),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _buildHeader("Page Background", scaleFactor),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: ElevatedButton.icon(
+                                          onPressed: _pickImage,
+                                          icon: const Icon(
+                                            Icons.add_photo_alternate,
+                                            size: 16,
+                                          ),
+                                          label: const Text("Insert Image"),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(
+                                              0xffF0F0F0,
+                                            ),
+                                            foregroundColor: Colors.black87,
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 16,
+                                            ),
+                                            elevation: 0,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                            ),
+                                            side: BorderSide(
+                                              color: Colors.grey.shade300,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      IconButton(
+                                        onPressed: _removePageBackground,
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                        ),
+                                        tooltip: "Hapus Background",
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(width: 5),
-                                IconButton(
-                                    onPressed: _removePageBackground,
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: Color(0xffDE6060)),
-                                    tooltip: "Hapus Background")
-                              ],
-                            ),
-                            if (_pages[_currentPageIndex].backgroundUrl !=
-                                null) ...[
-                              const SizedBox(height: 10),
-                              Text(
-                                  "Opacity: ${(_pages[_currentPageIndex].backgroundOpacity * 100).toInt()}%",
-                                  style: const TextStyle(fontSize: 12)),
-                              Slider(
-                                value: _pages[_currentPageIndex]
-                                    .backgroundOpacity,
-                                min: 0.0,
-                                max: 1.0,
-                                activeColor: const Color(0xffE673B2),
-                                onChanged: _updateOpacity,
-                                onChangeEnd: _applyOpacityChange,
-                              )
-                            ],
-                            const Divider(height: 30),
-                            _buildHeader("Font Style", scaleFactor),
-                            Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10),
-                                margin: const EdgeInsets.only(bottom: 10),
-                                decoration: BoxDecoration(
-                                    border: Border.all(
-                                        color: Colors.grey.shade300),
-                                    borderRadius: BorderRadius.circular(4)),
-                                child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
+                                  if (_pages[_currentPageIndex].backgroundUrl !=
+                                      null) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      "Opacity: ${(_pages[_currentPageIndex].backgroundOpacity * 100).toInt()}%",
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    Slider(
+                                      value:
+                                          _pages[_currentPageIndex]
+                                              .backgroundOpacity,
+                                      min: 0.0,
+                                      max: 1.0,
+                                      activeColor: const Color(0xffE673B2),
+                                      onChanged: _updateOpacity,
+                                      onChangeEnd: _applyOpacityChange,
+                                    ),
+                                  ],
+                                  const Divider(height: 30),
+                                  _buildHeader("Font Style", scaleFactor),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: Colors.grey.shade300,
+                                      ),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
                                         value: _currentFont,
                                         isDense: true,
                                         isExpanded: true,
-                                        items: [
-                                          'Arial',
-                                          'Courier New',
-                                          'Georgia',
-                                          'Times New Roman',
-                                          'Verdana',
-                                          'Sans-Serif'
-                                        ].map((f) => DropdownMenuItem(
-                                            value: f, child: Text(f))).toList(),
-                                        onChanged: _changeFont))),
-                            Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10),
-                                margin: const EdgeInsets.only(bottom: 10),
-                                decoration: BoxDecoration(
-                                    border: Border.all(
-                                        color: Colors.grey.shade300),
-                                    borderRadius: BorderRadius.circular(4)),
-                                child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
+                                        items:
+                                            [
+                                                  'Arial',
+                                                  'Courier New',
+                                                  'Georgia',
+                                                  'Times New Roman',
+                                                  'Verdana',
+                                                  'Sans-Serif',
+                                                ]
+                                                .map(
+                                                  (f) => DropdownMenuItem(
+                                                    value: f,
+                                                    child: Text(f),
+                                                  ),
+                                                )
+                                                .toList(),
+                                        onChanged: _changeFont,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    margin: const EdgeInsets.only(bottom: 10),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: Colors.grey.shade300,
+                                      ),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
                                         value: _currentFontSize,
                                         isDense: true,
                                         isExpanded: true,
-                                        items: [
-                                          ['1', 'Tiny'],
-                                          ['2', 'Small'],
-                                          ['3', 'Normal'],
-                                          ['4', 'Medium'],
-                                          ['5', 'Large'],
-                                          ['6', 'Huge'],
-                                          ['7', 'Max']
-                                        ].map((e) => DropdownMenuItem(
-                                            value: e[0], child: Text(e[1]))).toList(),
-                                        onChanged: _changeFontSize))),
-                            Wrap(spacing: 8, runSpacing: 8, children: [
-                              _toolBtn(Icons.format_bold,
-                                  () => _execCmd('bold')),
-                              _toolBtn(Icons.format_italic,
-                                  () => _execCmd('italic')),
-                              _toolBtn(Icons.format_underline,
-                                  () => _execCmd('underline')),
-                              _toolBtn(Icons.strikethrough_s,
-                                  () => _execCmd('strikeThrough')),
-                              _toolBtn(Icons.format_align_left,
-                                  () => _execCmd('justifyLeft')),
-                              _toolBtn(Icons.format_align_center,
-                                  () => _execCmd('justifyCenter')),
-                              _toolBtn(Icons.format_align_right,
-                                  () => _execCmd('justifyRight')),
-                              _toolBtn(Icons.format_list_bulleted,
-                                  () => _execCmd('insertUnorderedList'))
-                            ]),
-                            const Divider(height: 30),
-                            _buildHeader("Image Property", scaleFactor),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: _pickImage,
-                                icon: const Icon(Icons.add_photo_alternate,
-                                    size: 16),
-                                label: const Text("Insert Image"),
-                                style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xffF0F0F0),
-                                    foregroundColor: Colors.black87,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 16),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                    side: BorderSide(
-                                        color: Colors.grey.shade300)),
+                                        items:
+                                            [
+                                                  ['1', 'Tiny'],
+                                                  ['2', 'Small'],
+                                                  ['3', 'Normal'],
+                                                  ['4', 'Medium'],
+                                                  ['5', 'Large'],
+                                                  ['6', 'Huge'],
+                                                  ['7', 'Max'],
+                                                ]
+                                                .map(
+                                                  (e) => DropdownMenuItem(
+                                                    value: e[0],
+                                                    child: Text(e[1]),
+                                                  ),
+                                                )
+                                                .toList(),
+                                        onChanged: _changeFontSize,
+                                      ),
+                                    ),
+                                  ),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      _toolBtn(
+                                        Icons.format_bold,
+                                        () => _execCmd('bold'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.format_italic,
+                                        () => _execCmd('italic'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.format_underline,
+                                        () => _execCmd('underline'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.strikethrough_s,
+                                        () => _execCmd('strikeThrough'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.format_align_left,
+                                        () => _execCmd('justifyLeft'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.format_align_center,
+                                        () => _execCmd('justifyCenter'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.format_align_right,
+                                        () => _execCmd('justifyRight'),
+                                      ),
+                                      _toolBtn(
+                                        Icons.format_list_bulleted,
+                                        () => _execCmd('insertUnorderedList'),
+                                      ),
+                                    ],
+                                  ),
+                                  const Divider(height: 30),
+                                  _buildHeader("Image Property", scaleFactor),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton.icon(
+                                      onPressed: _pickImage,
+                                      icon: const Icon(
+                                        Icons.add_photo_alternate,
+                                        size: 16,
+                                      ),
+                                      label: const Text("Insert Image"),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xffF0F0F0,
+                                        ),
+                                        foregroundColor: Colors.black87,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                        ),
+                                        side: BorderSide(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  const Text(
+                                    "*Klik gambar untuk resize",
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                  const Divider(height: 30),
+                                  _buildHeader("Table Property", scaleFactor),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton.icon(
+                                      onPressed: _insertTable,
+                                      icon: const Icon(
+                                        Icons.table_chart,
+                                        size: 16,
+                                      ),
+                                      label: const Text("Insert Table"),
+                                      style: ElevatedButton.styleFrom(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(
+                                          0xff917492,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const Divider(height: 30),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton.icon(
+                                      onPressed:
+                                          _isSaving
+                                              ? null
+                                              : _downloadPdfJs, // BUTTON DOWNLOAD PDF
+                                      icon: const Icon(Icons.download),
+                                      label:
+                                          _isSaving
+                                              ? const SizedBox(
+                                                height: 16,
+                                                width: 16,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
+                                              )
+                                              : const Text("Download PDF"),
+                                      style: ElevatedButton.styleFrom(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(
+                                          0xffE673B2,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton(
+                                      onPressed: _saveProjectToDb,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xffF0F0F0,
+                                        ),
+                                        foregroundColor: Colors.black87,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                        ),
+                                        side: BorderSide(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                      ),
+                                      child: Text("Save Project"),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            const Text("*Klik gambar untuk resize",
-                                style: TextStyle(
-                                    fontSize: 10, color: Colors.grey)),
-                            const Divider(height: 30),
-                            _buildHeader("Table Property", scaleFactor),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: _insertTable,
-                                icon: const Icon(Icons.table_chart, size: 16),
-                                label: const Text("Insert Table"),
-                                style: ElevatedButton.styleFrom(
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                    backgroundColor: const Color(0xff917492),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 16)),
-                              ),
-                            ),
-                            const Divider(height: 30),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: _isSaving
-                                    ? null
-                                    : _generateAndDownloadPdf, // BUTTON DOWNLOAD PDF
-                                icon: const Icon(Icons.download),
-                                label: _isSaving
-                                    ? const SizedBox(
-                                        height: 16,
-                                        width: 16,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white))
-                                    : const Text("Download & Save PDF"),
-                                style: ElevatedButton.styleFrom(
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                    backgroundColor: const Color(0xffE673B2),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 16)),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              child: 
-                              ElevatedButton(onPressed:  _saveProjectToDb,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xffF0F0F0),
-                                    foregroundColor: Colors.black87,
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 16),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                    side: BorderSide(
-                                        color: Colors.grey.shade300)
-                              ), 
-                              child: Text("Save Project"))
-                             
-                                
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_isSaving)
-                  Container(
-                    color: Colors.black45,
-                    child: const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(color: Colors.white),
-                          SizedBox(height: 16),
-                          Text("Generating PDF...",
-                              style:
-                                  TextStyle(color: Colors.white, fontSize: 16))
+                          ),
                         ],
                       ),
-                    ),
-                  )
-              ],
-            ));
+                      if (_isSaving)
+                        Container(
+                          color: Colors.black45,
+                          child: const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(color: Colors.white),
+                                SizedBox(height: 16),
+                                Text(
+                                  "Generating PDF...",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+        );
       },
     );
   }
 
   Widget _buildHeader(String text, double scale) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(text,
-          style: TextStyle(
-              fontWeight: FontWeight.bold, fontSize: 14 * scale)));
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14 * scale),
+    ),
+  );
   Widget _toolBtn(IconData icon, Function() onTap) => Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(4)),
-      child: InkWell(
-        onTap: onTap,
-        child: Icon(icon, size: 18, color: Colors.black87),
-      ));
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      border: Border.all(color: Colors.grey.shade300),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: InkWell(
+      onTap: onTap,
+      child: Icon(icon, size: 18, color: Colors.black87),
+    ),
+  );
 }

@@ -4,12 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:vow_web/widgets/vendorNavigator.dart'; // Import untuk akses enum filterVendor
+import 'package:vow_web/widgets/vendorNavigator.dart';
+import 'package:vow_web/widgets/vendorPopUp.dart'; // Import Pop Up
 
 class VendorPage extends StatefulWidget {
   final String projectId;
-  final String searchQuery; // Terima Search dari Parent
-  final filterVendor filter; // Terima Filter dari Parent
+  final String searchQuery;
+  final filterVendor filter;
 
   const VendorPage({
     super.key,
@@ -24,141 +25,162 @@ class VendorPage extends StatefulWidget {
 
 class _VendorPageState extends State<VendorPage> {
   final supabase = Supabase.instance.client;
+  String _userRole = 'TIM_INTERNAL_WO';
 
-  // Hapus Vendor
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserRole();
+  }
+
+  Future<void> _fetchUserRole() async {
+    final user = supabase.auth.currentUser;
+    if (user != null) {
+      final data =
+          await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+      if (mounted && data != null) {
+        setState(() {
+          _userRole = data['role'] ?? 'TIM_INTERNAL_WO';
+        });
+      }
+    }
+  }
+
   Future<void> _removeVendor(String vendorId) async {
     try {
       await supabase.from('project_vendors').delete().match({
         'project_id': widget.projectId,
         'vendor_id': vendorId,
       });
-
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Vendor removed.")));
-      }
     } catch (e) {
-      debugPrint('Error deleting vendor: $e');
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
     }
+  }
+
+  Future<void> _launchWA(String? phone) async {
+    if (phone == null || phone.isEmpty) return;
+    String number = phone.replaceAll(RegExp(r'\D'), '');
+    final url = Uri.parse("https://wa.me/$number");
+    if (await canLaunchUrl(url))
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _launchEmail(String? email) async {
+    if (email == null || email.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Email not available")));
+      return;
+    }
+    final Uri uri = Uri(scheme: 'mailto', path: email);
+    if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final bool isManager = _userRole == 'MANAJEMEN_WO';
 
-    // Menggunakan StreamBuilder untuk memantau tabel relasi project_vendors
-    // Ini ringan karena hanya memantau ID, bukan data besar
-    return StreamBuilder<List<Map<String, dynamic>>>(
+    return StreamBuilder(
       stream: supabase
           .from('project_vendors')
           .stream(primaryKey: ['project_id', 'vendor_id'])
-          .eq('project_id', widget.projectId)
-          .map((data) => List<Map<String, dynamic>>.from(data)),
+          .eq('project_id', widget.projectId),
       builder: (context, snapshot) {
-        // 1. Handle Loading & Error Stream
-        if (snapshot.hasError) return Text('Error: ${snapshot.error}');
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (!snapshot.hasData)
           return const Center(child: CircularProgressIndicator());
+
+        final projectVendors = snapshot.data!;
+        final vendorIds =
+            projectVendors.map((e) => e['vendor_id'] as String).toList();
+
+        if (vendorIds.isEmpty) {
+          return Center(
+            child: Text(
+              "No vendors added yet.",
+              style: GoogleFonts.montserrat(color: Colors.grey),
+            ),
+          );
         }
 
-        final projectVendors = snapshot.data ?? [];
-        if (projectVendors.isEmpty) return _buildEmptyState();
-
-        // 2. Ambil Detail Vendor Berdasarkan ID
-        // Kita kumpulkan semua vendor_id
-        final vendorIds = projectVendors.map((e) => e['vendor_id']).toList();
-
-        // Gunakan FutureBuilder untuk fetch detail data vendor
-        // Future ini akan dipanggil ulang jika list ID berubah (misal ada add/remove)
         return FutureBuilder(
-          future: supabase.from('vendors').select().inFilter('id', vendorIds),
-          builder: (context, vendorSnapshot) {
-            if (!vendorSnapshot.hasData)
+          future: supabase
+              .from('vendors')
+              .select()
+              .filter('id', 'in', vendorIds)
+              .order('name'),
+          builder: (context, vendorSnap) {
+            if (!vendorSnap.hasData)
               return const Center(child: CircularProgressIndicator());
 
-            final vendors = List<Map<String, dynamic>>.from(
-              vendorSnapshot.data as List,
-            );
+            var vendors = List<Map<String, dynamic>>.from(vendorSnap.data!);
 
-            // 3. LOGIKA FILTERING LOKAL (Anti-Freeze)
-            // Kita filter list yang SUDAH didownload di memori
-            final filteredList =
+            vendors =
                 vendors.where((v) {
-                  // Filter Search (Case Insensitive)
                   final name = (v['name'] ?? '').toString().toLowerCase();
-                  final matchesSearch = name.contains(
-                    widget.searchQuery.toLowerCase(),
-                  );
+                  final cat = (v['category'] ?? '').toString().toLowerCase();
+                  final query = widget.searchQuery.toLowerCase();
+                  final matchSearch =
+                      name.contains(query) || cat.contains(query);
 
-                  // Filter Kategori
-                  bool matchesCategory = true;
+                  bool matchFilter = true;
                   if (widget.filter != filterVendor.noFilter) {
-                    final cat = (v['category'] ?? '').toString().toLowerCase();
-                    // Mapping enum ke string database (pastikan string di DB cocok, misal 'catering')
-                    String targetCat = widget.filter.name.toLowerCase();
-                    // Handling khusus jika nama enum beda dengan DB, tapi biasanya sama
-                    if (widget.filter == filterVendor.others && cat == 'other')
-                      targetCat = 'other';
-
-                    matchesCategory = cat.contains(targetCat);
+                    final filterStr = widget.filter.name.toLowerCase();
+                    if (filterStr == 'others') {
+                      matchFilter =
+                          !['venue', 'catering', 'decoration'].contains(cat);
+                    } else {
+                      matchFilter = cat == filterStr;
+                    }
                   }
-
-                  return matchesSearch && matchesCategory;
+                  return matchSearch && matchFilter;
                 }).toList();
 
-            if (filteredList.isEmpty) {
+            if (vendors.isEmpty) {
               return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Text(
-                    "No vendors match your search.",
-                    style: TextStyle(color: Colors.grey),
-                  ),
+                child: Text(
+                  "No vendors match your filter.",
+                  style: GoogleFonts.montserrat(color: Colors.grey),
                 ),
               );
             }
 
-            // 4. Render Grid
-            return SizedBox(
-              width: double.infinity,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final scaleFactor =
-                      isMobile
-                          ? 1.0
-                          : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final scaleFactor =
+                    isMobile
+                        ? 1.0
+                        : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
 
-                  return ResponsiveGridView.builder(
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    gridDelegate: ResponsiveGridDelegate(
-                      minCrossAxisExtent: isMobile ? 300 : 350,
-                      maxCrossAxisExtent: isMobile ? 400 : 500,
-                      mainAxisSpacing: 15,
-                      crossAxisSpacing: 15,
-                      childAspectRatio: isMobile ? 1.4 : 1.6,
-                    ),
-                    itemCount: filteredList.length,
-                    itemBuilder: (context, index) {
-                      final vendorData = filteredList[index];
-
-                      // Ambil notes dari data relasi awal
-                      final relasi = projectVendors.firstWhere(
-                        (pv) => pv['vendor_id'] == vendorData['id'],
-                        orElse: () => {},
-                      );
-
-                      return VendorGridItem(
-                        vendorData: vendorData,
-                        notes: relasi['notes'],
-                        onDelete: () => _removeVendor(vendorData['id']),
-                        scale: scaleFactor,
-                      );
-                    },
-                  );
-                },
-              ),
+                return GridView.builder(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: isMobile ? 500 : 450 * scaleFactor,
+                    mainAxisExtent: 180 * scaleFactor,
+                    crossAxisSpacing: 15 * scaleFactor,
+                    mainAxisSpacing: 15 * scaleFactor,
+                  ),
+                  itemCount: vendors.length,
+                  itemBuilder: (context, index) {
+                    return _buildVendorCard(
+                      vendors[index],
+                      scaleFactor,
+                      isManager,
+                    );
+                  },
+                );
+              },
             );
           },
         );
@@ -166,174 +188,245 @@ class _VendorPageState extends State<VendorPage> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return Container(
-      padding: const EdgeInsets.only(top: 40),
-      width: double.infinity,
-      child: Column(
-        children: [
-          const Icon(FontAwesomeIcons.boxOpen, size: 50, color: Colors.grey),
-          const SizedBox(height: 10),
-          Text("No vendors added yet.", style: TextStyle(color: Colors.grey)),
-        ],
-      ),
-    );
-  }
-}
-
-class VendorGridItem extends StatelessWidget {
-  final Map<String, dynamic> vendorData;
-  final String? notes;
-  final VoidCallback onDelete;
-  final double scale;
-
-  const VendorGridItem({
-    super.key,
-    required this.vendorData,
-    this.notes,
-    required this.onDelete,
-    required this.scale,
-  });
-
-  Future<void> _launchWA(String? phone) async {
-    if (phone == null || phone.isEmpty) return;
-    String number = phone.replaceAll(RegExp(r'\D'), '');
-    if (number.startsWith('0')) number = '62${number.substring(1)}';
-    final Uri url = Uri.parse("https://wa.me/$number");
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      throw Exception('Could not launch $url');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x10000000),
-            spreadRadius: 0.3,
-            blurRadius: 5,
-            offset: Offset(1, 4),
-          ),
-        ],
-      ),
-      padding: EdgeInsets.all(16 * scale),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  vendorData['name'] ?? 'Unknown',
-                  style: TextStyle(
-                    fontSize: 16 * scale,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Container(
-                margin: EdgeInsets.symmetric(horizontal: 10 * scale),
-                padding: EdgeInsets.symmetric(
-                  horizontal: 8 * scale,
-                  vertical: 4 * scale,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xffE673B2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  vendorData['category'] ?? '-',
-                  style: TextStyle(fontSize: 12 * scale, color: Colors.white),
-                ),
-              ),
-
-              PopupMenuButton(
-                color: Colors.white,
-                icon: FaIcon(FontAwesomeIcons.ellipsis, size: 14 * scale),
-                itemBuilder:
-                    (ctx) => [
-                      PopupMenuItem(
-                        value: 'delete',
-                        onTap: onDelete,
-                        child: const Text(
-                          "Remove",
-                          style: TextStyle(color: Colors.black),
-                        ),
-                      ),
-                    ],
-              ),
-            ],
-          ),
-          SizedBox(height: 15 * scale),
-          _buildInfo("Contact", vendorData['contact_person'], scale),
-          _buildInfo("Phone", vendorData['phone'], scale),
-          _buildInfo("Email", vendorData['email'], scale),
-          if (notes != null && notes!.isNotEmpty)
-            _buildInfo("Note", notes, scale, isItalic: true),
-          const Spacer(),
-          Row(
-            children: [
-              GestureDetector(
-                onTap: () => _launchWA(vendorData['phone']),
-                child: FaIcon(
-                  FontAwesomeIcons.whatsapp,
-                  size: 24 * scale,
-                  color: const Color(0xFF25D366),
-                ),
-              ),
-              SizedBox(width: 20 * scale),
-              FaIcon(
-                FontAwesomeIcons.envelope,
-                size: 24 * scale,
-                color: Colors.blue,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfo(
-    String label,
-    String? value,
-    double scale, {
-    bool isItalic = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: RichText(
-        text: TextSpan(
-          style: GoogleFonts.montserrat(
-            fontSize: 14 * scale,
-            color: Colors.black,
-          ),
-          children: [
-            TextSpan(
-              text: "$label: ",
-              style: GoogleFonts.montserrat(fontWeight: FontWeight.w600),
-            ),
-            TextSpan(
-              text: value ?? '-',
-              style:
-                  isItalic
-                      ? GoogleFonts.montserrat(fontStyle: FontStyle.italic)
-                      : null,
+  Widget _buildVendorCard(
+    Map<String, dynamic> vendorData,
+    double scale,
+    bool isManager,
+  ) {
+    return GestureDetector(
+      onTap: () {
+        // TAMPILKAN DETAIL POPUP SAAT KARTU DI-KLIK
+        showDialog(
+          context: context,
+          builder: (context) => VendorDetailPopup(vendorData: vendorData),
+        );
+      },
+      child: Container(
+        padding: EdgeInsets.all(16 * scale),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xffE0E0E0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 100 * scale,
+              height: 100 * scale,
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(8),
+                image: const DecorationImage(
+                  image: AssetImage('images/vendor.png'),
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            SizedBox(width: 16 * scale),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          vendorData['name'] ?? 'Vendor',
+                          style: GoogleFonts.montserrat(
+                            fontSize: 16 * scale,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isManager)
+                        GestureDetector(
+                          onTap: () {
+                            showDialog(
+                              context: context,
+                              builder:
+                                  (ctx) => Dialog(
+                                    backgroundColor: Colors.transparent,
+                                    insetPadding: const EdgeInsets.symmetric(
+                                      horizontal: 40,
+                                      vertical: 24,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(24),
+                                      width: 400,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            "Remove Vendor?",
+                                            style: GoogleFonts.montserrat(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 16,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 20),
+                                          Text(
+                                            "Remove ${vendorData['name']} from this project?",
+                                            textAlign: TextAlign.center,
+                                          ),
+                                          const SizedBox(height: 30),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.end,
+                                            children: [
+                                              TextButton(
+                                                onPressed:
+                                                    () => Navigator.pop(ctx),
+                                                child: const Text("Cancel"),
+                                              ),
+                                              ElevatedButton(
+                                                onPressed: () {
+                                                  Navigator.pop(ctx);
+                                                  _removeVendor(
+                                                    vendorData['id'],
+                                                  );
+                                                },
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: const Color(
+                                                    0xffDE6060,
+                                                  ),
+                                                ),
+                                                child: const Text(
+                                                  "Remove",
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                            );
+                          },
+                          child: FaIcon(
+                            FontAwesomeIcons.trash,
+                            size: 14 * scale,
+                            color: Colors.grey[400],
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  SizedBox(height: 6 * scale),
+
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffE673B2).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      (vendorData['category'] ?? '-').toString().toUpperCase(),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 10 * scale,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xffE673B2),
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(height: 10 * scale),
+
+                  _buildInfo(
+                    FontAwesomeIcons.user,
+                    vendorData['contact_person'],
+                    scale,
+                  ),
+                  SizedBox(height: 4 * scale),
+                  _buildInfo(
+                    FontAwesomeIcons.envelope,
+                    vendorData['email'],
+                    scale,
+                  ),
+
+                  SizedBox(height: 8 * scale),
+
+                  Text(
+                    vendorData['notes'] ?? 'No notes.',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 11 * scale,
+                      color: Colors.grey,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+
+            // Email & WA
+            Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                GestureDetector(
+                  onTap: () => _launchWA(vendorData['phone']),
+                  child: FaIcon(
+                    FontAwesomeIcons.whatsapp,
+                    size: 20 * scale,
+                    color: const Color(0xFF25D366),
+                  ),
+                ),
+                SizedBox(height: 12 * scale),
+                GestureDetector(
+                  onTap: () => _launchEmail(vendorData['email']),
+                  child: FaIcon(
+                    FontAwesomeIcons.envelope,
+                    size: 20 * scale,
+                    color: const Color(0xffE673B2),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildInfo(IconData icon, String? value, double scale) {
+    return Row(
+      children: [
+        FaIcon(icon, size: 12 * scale, color: Colors.grey),
+        SizedBox(width: 6 * scale),
+        Expanded(
+          child: Text(
+            value ?? '-',
+            style: GoogleFonts.montserrat(
+              fontSize: 12 * scale,
+              color: Colors.black87,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }

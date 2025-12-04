@@ -45,6 +45,20 @@ class ProjectState extends State<Projectnavigator> {
     {'title': 'Guidebook', 'index': 4},
   ];
 
+  // --- GETTER: Filter Menu Berdasarkan Role ---
+  List<Map<String, dynamic>> get _visibleNavItems {
+    // Jika Role Manager, tampilkan semua
+    if (_userRole == 'MANAJEMEN_WO') {
+      return _navItems;
+    }
+    // Jika Role Client atau Tim Internal, sembunyikan Budget (2) & Guidebook (4)
+    else {
+      return _navItems.where((item) {
+        return item['index'] != 2 && item['index'] != 4;
+      }).toList();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -77,10 +91,14 @@ class ProjectState extends State<Projectnavigator> {
       case 1:
         return TaskTab(projectId: projectId);
       case 2:
+        // Pastikan user non-manager tidak bisa akses via kode direct
+        if (_userRole != 'MANAJEMEN_WO') return Container();
         return Budgetnavigator(projectId: projectId);
       case 3:
         return Vendornavigator(projectId: projectId);
       case 4:
+        // Pastikan user non-manager tidak bisa akses via kode direct
+        if (_userRole != 'MANAJEMEN_WO') return Container();
         return GuidebookPreview(
           projectId: projectId,
           onNavigate: widget.onNavigate,
@@ -327,6 +345,7 @@ class ProjectState extends State<Projectnavigator> {
                           children: [
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
+                              // UPDATE: Menggunakan _visibleNavItems
                               child: _buildNavbarRow(scaleFactor, isMobile),
                             ),
                             Divider(
@@ -362,10 +381,11 @@ class ProjectState extends State<Projectnavigator> {
   }
 
   Widget _buildNavbarRow(double scaleFactor, bool isMobile) {
+    // UPDATE: Iterasi pada _visibleNavItems (Menu yang difilter)
     return Row(
       mainAxisSize: MainAxisSize.min,
       children:
-          _navItems.map((item) {
+          _visibleNavItems.map((item) {
             bool isActive = project_index == item['index'];
             return GestureDetector(
               onTap: () {
@@ -667,7 +687,7 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
               ),
               SizedBox(height: 20),
 
-              // UPDATE: STATUS RADIO ROW
+              // Status Radio Row
               Row(
                 children: [
                   Expanded(
@@ -773,7 +793,7 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
       groupValue: _selectedStatus,
       activeColor: Color(0xffE673B2),
       contentPadding: EdgeInsets.zero,
-      dense: true, // Padatkan agar muat di row
+      dense: true,
       title: Text(
         label,
         style: GoogleFonts.montserrat(

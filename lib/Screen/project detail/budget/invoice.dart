@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -38,7 +39,6 @@ class _InvoicesState extends State<Invoices> {
   );
   final dateFormat = DateFormat('dd MMM yyyy');
 
-  // --- FUNGSI CRUD ---
   Future<void> _deleteInvoice(String id) async {
     try {
       await Supabase.instance.client.from('invoices').delete().eq('id', id);
@@ -67,17 +67,13 @@ class _InvoicesState extends State<Invoices> {
 
   Future<void> _generatePdf(Map<String, dynamic> invoiceData) async {
     try {
-      // 1. Ambil data project (Client Name & Owner ID)
       final projectRes =
           await Supabase.instance.client
               .from('projects')
-              .select(
-                'client_name, client_email, project_name, owner_id',
-              ) // Ambil owner_id juga
+              .select('client_name, client_email, project_name, owner_id')
               .eq('id', invoiceData['project_id'])
               .single();
 
-      // 2. Ambil Company Settings berdasarkan Owner ID project
       Map<String, dynamic> companySettings = {};
       if (projectRes['owner_id'] != null) {
         final settingsRes =
@@ -86,21 +82,17 @@ class _InvoicesState extends State<Invoices> {
                 .select()
                 .eq('owner_id', projectRes['owner_id'])
                 .maybeSingle();
-
         if (settingsRes != null) {
           companySettings = settingsRes;
         }
       }
 
-      // 3. Gabungkan semua data
       final Map<String, dynamic> fullData = {
         ...invoiceData,
         'projects': projectRes,
-        'company':
-            companySettings, // Data Company (Name, Logo, Bank, Footer) masuk sini
+        'company': companySettings,
       };
 
-      // 4. Panggil Generator
       await PdfInvoiceApi.generate(fullData);
     } catch (e) {
       debugPrint("PDF Error: $e");
@@ -128,36 +120,43 @@ class _InvoicesState extends State<Invoices> {
         }
 
         final rawList = snapshot.data!;
-
-        // Mapping Data ke Format Tabel
         final processedList =
             rawList.map((item) {
               String issue =
                   item['issue_date'] != null
                       ? dateFormat.format(DateTime.parse(item['issue_date']))
                       : '-';
-              String due =
-                  item['due_date'] != null
-                      ? dateFormat.format(DateTime.parse(item['due_date']))
-                      : '-';
+
+              // Parse JSON Item untuk Display
+              String displayItem = item['item_name'] ?? '-';
+              try {
+                final desc = item['item_description'];
+                if (desc != null && desc.toString().startsWith('[')) {
+                  List<dynamic> list = jsonDecode(desc);
+                  if (list.isNotEmpty) {
+                    if (list.length > 1) {
+                      displayItem =
+                          "${list[0]['name']} (+${list.length - 1} items)";
+                    } else {
+                      displayItem = list[0]['name'];
+                    }
+                  }
+                }
+              } catch (_) {}
 
               return {
                 'id': item['id'],
                 'invoice_number': item['invoice_number'] ?? '-',
-                'item_name':
-                    item['item_name'] ?? '-', // Tambahkan ini utk search
+                'item_name': displayItem,
                 'issue_date': issue,
-                'due_date': due,
                 'amount': currencyFormat.format(item['total_amount'] ?? 0),
                 'status': item['status'] ?? 'pending',
                 'full_data': item,
               };
             }).toList();
 
-        // 2. Filter & Search Logic
         final filteredList =
             processedList.where((item) {
-              // Search: Cek Invoice Number ATAU Item Name
               final searchLower = widget.searchQuery.toLowerCase();
               final matchSearch =
                   item['invoice_number'].toString().toLowerCase().contains(
@@ -167,14 +166,12 @@ class _InvoicesState extends State<Invoices> {
                     searchLower,
                   );
 
-              // Filter: Cek Status
               bool matchFilter = true;
               if (widget.filter != filterBudget.noFilter) {
                 final status = item['status'].toString().toLowerCase();
                 final filterStr = widget.filter.name.toLowerCase();
                 matchFilter = status == filterStr;
               }
-
               return matchSearch && matchFilter;
             }).toList();
 
@@ -193,10 +190,10 @@ class _InvoicesState extends State<Invoices> {
           width: double.infinity,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final availableWidth = constraints.maxWidth;
               final scaleFactor =
-                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
-
+                  isMobile
+                      ? 1.0
+                      : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
               return Container(
                 height: 900 * scaleFactor,
                 child: invoiceTable(scaleFactor, isMobile, filteredList),
@@ -214,7 +211,6 @@ class _InvoicesState extends State<Invoices> {
     List<Map<String, dynamic>> data,
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    final columnModel = getInvoiceColumnList(effectiveScale);
 
     final rowData = getInvoiceTableData(
       context: context,
@@ -224,18 +220,16 @@ class _InvoicesState extends State<Invoices> {
         showDialog(
           context: context,
           barrierDismissible: true,
-          builder: (context) {
-            return InvoiceDialog(
-              scaleFactor: scale,
-              isMobile: isMobile,
-              projectId: widget.projectId,
-              initialData: item['full_data'],
-            );
-          },
+          builder:
+              (context) => InvoiceDialog(
+                scaleFactor: scale,
+                isMobile: isMobile,
+                projectId: widget.projectId,
+                initialData: item['full_data'], // Edit Mode
+              ),
         );
       },
       onGeneratePdf: (item) => _generatePdf(item['full_data']),
-      // --- UPDATE: Menggunakan DeleteInvoiceDialog ---
       onDelete: (item) {
         showDialog(
           context: context,
@@ -250,6 +244,8 @@ class _InvoicesState extends State<Invoices> {
       },
       onStatusChange: (item, newStatus) => _updateStatus(item['id'], newStatus),
     );
+
+    final columnModel = getInvoiceColumnList(effectiveScale);
 
     return Container(
       width: double.infinity,
@@ -270,7 +266,7 @@ class _InvoicesState extends State<Invoices> {
   }
 }
 
-// --- DIALOG BARU: DELETE INVOICE (Style Consistent) ---
+// --- DELETE DIALOG ---
 class DeleteInvoiceDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
@@ -388,8 +384,7 @@ class DeleteInvoiceDialog extends StatelessWidget {
   }
 }
 
-// --- MODAL ADD INVOICE ---
-
+// --- MODAL 4 SECTIONS (ADD & EDIT SAMA PERSIS) ---
 class InvoiceDialog extends StatefulWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -409,28 +404,20 @@ class InvoiceDialog extends StatefulWidget {
 }
 
 class _InvoiceDialogState extends State<InvoiceDialog> {
-  late TextEditingController _invoiceNumber;
-  late TextEditingController _itemName;
-  late TextEditingController _itemDescription;
-  late TextEditingController _quantity;
-  late TextEditingController _price;
-  late TextEditingController _discount;
-  late TextEditingController _taxRate;
+  final _invoiceNumber = TextEditingController();
+  final _discount = TextEditingController(text: '0');
+  final _taxRate = TextEditingController(text: '0');
 
-  paymentStatus selectedPaymentStatus = paymentStatus.DP;
-  DateTime? _issueDate;
-  DateTime? _dueDate;
+  DateTime? _invoiceDate;
+  paymentStatus _selectedStatus = paymentStatus.DP;
   bool _isSaving = false;
+
+  // List Item Dinamis (Default 1 item kosong untuk Add New)
+  List<Map<String, dynamic>> _items = [];
 
   double _subtotalVal = 0;
   double _taxVal = 0;
   double _totalVal = 0;
-
-  final currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
 
   bool get isEditMode => widget.initialData != null;
 
@@ -439,96 +426,109 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
     super.initState();
     final data = widget.initialData;
 
-    _invoiceNumber = TextEditingController(
-      text: data != null ? (data['invoice_number'] ?? '') : '',
-    );
-    _itemName = TextEditingController(
-      text: data != null ? (data['item_name'] ?? '') : '',
-    );
-    _itemDescription = TextEditingController(
-      text: data != null ? (data['item_description'] ?? '') : '',
-    );
-    _quantity = TextEditingController(
-      text: data != null ? (data['quantity'] ?? 1).toString() : '1',
-    );
-    _price = TextEditingController(
-      text: data != null ? (data['price'] ?? 0).toString() : '0',
-    );
-    _discount = TextEditingController(
-      text: data != null ? (data['discount'] ?? 0).toString() : '0',
-    );
-    _taxRate = TextEditingController(
-      text: data != null ? (data['tax_rate'] ?? 0).toString() : '0',
-    );
-
     if (data != null) {
-      if (data['issue_date'] != null)
-        _issueDate = DateTime.parse(data['issue_date']);
-      if (data['due_date'] != null) _dueDate = DateTime.parse(data['due_date']);
+      // --- EDIT MODE ---
+      _invoiceNumber.text = data['invoice_number'] ?? '';
+      _discount.text = (data['discount'] ?? 0).toString();
+      _taxRate.text = (data['tax_rate'] ?? 0).toString();
+
+      if (data['issue_date'] != null) {
+        _invoiceDate = DateTime.parse(data['issue_date']);
+      }
 
       String st = (data['status'] ?? 'pending').toString().toLowerCase();
       if (st == 'paid')
-        selectedPaymentStatus = paymentStatus.paid;
+        _selectedStatus = paymentStatus.paid;
       else if (st == 'pending')
-        selectedPaymentStatus = paymentStatus.pending;
+        _selectedStatus = paymentStatus.pending;
       else
-        selectedPaymentStatus = paymentStatus.DP;
+        _selectedStatus = paymentStatus.DP;
 
-      _calculate();
+      // Parse Items from JSON
+      try {
+        final desc = data['item_description'];
+        if (desc != null && desc.toString().startsWith('[')) {
+          List<dynamic> jsonList = jsonDecode(desc);
+          _items = jsonList.map((e) => Map<String, dynamic>.from(e)).toList();
+        } else {
+          // Fallback Old Format
+          _items.add({
+            'name': data['item_name'] ?? '',
+            'desc': data['item_description'] ?? '',
+            'qty': (data['quantity'] ?? 1).toString(),
+            'price': (data['price'] ?? 0).toString(),
+          });
+        }
+      } catch (e) {
+        _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
+      }
+    } else {
+      // --- ADD NEW MODE ---
+      // Inisialisasi dengan 1 item kosong
+      _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
+      _invoiceDate = DateTime.now(); // Default hari ini
     }
 
-    _quantity.addListener(_calculate);
-    _price.addListener(_calculate);
+    _calculate();
     _discount.addListener(_calculate);
     _taxRate.addListener(_calculate);
   }
 
   void _calculate() {
-    double qty = double.tryParse(_quantity.text) ?? 0;
-    double price =
-        double.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    double disc = double.tryParse(_discount.text) ?? 0;
-    double taxRate = double.tryParse(_taxRate.text) ?? 0;
+    double tempSubtotal = 0;
+    for (var item in _items) {
+      double q = double.tryParse(item['qty'].toString()) ?? 0;
+      double p =
+          double.tryParse(
+            item['price'].toString().replaceAll(RegExp(r'[^0-9]'), ''),
+          ) ??
+          0;
+      tempSubtotal += (q * p);
+    }
 
-    double sub = qty * price;
-    double discAmount = sub * (disc / 100);
-    double taxable = sub - discAmount;
-    double taxAmount = taxable * (taxRate / 100);
+    double disc = double.tryParse(_discount.text) ?? 0;
+    double tax = double.tryParse(_taxRate.text) ?? 0;
+    double discAmount = tempSubtotal * (disc / 100);
+    double taxable = tempSubtotal - discAmount;
+    double taxAmount = taxable * (tax / 100);
     double total = taxable + taxAmount;
 
     setState(() {
-      _subtotalVal = sub;
+      _subtotalVal = tempSubtotal;
       _taxVal = taxAmount;
       _totalVal = total;
     });
   }
 
-  @override
-  void dispose() {
-    _invoiceNumber.dispose();
-    _itemName.dispose();
-    _itemDescription.dispose();
-    _quantity.dispose();
-    _price.dispose();
-    _discount.dispose();
-    _taxRate.dispose();
-    super.dispose();
+  void _addItem() {
+    setState(() {
+      _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
+    });
+  }
+
+  void _removeItem(int index) {
+    setState(() {
+      _items.removeAt(index);
+      _calculate();
+    });
   }
 
   Future<void> _saveInvoice() async {
     setState(() => _isSaving = true);
     try {
+      String mainItemName = _items.isNotEmpty ? _items[0]['name'] : 'Invoice';
+      if (_items.length > 1) mainItemName += " (+${_items.length - 1} others)";
+
       final dataToSave = {
         'project_id': widget.projectId,
         'invoice_number': _invoiceNumber.text,
-        'issue_date': _issueDate?.toIso8601String(),
-        'due_date': _dueDate?.toIso8601String(),
-        'status': getStatusText(selectedPaymentStatus).toLowerCase(),
-        'item_name': _itemName.text,
-        'item_description': _itemDescription.text,
-        'quantity': int.tryParse(_quantity.text) ?? 1,
-        'price':
-            double.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+        'issue_date': _invoiceDate?.toIso8601String(),
+        'due_date': _invoiceDate?.toIso8601String(),
+        'status': _selectedStatus.name.toLowerCase(),
+        'item_name': mainItemName,
+        'item_description': jsonEncode(_items), // Save Multi-items as JSON
+        'quantity': 1,
+        'price': _subtotalVal,
         'subtotal': _subtotalVal,
         'discount': double.tryParse(_discount.text) ?? 0,
         'tax_rate': double.tryParse(_taxRate.text) ?? 0,
@@ -565,71 +565,48 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   @override
   Widget build(BuildContext context) {
     final effectiveScale = widget.isMobile ? 1.0 : widget.scaleFactor;
-    final isMobile = widget.isMobile;
 
     return Dialog(
       insetPadding:
-          isMobile
+          widget.isMobile
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       backgroundColor: Colors.transparent,
       child: Container(
         padding: EdgeInsets.all(20 * effectiveScale),
-        width: isMobile ? double.infinity : 600 * widget.scaleFactor,
+        width: widget.isMobile ? double.infinity : 700 * widget.scaleFactor,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius:
-              isMobile ? BorderRadius.zero : BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: SingleChildScrollView(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Text(
                   isEditMode ? 'Edit Invoice' : 'Create New Invoice',
-                  style: TextStyle(
+                  style: GoogleFonts.montserrat(
                     fontSize: 16 * effectiveScale,
-                    color: Colors.black,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               SizedBox(height: 30),
 
-              Text(
-                'INVOICE NUMBER',
-                style: TextStyle(fontSize: 14 * effectiveScale),
-              ),
-              SizedBox(height: 5),
-              TextFormField(
-                controller: _invoiceNumber,
-                decoration: _inputDeco('Enter invoice number', effectiveScale),
-              ),
-              SizedBox(height: 20),
-
+              // SECTION 1: Invoice Info
+              _buildSectionTitle("1. Invoice Information", effectiveScale),
+              SizedBox(height: 10),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'ISSUE DATE',
-                          style: TextStyle(fontSize: 14 * effectiveScale),
-                        ),
-                        SizedBox(height: 5),
-                        DateTimeFormField(
-                          initialValue: _issueDate,
-                          decoration: _inputDeco(
-                            '',
-                            effectiveScale,
-                            icon: Icons.calendar_today,
-                          ),
-                          mode: DateTimeFieldPickerMode.date,
-                          onChanged: (dt) => _issueDate = dt,
+                        _buildLabel('INVOICE NUMBER', effectiveScale),
+                        TextFormField(
+                          controller: _invoiceNumber,
+                          decoration: _inputDeco('INV-001', effectiveScale),
                         ),
                       ],
                     ),
@@ -639,20 +616,16 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'DUE DATE',
-                          style: TextStyle(fontSize: 14 * effectiveScale),
-                        ),
-                        SizedBox(height: 5),
+                        _buildLabel('DATE', effectiveScale),
                         DateTimeFormField(
-                          initialValue: _dueDate,
+                          initialValue: _invoiceDate,
                           decoration: _inputDeco(
                             '',
                             effectiveScale,
                             icon: Icons.calendar_today,
                           ),
                           mode: DateTimeFieldPickerMode.date,
-                          onChanged: (dt) => _dueDate = dt,
+                          onChanged: (dt) => _invoiceDate = dt,
                         ),
                       ],
                     ),
@@ -661,47 +634,121 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              Text(
-                'ITEM NAME',
-                style: TextStyle(fontSize: 14 * effectiveScale),
+              // SECTION 2: Items (Multi-row)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildSectionTitle("2. Items", effectiveScale),
+                  TextButton.icon(
+                    onPressed: _addItem,
+                    icon: Icon(
+                      Icons.add,
+                      size: 14 * effectiveScale,
+                      color: Color(0xffE673B2),
+                    ),
+                    label: Text(
+                      "Add Item",
+                      style: TextStyle(
+                        color: Color(0xffE673B2),
+                        fontSize: 12 * effectiveScale,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              SizedBox(height: 5),
-              TextFormField(
-                controller: _itemName,
-                decoration: _inputDeco('e.g., Wedding Package', effectiveScale),
-              ),
+              SizedBox(height: 10),
+              ..._items.asMap().entries.map((entry) {
+                int idx = entry.key;
+                Map<String, dynamic> item = entry.value;
+                return Container(
+                  margin: EdgeInsets.only(bottom: 10),
+                  padding: EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    border: Border.all(color: Colors.grey[300]!),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              initialValue: item['name'],
+                              onChanged: (v) => item['name'] = v,
+                              decoration: _inputDeco(
+                                'Item Name',
+                                effectiveScale,
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            flex: 1,
+                            child: TextFormField(
+                              initialValue: item['qty'],
+                              onChanged: (v) {
+                                item['qty'] = v;
+                                _calculate();
+                              },
+                              keyboardType: TextInputType.number,
+                              decoration: _inputDeco('Qty', effectiveScale),
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              initialValue: item['price'],
+                              onChanged: (v) {
+                                item['price'] = v;
+                                _calculate();
+                              },
+                              keyboardType: TextInputType.number,
+                              decoration: _inputDeco('Price', effectiveScale),
+                            ),
+                          ),
+                          if (_items.length > 1)
+                            IconButton(
+                              icon: Icon(
+                                Icons.delete,
+                                color: Colors.red,
+                                size: 20 * effectiveScale,
+                              ),
+                              onPressed: () => _removeItem(idx),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: 5),
+                      TextFormField(
+                        initialValue: item['desc'],
+                        onChanged: (v) => item['desc'] = v,
+                        decoration: _inputDeco(
+                          'Description (Optional)',
+                          effectiveScale,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
               SizedBox(height: 20),
 
-              Text(
-                'ITEM DESCRIPTION',
-                style: TextStyle(fontSize: 14 * effectiveScale),
-              ),
-              SizedBox(height: 5),
-              TextFormField(
-                controller: _itemDescription,
-                maxLines: 3,
-                decoration: _inputDeco(
-                  'Enter item description',
-                  effectiveScale,
-                ),
-              ),
-              SizedBox(height: 20),
-
+              // SECTION 3: Summary
+              _buildSectionTitle("3. Summary", effectiveScale),
+              SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'QUANTITY',
-                          style: TextStyle(fontSize: 14 * effectiveScale),
-                        ),
-                        SizedBox(height: 5),
+                        _buildLabel('DISCOUNT (%)', effectiveScale),
                         TextFormField(
-                          controller: _quantity,
+                          controller: _discount,
                           keyboardType: TextInputType.number,
-                          decoration: _inputDeco('1', effectiveScale),
+                          decoration: _inputDeco('0', effectiveScale),
                         ),
                       ],
                     ),
@@ -711,13 +758,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'PRICE',
-                          style: TextStyle(fontSize: 14 * effectiveScale),
-                        ),
-                        SizedBox(height: 5),
+                        _buildLabel('TAX RATE (%)', effectiveScale),
                         TextFormField(
-                          controller: _price,
+                          controller: _taxRate,
                           keyboardType: TextInputType.number,
                           decoration: _inputDeco('0', effectiveScale),
                         ),
@@ -726,148 +769,77 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                   ),
                 ],
               ),
-              SizedBox(height: 20),
-
-              Text('SUBTOTAL', style: TextStyle(fontSize: 14 * effectiveScale)),
-              SizedBox(height: 5),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  currencyFormat.format(_subtotalVal),
-                  style: TextStyle(fontSize: 14 * effectiveScale),
-                ),
-              ),
-              SizedBox(height: 20),
-
-              Text(
-                'DISCOUNT (%)',
-                style: TextStyle(fontSize: 14 * effectiveScale),
-              ),
-              SizedBox(height: 5),
-              TextFormField(
-                controller: _discount,
-                keyboardType: TextInputType.number,
-                decoration: _inputDeco(
-                  '0',
-                  effectiveScale,
-                  icon: FontAwesomeIcons.percent,
-                ),
-              ),
-
-              SizedBox(height: 30),
-              Center(
-                child: Text(
-                  'Payment Details',
-                  style: TextStyle(
-                    fontSize: 14 * effectiveScale,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              SizedBox(height: 20),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TAX RATE (%)',
-                          style: TextStyle(fontSize: 14 * effectiveScale),
-                        ),
-                        SizedBox(height: 5),
-                        TextFormField(
-                          controller: _taxRate,
-                          keyboardType: TextInputType.number,
-                          decoration: _inputDeco(
-                            '0',
-                            effectiveScale,
-                            icon: FontAwesomeIcons.percent,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'STATUS',
-                          style: TextStyle(fontSize: 14 * effectiveScale),
-                        ),
-                        SizedBox(height: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xffEFE8F3),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<paymentStatus>(
-                              value: selectedPaymentStatus,
-                              isExpanded: true,
-                              items:
-                                  paymentStatus.values
-                                      .map(
-                                        (s) => DropdownMenuItem(
-                                          value: s,
-                                          child: Text(getStatusText(s)),
-                                        ),
-                                      )
-                                      .toList(),
-                              onChanged:
-                                  (v) => setState(
-                                    () => selectedPaymentStatus = v!,
-                                  ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: 20),
-
+              SizedBox(height: 15),
               Container(
                 padding: EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: const Color(0xffE673B2).withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
                   children: [
-                    Text(
-                      'FINAL TOTAL',
-                      style: TextStyle(
-                        fontSize: 16 * effectiveScale,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xffE673B2),
-                      ),
-                    ),
-                    Text(
-                      currencyFormat.format(_totalVal),
-                      style: TextStyle(
-                        fontSize: 18 * effectiveScale,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xffE673B2),
-                      ),
+                    _summaryRow("Subtotal", _subtotalVal, effectiveScale),
+                    _summaryRow("Tax", _taxVal, effectiveScale),
+                    Divider(),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'TOTAL',
+                          style: GoogleFonts.montserrat(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16 * effectiveScale,
+                            color: Color(0xffE673B2),
+                          ),
+                        ),
+                        Text(
+                          NumberFormat.currency(
+                            locale: 'id_ID',
+                            symbol: 'Rp ',
+                            decimalDigits: 0,
+                          ).format(_totalVal),
+                          style: GoogleFonts.montserrat(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16 * effectiveScale,
+                            color: Color(0xffE673B2),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
+              SizedBox(height: 20),
+
+              // SECTION 4: Payment Details
+              _buildSectionTitle("4. Payment Details", effectiveScale),
+              SizedBox(height: 10),
+              _buildLabel('STATUS', effectiveScale),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xffEFE8F3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<paymentStatus>(
+                    value: _selectedStatus,
+                    isExpanded: true,
+                    items:
+                        paymentStatus.values
+                            .map(
+                              (s) => DropdownMenuItem(
+                                value: s,
+                                child: Text(s.name.toUpperCase()),
+                              ),
+                            )
+                            .toList(),
+                    onChanged: (v) => setState(() => _selectedStatus = v!),
+                  ),
+                ),
+              ),
 
               SizedBox(height: 30),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -875,11 +847,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xffD5D4DF),
-                      foregroundColor: const Color(0xff5E5757),
-                      elevation: 0,
                       padding: EdgeInsets.symmetric(
-                        horizontal: isMobile ? 12 : 24,
-                        vertical: isMobile ? 12 : 20 * effectiveScale,
+                        horizontal: 24,
+                        vertical: 20,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(5),
@@ -887,9 +857,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                     ),
                     child: Text(
                       'CANCEL',
-                      style: TextStyle(
+                      style: GoogleFonts.montserrat(
                         fontWeight: FontWeight.bold,
-                        fontSize: 12 * effectiveScale,
+                        color: Color(0xff5E5757),
                       ),
                     ),
                   ),
@@ -898,11 +868,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                     onPressed: _isSaving ? null : _saveInvoice,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xffE673B2),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
                       padding: EdgeInsets.symmetric(
-                        horizontal: isMobile ? 12 : 24,
-                        vertical: isMobile ? 12 : 20 * effectiveScale,
+                        horizontal: 24,
+                        vertical: 20,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(5),
@@ -911,8 +879,8 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                     child:
                         _isSaving
                             ? SizedBox(
-                              width: 20,
-                              height: 20,
+                              width: 16,
+                              height: 16,
                               child: CircularProgressIndicator(
                                 color: Colors.white,
                                 strokeWidth: 2,
@@ -920,9 +888,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                             )
                             : Text(
                               'SAVE',
-                              style: TextStyle(
+                              style: GoogleFonts.montserrat(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 12 * effectiveScale,
+                                color: Colors.white,
                               ),
                             ),
                   ),
@@ -935,16 +903,64 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
     );
   }
 
+  Widget _buildSectionTitle(String title, double scale) {
+    return Text(
+      title,
+      style: GoogleFonts.montserrat(
+        fontSize: 14 * scale,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey[700],
+      ),
+    );
+  }
+
+  Widget _summaryRow(String label, double val, double scale) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: GoogleFonts.montserrat(fontSize: 12 * scale)),
+          Text(
+            NumberFormat.currency(
+              locale: 'id_ID',
+              symbol: 'Rp ',
+              decimalDigits: 0,
+            ).format(val),
+            style: GoogleFonts.montserrat(
+              fontSize: 12 * scale,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLabel(String text, double scale) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12 * scale,
+          fontWeight: FontWeight.w600,
+          color: Colors.black,
+        ),
+      ),
+    );
+  }
+
   InputDecoration _inputDeco(String hint, double scale, {IconData? icon}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-        fontSize: 14 * scale,
+        fontSize: 12 * scale,
         color: const Color(0xffCBC5CF),
       ),
       filled: true,
       fillColor: const Color(0xffEFE8F3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide.none,
@@ -954,16 +970,5 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ? Icon(icon, size: 16 * scale, color: const Color(0xffE673B2))
               : null,
     );
-  }
-
-  String getStatusText(paymentStatus option) {
-    switch (option) {
-      case paymentStatus.DP:
-        return 'DP';
-      case paymentStatus.paid:
-        return 'Paid';
-      case paymentStatus.pending:
-        return 'Pending';
-    }
   }
 }

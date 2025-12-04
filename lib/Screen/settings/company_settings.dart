@@ -84,7 +84,14 @@ class _CompanySettingsState extends State<CompanySettings> {
       // 1. Jika ada gambar baru, Upload ke Storage
       if (_pickedImage != null) {
         final bytes = await _pickedImage!.readAsBytes();
-        final fileExt = _pickedImage!.path.split('.').last;
+
+        // PERBAIKAN 1: Gunakan .name untuk ambil ekstensi, atau hardcode 'jpg'
+        // Cara A (Ambil dari nama file asli):
+        final fileExt = _pickedImage!.name.split('.').last;
+
+        // Cara B (Lebih aman jika Anda memaksa convert ke jpeg):
+        // final fileExt = 'jpg';
+
         final fileName =
             '${user.id}/logo_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
 
@@ -94,7 +101,8 @@ class _CompanySettingsState extends State<CompanySettings> {
               fileName,
               bytes,
               fileOptions: const FileOptions(
-                contentType: 'image/jpeg',
+                contentType:
+                    'image/jpeg', // Pastikan ini sesuai dengan file aslinya
                 upsert: true,
               ),
             );

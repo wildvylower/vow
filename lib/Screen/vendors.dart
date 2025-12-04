@@ -2,14 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:google_fonts/google_fonts.dart';
-
-// Widget imports
+import 'package:url_launcher/url_launcher.dart';
 import 'package:vow_web/widgets/header.dart';
-import 'package:vow_web/main.dart';
 import 'package:vow_web/widgets/addButton.dart';
-import 'package:vow_web/models/vendorTable.dart';
+import 'package:vow_web/widgets/vendorPopUp.dart'; // Import Pop Up
 
 class VendorsScreen extends StatefulWidget {
   const VendorsScreen({super.key});
@@ -28,15 +25,19 @@ class _VendorsScreenState extends State<VendorsScreen> {
 
   String _searchQuery = "";
   final TextEditingController _searchController = TextEditingController();
-
-  // State Role
-  String _userRole = 'MANAJEMEN_WO'; // Default
+  String _userRole = 'TIM_INTERNAL_WO';
 
   @override
   void initState() {
     super.initState();
-    _fetchUserRole(); // Ambil role dulu
+    _fetchUserRole();
     _fetchVendors();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _fetchUserRole() async {
@@ -50,23 +51,30 @@ class _VendorsScreenState extends State<VendorsScreen> {
               .maybeSingle();
       if (mounted && data != null) {
         setState(() {
-          _userRole = data['role'] ?? 'MANAJEMEN_WO';
+          _userRole = data['role'] ?? 'TIM_INTERNAL_WO';
         });
       }
     }
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
   Future<void> _fetchVendors() async {
     try {
       setState(() => _isLoading = true);
-      final managerId = await getActiveManagerId();
-      if (managerId.isEmpty) {
+      final user = _supabase.auth.currentUser;
+      if (user == null) return;
+
+      final profile =
+          await _supabase
+              .from('profiles')
+              .select('id, role, manager_id')
+              .eq('id', user.id)
+              .single();
+      final managerId =
+          profile['role'] == 'MANAJEMEN_WO'
+              ? profile['id']
+              : profile['manager_id'];
+
+      if (managerId == null) {
         setState(() => _isLoading = false);
         return;
       }
@@ -108,26 +116,83 @@ class _VendorsScreenState extends State<VendorsScreen> {
     });
   }
 
-  Future<void> _deleteVendor(String id) async {
+  Future<void> _deleteVendor(String id, String name) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder:
-          (context) => AlertDialog(
-            title: const Text("Delete Vendor"),
-            content: const Text("Are you sure? This action cannot be undone."),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Cancel"),
+          (context) => Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 40,
+              vertical: 24,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              width: 400,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text(
-                  "Delete",
-                  style: TextStyle(color: Colors.red),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "Delete Vendor?",
+                    style: GoogleFonts.montserrat(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    "Are you sure you want to delete '$name'?",
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.montserrat(fontSize: 14),
+                  ),
+                  const SizedBox(height: 30),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xffD5D4DF),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                        child: Text(
+                          "CANCEL",
+                          style: GoogleFonts.montserrat(
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xff5E5757),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xffDE6060),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                        child: Text(
+                          "DELETE",
+                          style: GoogleFonts.montserrat(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
     );
 
@@ -135,17 +200,15 @@ class _VendorsScreenState extends State<VendorsScreen> {
       try {
         await _supabase.from('vendors').delete().eq('id', id);
         _fetchVendors();
-        if (mounted) {
+        if (mounted)
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text("Vendor deleted")));
-        }
       } catch (e) {
-        if (mounted) {
+        if (mounted)
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(SnackBar(content: Text("Error: $e")));
-        }
       }
     }
   }
@@ -155,17 +218,28 @@ class _VendorsScreenState extends State<VendorsScreen> {
       context: context,
       builder: (context) => VendorFormDialog(vendor: vendor),
     );
+    if (result == true) _fetchVendors();
+  }
 
-    if (result == true) {
-      _fetchVendors();
-    }
+  Future<void> _launchEmail(String? email) async {
+    if (email == null || email.isEmpty) return;
+    final Uri uri = Uri(scheme: 'mailto', path: email);
+    if (await canLaunchUrl(uri)) await launchUrl(uri);
+  }
+
+  Future<void> _launchWA(String? phone) async {
+    if (phone == null || phone.isEmpty) return;
+    String number = phone.replaceAll(RegExp(r'\D'), '');
+    final url = Uri.parse("https://wa.me/$number");
+    if (await canLaunchUrl(url))
+      await launchUrl(url, mode: LaunchMode.externalApplication);
   }
 
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    // Cek Permission
-    final bool canEdit = _userRole != 'TIM_INTERNAL_WO';
+    final horizontalPadding = isMobile ? 20.0 : 90.0;
+    final bool canManage = _userRole == 'MANAJEMEN_WO';
 
     return Scaffold(
       key: _scaffoldKey,
@@ -175,25 +249,22 @@ class _VendorsScreenState extends State<VendorsScreen> {
           width: double.infinity,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final availableWidth = constraints.maxWidth;
               final scaleFactor =
-                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
-              final horizontalPadding =
-                  isMobile ? 20.0 : (availableWidth < 800 ? 70.0 : 90.0);
+                  isMobile
+                      ? 1.0
+                      : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Header(scaffoldKey: _scaffoldKey),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
-
-                  // Title
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: horizontalPadding,
                     ),
                     child: Text(
-                      "Vendors",
+                      "Global Vendors",
                       style: TextStyle(
                         fontSize: isMobile ? 28 : 28 * scaleFactor,
                         fontWeight: FontWeight.bold,
@@ -202,8 +273,6 @@ class _VendorsScreenState extends State<VendorsScreen> {
                     ),
                   ),
                   SizedBox(height: isMobile ? 20 : 20 * scaleFactor),
-
-                  // Search & Add Button
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: horizontalPadding,
@@ -246,16 +315,22 @@ class _VendorsScreenState extends State<VendorsScreen> {
                             ),
                           ),
                         ),
-                        // Tampilkan tombol Add hanya jika BUKAN Tim Internal
-                        if (canEdit) ...[
+                        if (canManage) ...[
                           const SizedBox(width: 16),
-                          addVendor(scaleFactor, isMobile),
+                          CustomButton(
+                            label: 'Add Vendor',
+                            icon: FontAwesomeIcons.plus,
+                            onPressed: () async {
+                              _openVendorDialog();
+                            },
+                            scale: scaleFactor,
+                            isMobile: isMobile,
+                          ),
                         ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
-
                   Expanded(
                     child:
                         _isLoading
@@ -264,11 +339,10 @@ class _VendorsScreenState extends State<VendorsScreen> {
                               padding: EdgeInsets.symmetric(
                                 horizontal: horizontalPadding,
                               ),
-                              // Pass permission flag ke table builder
-                              child: vendorTable(
+                              child: _buildVendorGrid(
                                 scaleFactor,
                                 isMobile,
-                                canEdit,
+                                canManage,
                               ),
                             ),
                   ),
@@ -282,62 +356,208 @@ class _VendorsScreenState extends State<VendorsScreen> {
     );
   }
 
-  Widget vendorTable(double scale, bool isMobile, bool canEdit) {
-    final columnModel = getVendorColumnList(scale);
-    final rowData = getVendorTableData(
-      context: context,
-      effectiveScale: scale,
-      vendorData: _filteredVendors,
-      // Jika tidak punya akses edit, kirim null agar tombol hilang
-      onEdit:
-          canEdit
-              ? (item) {
-                _openVendorDialog(vendor: item);
-              }
-              : null,
-      onDelete:
-          canEdit
-              ? (item) {
-                _deleteVendor(item['id']);
-              }
-              : null,
-    );
+  Widget _buildVendorGrid(double scale, bool isMobile, bool canManage) {
+    if (_filteredVendors.isEmpty) {
+      return const Center(child: Text("No vendors found."));
+    }
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xffA0A0A0), width: 1),
-        borderRadius: BorderRadius.circular(8),
-        color: Colors.white,
+    return GridView.builder(
+      padding: const EdgeInsets.only(bottom: 20),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: isMobile ? 500 : 450 * scale,
+        mainAxisExtent: 180 * scale,
+        crossAxisSpacing: 15 * scale,
+        mainAxisSpacing: 15 * scale,
       ),
-      clipBehavior: Clip.hardEdge,
-      child: FlutterDataTable(
-        columnModel: columnModel,
-        headerHeight: 50,
-        tableDecoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
-        rowsData: rowData,
-        colors: RowColor(color1: Colors.white, color2: Colors.white),
+      itemCount: _filteredVendors.length,
+      itemBuilder: (context, index) {
+        return _buildVendorCard(_filteredVendors[index], scale, canManage);
+      },
+    );
+  }
+
+  Widget _buildVendorCard(
+    Map<String, dynamic> vendor,
+    double scale,
+    bool canManage,
+  ) {
+    return GestureDetector(
+      onTap: () {
+        showDialog(
+          context: context,
+          builder: (context) => VendorDetailPopup(vendorData: vendor),
+        );
+      },
+      child: Container(
+        padding: EdgeInsets.all(16 * scale),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xffE0E0E0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 100 * scale,
+              height: 100 * scale,
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(8),
+                image: const DecorationImage(
+                  image: AssetImage('images/vendor.png'),
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            SizedBox(width: 16 * scale),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          vendor['name'] ?? 'Vendor',
+                          style: GoogleFonts.montserrat(
+                            fontSize: 16 * scale,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (canManage)
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: () => _openVendorDialog(vendor: vendor),
+                              child: FaIcon(
+                                FontAwesomeIcons.pen,
+                                size: 14 * scale,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            SizedBox(width: 10 * scale),
+                            GestureDetector(
+                              onTap:
+                                  () => _deleteVendor(
+                                    vendor['id'],
+                                    vendor['name'] ?? 'Vendor',
+                                  ),
+                              child: FaIcon(
+                                FontAwesomeIcons.trash,
+                                size: 14 * scale,
+                                color: Colors.redAccent.withOpacity(0.7),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: 6 * scale),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffE673B2).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      (vendor['category'] ?? '-').toString().toUpperCase(),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 10 * scale,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xffE673B2),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 10 * scale),
+                  _buildInfo(
+                    FontAwesomeIcons.user,
+                    vendor['contact_person'],
+                    scale,
+                  ),
+                  SizedBox(height: 4 * scale),
+                  _buildInfo(FontAwesomeIcons.envelope, vendor['email'], scale),
+                  SizedBox(height: 8 * scale),
+                  Text(
+                    vendor['notes'] ?? 'No notes.',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 11 * scale,
+                      color: Colors.grey,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                GestureDetector(
+                  onTap: () => _launchWA(vendor['phone']),
+                  child: FaIcon(
+                    FontAwesomeIcons.whatsapp,
+                    size: 20 * scale,
+                    color: const Color(0xFF25D366),
+                  ),
+                ),
+                SizedBox(height: 12 * scale),
+                GestureDetector(
+                  onTap: () => _launchEmail(vendor['email']),
+                  child: FaIcon(
+                    FontAwesomeIcons.envelope,
+                    size: 20 * scale,
+                    color: const Color(0xffE673B2),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget addVendor(double scale, bool isMobile) {
-    return CustomButton(
-      label: 'Add Vendor',
-      icon: FontAwesomeIcons.plus,
-      onPressed: () async {
-        _openVendorDialog();
-      },
-      scale: scale,
-      isMobile: isMobile,
+  Widget _buildInfo(IconData icon, String? value, double scale) {
+    return Row(
+      children: [
+        FaIcon(icon, size: 12 * scale, color: Colors.grey),
+        SizedBox(width: 6 * scale),
+        Expanded(
+          child: Text(
+            value ?? '-',
+            style: GoogleFonts.montserrat(
+              fontSize: 12 * scale,
+              color: Colors.black87,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
     );
   }
 }
 
-// --- FORM DIALOG (Tetap sama) ---
+// --- FORM DIALOG ---
 class VendorFormDialog extends StatefulWidget {
   final Map<String, dynamic>? vendor;
-
   const VendorFormDialog({super.key, this.vendor});
 
   @override
@@ -357,7 +577,6 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   List<String> _categoryOptions = [];
   String? _selectedCategory;
   bool _loadingCategories = true;
-
   bool isSubmitting = false;
   bool get isEditing => widget.vendor != null;
 
@@ -365,7 +584,6 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   void initState() {
     super.initState();
     _fetchCategories();
-
     nameController = TextEditingController(text: widget.vendor?['name']);
     cpController = TextEditingController(
       text: widget.vendor?['contact_person'],
@@ -374,7 +592,6 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
     emailController = TextEditingController(text: widget.vendor?['email']);
     addressController = TextEditingController(text: widget.vendor?['address']);
     notesController = TextEditingController(text: widget.vendor?['notes']);
-
     if (widget.vendor != null) {
       _selectedCategory = widget.vendor!['category'];
     }
@@ -411,63 +628,49 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         'EFFECT',
         'PHOTOBOOTH',
       ];
-
       final response = await _supabase.from('vendors').select('category');
-
       if (mounted) {
+        final Set<String> uniqueCats = {};
+        uniqueCats.addAll(presetCategories);
+        for (var item in response) {
+          if (item['category'] != null)
+            uniqueCats.add(item['category'] as String);
+        }
         setState(() {
-          final Set<String> uniqueCats = {};
-          uniqueCats.addAll(presetCategories);
-          for (var item in response) {
-            if (item['category'] != null) {
-              uniqueCats.add(item['category'] as String);
-            }
-          }
           _categoryOptions = uniqueCats.toList()..sort();
           _loadingCategories = false;
         });
       }
     } catch (e) {
-      debugPrint('Error fetching categories: $e');
-      if (mounted) {
-        setState(() {
-          _categoryOptions = [
-            'VENUE',
-            'MC',
-            'MUSIC & ENTERTAINMENT',
-            'MUA',
-            'ATTIRE',
-            'DECORATION',
-            'PHOTO - VIDEO',
-            'SOUNDSYSTEM - LIGHTNING',
-            'EQUIPMENT',
-            'CATERING',
-            'WEDDING ORGANIZER',
-            'WEDDING CAR',
-            'SOUVENIR',
-            'KAMAR HOTEL',
-            'EFFECT',
-            'PHOTOBOOTH',
-          ]..sort();
-          _loadingCategories = false;
-        });
-      }
+      setState(() {
+        _categoryOptions = ['VENUE', 'CATERING', 'OTHER'];
+        _loadingCategories = false;
+      });
     }
   }
 
   Future<void> _saveVendor() async {
     if (nameController.text.isEmpty) return;
-
     if (_selectedCategory == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text("Please select a category")));
       return;
     }
-
     setState(() => isSubmitting = true);
     try {
-      final managerId = await getActiveManagerId();
+      final user = _supabase.auth.currentUser;
+      String managerId = '';
+      if (user != null) {
+        final data =
+            await _supabase
+                .from('profiles')
+                .select('id, role, manager_id')
+                .eq('id', user.id)
+                .single();
+        managerId =
+            data['role'] == 'MANAJEMEN_WO' ? data['id'] : data['manager_id'];
+      }
 
       final dataToSave = {
         'name': nameController.text,
@@ -498,12 +701,10 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      debugPrint("Error saving vendor: $e");
-      if (mounted) {
+      if (mounted)
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $e")));
-      }
     } finally {
       if (mounted) setState(() => isSubmitting = false);
     }
@@ -512,214 +713,201 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final scale =
+        isMobile
+            ? 1.0
+            : (MediaQuery.of(context).size.width / 1200).clamp(0.75, 1.0);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = MediaQuery.of(context).size.width;
-        final scale = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
-
-        return Dialog(
-          insetPadding:
-              isMobile
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: Container(
-            padding: EdgeInsets.all(20 * scale),
-            width: isMobile ? double.infinity : 600 * scale,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-            ),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child:
-                          isEditing
-                              ? _labelText('Edit Vendor', scale)
-                              : _labelText('Add New Vendor', scale),
-                    ),
-                    const SizedBox(height: 30),
-                    _labelText('VENDOR NAME', scale),
-                    const SizedBox(height: 5),
-                    _inputText(nameController, 'Input Vendor Name', scale),
-                    const SizedBox(height: 20),
-                    _labelText('CATEGORY', scale),
-                    const SizedBox(height: 5),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xffEFE8F3),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child:
-                            _loadingCategories
-                                ? const Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                )
-                                : DropdownButton<String>(
-                                  value: _selectedCategory,
-                                  hint: Text(
-                                    "Select Category",
-                                    style: TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 14 * scale,
-                                    ),
-                                  ),
-                                  isExpanded: true,
-                                  icon: const Icon(
-                                    Icons.arrow_drop_down,
-                                    color: Color(0xff917492),
-                                  ),
-                                  items:
-                                      _categoryOptions.map((String category) {
-                                        return DropdownMenuItem<String>(
-                                          value: category,
-                                          child: Text(
-                                            category,
-                                            style: TextStyle(
-                                              fontSize: 14 * scale,
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                  onChanged: (String? newValue) {
-                                    setState(() {
-                                      _selectedCategory = newValue;
-                                    });
-                                  },
-                                ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    _labelText('CONTACT PERSON', scale),
-                    const SizedBox(height: 5),
-                    _inputText(cpController, 'Contact Person Name', scale),
-                    const SizedBox(height: 20),
-                    _labelText('VENDOR CONTACTS', scale),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _inputText(
-                            emailController,
-                            'example@gmail.com',
-                            scale,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _inputText(phoneController, '+62', scale),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _labelText('ADDRESS', scale),
-                    const SizedBox(height: 5),
-                    _inputText(addressController, 'Input Address', scale),
-                    const SizedBox(height: 20),
-                    _labelText('NOTES', scale),
-                    const SizedBox(height: 5),
-                    _inputText(notesController, 'Input Notes', scale),
-                    const SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xffD5D4DF),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 16 * scale,
-                              horizontal: 24 * scale,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: const Text(
-                            'CANCEL',
-                            style: TextStyle(color: Color(0xff5E5757)),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        ElevatedButton(
-                          onPressed: isSubmitting ? null : _saveVendor,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xffE673B2),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 16 * scale,
-                              horizontal: 24 * scale,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child:
-                              isSubmitting
-                                  ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      color: Colors.white,
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                  : const Text(
-                                    'SAVE',
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                        ),
-                      ],
-                    ),
-                  ],
+    return Dialog(
+      insetPadding:
+          isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: Colors.transparent,
+      child: Container(
+        padding: EdgeInsets.all(24 * scale),
+        width: isMobile ? double.infinity : 600 * scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Text(
+                  isEditing ? 'Edit Vendor' : 'Add New Vendor',
+                  style: GoogleFonts.montserrat(
+                    fontSize: 16 * scale,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-            ),
+              SizedBox(height: 30),
+              _labelText('VENDOR NAME', scale),
+              SizedBox(height: 5),
+              _inputText(nameController, "Vendor Name", scale),
+              SizedBox(height: 20),
+              _labelText('CATEGORY', scale),
+              SizedBox(height: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xffEFE8F3),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _selectedCategory,
+                    hint: Text(
+                      "Select Category",
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 14 * scale,
+                      ),
+                    ),
+                    isExpanded: true,
+                    icon: const Icon(
+                      Icons.arrow_drop_down,
+                      color: Color(0xff917492),
+                    ),
+                    items:
+                        _categoryOptions
+                            .map(
+                              (e) => DropdownMenuItem(
+                                value: e,
+                                child: Text(
+                                  e,
+                                  style: TextStyle(fontSize: 14 * scale),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                    onChanged: (v) => setState(() => _selectedCategory = v),
+                  ),
+                ),
+              ),
+              SizedBox(height: 20),
+              _labelText('CONTACT PERSON', scale),
+              SizedBox(height: 5),
+              _inputText(cpController, "Contact Person", scale),
+              SizedBox(height: 20),
+              _labelText('VENDOR CONTACTS', scale),
+              SizedBox(height: 5),
+              Row(
+                children: [
+                  Expanded(child: _inputText(emailController, "Email", scale)),
+                  SizedBox(width: 10),
+                  Expanded(child: _inputText(phoneController, "Phone", scale)),
+                ],
+              ),
+              SizedBox(height: 20),
+              _labelText('ADDRESS', scale),
+              SizedBox(height: 5),
+              _inputText(addressController, "Address", scale),
+              SizedBox(height: 20),
+              _labelText('NOTES', scale),
+              SizedBox(height: 5),
+              _inputText(notesController, "Notes", scale),
+              SizedBox(height: 30),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffD5D4DF),
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      "CANCEL",
+                      style: GoogleFonts.montserrat(
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xff5E5757),
+                        fontSize: 12 * scale,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: isSubmitting ? null : _saveVendor,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xffE673B2),
+                      elevation: 0,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child:
+                        isSubmitting
+                            ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                            : Text(
+                              "SAVE",
+                              style: GoogleFonts.montserrat(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                fontSize: 12 * scale,
+                              ),
+                            ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
   Widget _labelText(String text, double scale) {
-    return Text(
-      text,
-      style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Text(
+        text,
+        style: GoogleFonts.montserrat(
+          fontSize: 12 * scale,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 
-  Widget _inputText(
-    TextEditingController controller,
-    String hintText,
-    double scale,
-  ) {
+  Widget _inputText(TextEditingController c, String h, double s) {
     return TextFormField(
-      controller: controller,
+      controller: c,
       decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * scale),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
-        ),
+        hintText: h,
+        hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * s),
         filled: true,
         fillColor: const Color(0xffEFE8F3),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
     );
   }

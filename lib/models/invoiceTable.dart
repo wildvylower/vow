@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
-import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:intl/intl.dart';
 
-// Dropdown options for status (Sama seperti Budget)
-final List<CustomTableDropDownModel> invoiceStatusOptions = [
-  CustomTableDropDownModel(label: "DP"),
-  CustomTableDropDownModel(label: "Paid"),
-  CustomTableDropDownModel(label: "Pending"),
-];
+// Currency formatter
+final currencyFormatter = NumberFormat.currency(
+  locale: 'id_ID',
+  symbol: 'Rp ',
+  decimalDigits: 0,
+);
 
-// Definisi Kolom Invoice
+// 1. Kolom Invoice
 ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
   List<ColumnHeaderModel> columnList = [
     ColumnHeaderModel(
@@ -24,16 +24,16 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
     ),
     ColumnHeaderModel(
       id: 2,
-      slug: "issue",
-      label: "Issue Date",
+      slug: "item",
+      label: "Item",
       orderNumber: 2,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: 30,
     ),
     ColumnHeaderModel(
       id: 3,
-      slug: "due",
-      label: "Due Date",
+      slug: "date",
+      label: "Date",
       orderNumber: 3,
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: 25,
@@ -44,19 +44,19 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
       label: "Amount",
       orderNumber: 4,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: 25,
     ),
     ColumnHeaderModel(
       id: 5,
       slug: "status",
       label: "Status",
       orderNumber: 5,
-      columnType: RowFieldWidgetType.dropdown,
-      fixedWidth: 25,
+      columnType: RowFieldWidgetType.textWidget,
+      fixedWidth: 20,
     ),
     ColumnHeaderModel(
-      slug: "action",
-      label: 'Actions', // Actions
+      slug: "actions",
+      label: '',
       orderNumber: 6,
       columnType: RowFieldWidgetType.customWidget,
       fixedWidth: 20,
@@ -65,140 +65,103 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
 
   return ColumnWidgetModel(
     columnsList: columnList,
-    backgroundColor: const Color(0xffF799BB), // Warna Header Pink Vow
+    backgroundColor: const Color(0xffF799BB),
     headerBorder: true,
     headerBorderColor: Colors.black,
-    style: GoogleFonts.montserrat(color: Colors.white, fontSize: 12),
+    style: GoogleFonts.montserrat(
+      color: Colors.white,
+      fontSize: 12,
+      fontWeight: FontWeight.bold,
+    ),
   );
 }
 
-// Fungsi Helper Status (Copied from Budget)
-CustomTableDropDownModel getInvoiceStatusModel(dynamic status) {
-  String statusStr = (status ?? 'pending').toString().toLowerCase();
-  if (statusStr == 'dp') return invoiceStatusOptions[0];
-  if (statusStr == 'paid') return invoiceStatusOptions[1];
-  return invoiceStatusOptions[2]; // Pending
-}
-
-// Generator Data Tabel
+// 2. Data Rows
 List<RowWidgetModel> getInvoiceTableData({
   required BuildContext context,
   required double effectiveScale,
-  required List<Map<String, dynamic>> invoiceData,
+  List<Map<String, dynamic>>? invoiceData,
   Function(Map<String, dynamic>)? onEdit,
-  Function(Map<String, dynamic>)? onGeneratePdf, // Action Baru
   Function(Map<String, dynamic>)? onDelete,
-  Function(Map<String, dynamic> item, String newStatus)? onStatusChange,
+  Function(Map<String, dynamic>)? onGeneratePdf,
+  Function(Map<String, dynamic>, String)? onStatusChange,
 }) {
-  final columnModel = getInvoiceColumnList(effectiveScale);
+  final columnWidgetModel = getInvoiceColumnList(effectiveScale);
   List<RowWidgetModel> rows = [];
+  final dataToUse = invoiceData ?? [];
 
-  for (var item in invoiceData) {
-    final selectedStatus = getInvoiceStatusModel(item['status']);
+  for (var item in dataToUse) {
+    // Warna status
+    Color statusColor = Colors.black;
+    String statusText = (item['status'] ?? '-').toString().toUpperCase();
+    if (statusText == 'PAID') statusColor = Colors.green;
+    if (statusText == 'DP') statusColor = Colors.orange;
+    if (statusText == 'PENDING') statusColor = Colors.red;
+
+    // Tampilan Tanggal (Ambil issue date sbg tgl invoice)
+    String dateDisplay = item['issue_date'] ?? '-';
 
     rows.add(
       RowWidgetModel(
         rowFieldList: [
-          // 1. Invoice Number
+          // 1. No
           RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[0],
+            value: item['invoice_number'] ?? '-',
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
               fontWeight: FontWeight.bold,
             ),
-            columnHeaderModel: columnModel.columnsList[0],
-            value: item['invoice_number'],
           ),
-          // 2. Issue Date
+          // 2. Item Name
           RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[1],
+            value: item['item_name'] ?? '-',
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
-            columnHeaderModel: columnModel.columnsList[1],
-            value: item['issue_date'],
           ),
-          // 3. Due Date
+          // 3. Date
           RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[2],
+            value: dateDisplay,
             style: GoogleFonts.montserrat(
               color: Colors.black,
               fontSize: 12 * effectiveScale,
             ),
-            columnHeaderModel: columnModel.columnsList[2],
-            value: item['due_date'],
           ),
           // 4. Amount
           RowFieldWidgetModel(
+            columnHeaderModel: columnWidgetModel.columnsList[3],
+            value: item['amount'] ?? '0',
             style: GoogleFonts.montserrat(
-              color: Colors.black,
+              color: const Color(0xffE673B2),
               fontSize: 12 * effectiveScale,
+              fontWeight: FontWeight.bold,
             ),
-            columnHeaderModel: columnModel.columnsList[3],
-            value: item['amount'],
           ),
-          // 5. Status Dropdown
+          // 5. Status
           RowFieldWidgetModel(
-            columnHeaderModel: columnModel.columnsList[4],
-            value: selectedStatus,
-            dropDownOptionsList: invoiceStatusOptions,
+            columnHeaderModel: columnWidgetModel.columnsList[4],
+            value: statusText,
             style: GoogleFonts.montserrat(
-              color: Colors.black,
+              color: statusColor,
               fontSize: 12 * effectiveScale,
+              fontWeight: FontWeight.bold,
             ),
-            onDropDownValueChange: (newValue, rowField) {
-              if (newValue != null && newValue is CustomTableDropDownModel) {
-                rowField.value = newValue;
-                if (onStatusChange != null) {
-                  onStatusChange(item, newValue.label);
-                }
-              }
-            },
           ),
-          // 6. Action Buttons
+          // 6. Actions
           RowFieldWidgetModel(
-            columnHeaderModel: columnModel.columnsList[5],
-            value: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Edit
-                IconButton(
-                  icon: FaIcon(
-                    FontAwesomeIcons.pen,
-                    size: 12 * effectiveScale,
-                    color: Colors.black,
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => onEdit?.call(item),
-                ),
-                SizedBox(width: 12 * effectiveScale),
-
-                // Generate PDF (GANTI DUPLICATE)
-                IconButton(
-                  icon: FaIcon(
-                    FontAwesomeIcons.filePdf,
-                    size: 14 * effectiveScale,
-                    color: Colors.redAccent,
-                  ), // Icon PDF Merah
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => onGeneratePdf?.call(item),
-                ),
-
-                SizedBox(width: 12 * effectiveScale),
-
-                // Delete
-                IconButton(
-                  icon: FaIcon(
-                    FontAwesomeIcons.trash,
-                    size: 12 * effectiveScale,
-                    color: const Color(0xffDE6060),
-                  ),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: () => onDelete?.call(item),
-                ),
-              ],
+            columnHeaderModel: columnWidgetModel.columnsList[5],
+            value: _invoiceActionButtons(
+              item,
+              context,
+              effectiveScale,
+              onEdit: onEdit,
+              onDelete: onDelete,
+              onGeneratePdf: onGeneratePdf,
             ),
           ),
         ],
@@ -206,4 +169,55 @@ List<RowWidgetModel> getInvoiceTableData({
     );
   }
   return rows;
+}
+
+Widget _invoiceActionButtons(
+  Map<String, dynamic> item,
+  BuildContext context,
+  double effectiveScale, {
+  Function(Map<String, dynamic>)? onEdit,
+  Function(Map<String, dynamic>)? onDelete,
+  Function(Map<String, dynamic>)? onGeneratePdf,
+}) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      IconButton(
+        icon: FaIcon(
+          FontAwesomeIcons.pen,
+          size: 12 * effectiveScale,
+          color: Colors.black,
+        ),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        onPressed: () => onEdit?.call(item),
+        tooltip: "Edit Invoice",
+      ),
+      SizedBox(width: 8 * effectiveScale),
+      IconButton(
+        icon: FaIcon(
+          FontAwesomeIcons.filePdf,
+          size: 12 * effectiveScale,
+          color: Colors.red,
+        ),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        onPressed: () => onGeneratePdf?.call(item),
+        tooltip: "Download PDF",
+      ),
+      SizedBox(width: 8 * effectiveScale),
+      IconButton(
+        icon: FaIcon(
+          FontAwesomeIcons.trash,
+          size: 12 * effectiveScale,
+          color: const Color(0xffDE6060),
+        ),
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(),
+        onPressed: () => onDelete?.call(item),
+        tooltip: "Delete",
+      ),
+    ],
+  );
 }

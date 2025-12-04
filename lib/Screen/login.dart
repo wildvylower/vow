@@ -4,7 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vow_web/widgets/sidebar.dart';
 import 'package:url_launcher/url_launcher.dart';
-// Pastikan import halaman Dashboard Client jika sudah ada, atau kita pakai Sidebar dgn parameter
+import 'package:flutter/services.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -16,7 +16,8 @@ class Login extends StatefulWidget {
 class LoginState extends State<Login> {
   late TextEditingController emailController;
   late TextEditingController passwordController;
-  bool _isLoading = false; // Untuk loading indicator
+  bool _isLoading = false;
+  bool _isPasswordVisible = false; // State untuk visibility password
 
   @override
   void initState() {
@@ -42,6 +43,9 @@ class LoginState extends State<Login> {
       return;
     }
 
+    // Trigger save autofill di browser saat tombol ditekan
+    TextInput.finishAutofillContext();
+
     setState(() => _isLoading = true);
 
     try {
@@ -57,53 +61,32 @@ class LoginState extends State<Login> {
 
       if (user != null) {
         // 3. Ambil Data Role dari Tabel 'profiles'
-        // Kita butuh tahu dia Manager atau Client
         final data =
             await supabase
                 .from('profiles')
                 .select('role')
                 .eq('id', user.id)
-                .single();
+                .maybeSingle();
 
-        final String userRole =
-            data['role'] ?? 'client'; // Default ke client jika null
+        final String userRole = data?['role'] ?? 'client';
 
         if (mounted) {
           // 4. Arahkan Berdasarkan Role
-          if (userRole == 'MANAJEMEN_WO') {
-            // Masuk sebagai Admin
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (context) => const Sidebar()),
-              // Nanti Sidebar bisa kita update biar terima parameter role
-            );
-          } else {
-            // Di dalam fungsi _signIn(), bagian navigasi.
-            if (mounted) {
-              // Kirim userRole ke Sidebar
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder:
-                      (context) =>
-                          Sidebar(userRole: userRole), // <--- INI KUNCINYA
-                ),
-              );
-            }
-
-            /// TODO: Kirim parameter role ke Sidebar: Sidebar(userRole: 'client')
-          }
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => Sidebar(userRole: userRole),
+            ),
+          );
         }
       }
     } on AuthException catch (e) {
-      // Handle Error Login (Password salah, user tidak ditemukan)
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Login Gagal: ${e.message}')));
       }
     } catch (e) {
-      // Handle Error Lainnya
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -115,9 +98,9 @@ class LoginState extends State<Login> {
   }
 
   Future<void> _launchWhatsApp() async {
-    // Ganti nomor ini dengan nomor Superadmin Anda (gunakan kode negara, misal 62)
     const String phoneNumber = '6281227670029';
-    const String message = 'Aku meminta akses manager di aplikasi Vow';
+    const String message =
+        'Hello! I would like to request an account for the VOW system. \n Email: \n Name: \n Company:';
     final Uri url = Uri.parse(
       'https://wa.me/$phoneNumber?text=${Uri.encodeComponent(message)}',
     );
@@ -175,96 +158,132 @@ class LoginState extends State<Login> {
                           ),
                           const SizedBox(height: 20),
 
-                          // INPUT EMAIL
-                          TextFormField(
-                            controller: emailController,
-                            decoration: InputDecoration(
-                              prefixIcon: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
+                          // --- AUTOFILL GROUP ---
+                          // Membungkus input field agar browser mengenali ini sebagai satu kesatuan form login
+                          AutofillGroup(
+                            child: Column(
+                              children: [
+                                // INPUT EMAIL
+                                TextFormField(
+                                  controller: emailController,
+                                  keyboardType: TextInputType.emailAddress,
+                                  autofillHints: const [
+                                    AutofillHints.email,
+                                  ], // Hint untuk browser
+                                  decoration: InputDecoration(
+                                    prefixIcon: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      child: FaIcon(
+                                        FontAwesomeIcons.envelope,
+                                        size: isMobile ? 16 : 16 * scaleFactor,
+                                        color: const Color(0xffCBC5CF),
+                                      ),
+                                    ),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 40,
+                                      minHeight: 20,
+                                    ),
+                                    hintText: 'Email',
+                                    hintStyle: TextStyle(
+                                      fontSize:
+                                          isMobile ? 14 : 14 * scaleFactor,
+                                      color: const Color(0xffCBC5CF),
+                                    ),
+                                    filled: true,
+                                    fillColor: const Color(0xffEFE8F3),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
                                 ),
-                                child: FaIcon(
-                                  FontAwesomeIcons.envelope,
-                                  size: isMobile ? 16 : 16 * scaleFactor,
-                                  color: const Color(0xffCBC5CF),
+
+                                SizedBox(height: 20 * scaleFactor),
+
+                                // INPUT PASSWORD
+                                TextFormField(
+                                  controller: passwordController,
+                                  obscureText:
+                                      !_isPasswordVisible, // Toggle visibility
+                                  autofillHints: const [
+                                    AutofillHints.password,
+                                  ], // Hint untuk browser
+                                  decoration: InputDecoration(
+                                    prefixIcon: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      child: FaIcon(
+                                        FontAwesomeIcons.key,
+                                        size: isMobile ? 16 : 16 * scaleFactor,
+                                        color: const Color(0xffCBC5CF),
+                                      ),
+                                    ),
+                                    prefixIconConstraints: const BoxConstraints(
+                                      minWidth: 40,
+                                      minHeight: 20,
+                                    ),
+                                    // Toggle Show/Hide Password Button
+                                    suffixIcon: IconButton(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 40,
+                                      ),
+                                      icon: FaIcon(
+                                        _isPasswordVisible
+                                            ? FontAwesomeIcons.eye
+                                            : FontAwesomeIcons.eyeSlash,
+                                        size: isMobile ? 16 : 16 * scaleFactor,
+                                        color: const Color(0xffCBC5CF),
+                                      ),
+                                      onPressed: () {
+                                        setState(() {
+                                          _isPasswordVisible =
+                                              !_isPasswordVisible;
+                                        });
+                                      },
+                                    ),
+                                    hintText: 'Password',
+                                    hintStyle: TextStyle(
+                                      fontSize:
+                                          isMobile ? 14 : 14 * scaleFactor,
+                                      color: const Color(0xffCBC5CF),
+                                    ),
+                                    filled: true,
+                                    fillColor: const Color(0xffEFE8F3),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                  ),
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (value) {
+                                    _signIn();
+                                  },
                                 ),
-                              ),
-                              prefixIconConstraints: const BoxConstraints(
-                                minWidth: 40,
-                                minHeight: 20,
-                              ),
-                              hintText: 'Email',
-                              hintStyle: TextStyle(
-                                fontSize: isMobile ? 14 : 14 * scaleFactor,
-                                color: const Color(0xffCBC5CF),
-                              ),
-                              filled: true,
-                              fillColor: const Color(0xffEFE8F3),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
+                              ],
                             ),
                           ),
 
-                          SizedBox(height: 20 * scaleFactor),
-
-                          // INPUT PASSWORD
-                          TextFormField(
-                            controller: passwordController,
-                            obscureText: true, // Password harus disembunyikan
-                            decoration: InputDecoration(
-                              prefixIcon: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: FaIcon(
-                                  FontAwesomeIcons.key,
-                                  size: isMobile ? 16 : 16 * scaleFactor,
-                                  color: const Color(0xffCBC5CF),
-                                ),
-                              ),
-                              prefixIconConstraints: const BoxConstraints(
-                                minWidth: 40,
-                                minHeight: 20,
-                              ),
-                              hintText: 'Password',
-                              hintStyle: TextStyle(
-                                fontSize: isMobile ? 14 : 14 * scaleFactor,
-                                color: const Color(0xffCBC5CF),
-                              ),
-                              filled: true,
-                              fillColor: const Color(0xffEFE8F3),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            textInputAction:
-                                TextInputAction
-                                    .done, // Ubah tombol keyboard jadi 'Done'
-                            onFieldSubmitted: (value) {
-                              _signIn(); // Panggil fungsi login Anda saat Enter ditekan
-                            },
-                          ),
                           SizedBox(height: 30 * scaleFactor),
 
                           // TOMBOL LOGIN
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
-                              onPressed:
-                                  _isLoading
-                                      ? null
-                                      : _signIn, // Disable jika loading
+                              onPressed: _isLoading ? null : _signIn,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xffF799BB),
                                 padding: EdgeInsets.symmetric(
@@ -316,12 +335,11 @@ class LoginState extends State<Login> {
 
                           const SizedBox(height: 10),
 
-                          // TOMBOL REQUEST ACCOUNT (FIXED)
+                          // TOMBOL REQUEST ACCOUNT
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
                               onPressed: () {
-                                // Tampilkan Dialog Informasi karena Create Manual
                                 _launchWhatsApp();
                               },
                               style: ElevatedButton.styleFrom(

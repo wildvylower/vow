@@ -28,13 +28,8 @@ class _ReportPageState extends State<ReportPage> {
   int _completedTask = 0;
   int _onProgressTask = 0;
 
-  // Data Grafik Budget per Project
   List<Map<String, dynamic>> _projectBudgetStats = [];
-
-  // Data Grafik Frekuensi
   List<Map<String, dynamic>> _monthlyProjects = [];
-
-  // Data Team
   List<Map<String, dynamic>> _teamMembers = [];
 
   @override
@@ -52,7 +47,7 @@ class _ReportPageState extends State<ReportPage> {
         return;
       }
 
-      // 1. TENTUKAN BATAS WAKTU (FILTER)
+      // 1. TENTUKAN BATAS WAKTU
       DateTime now = DateTime.now();
       DateTime startDate;
       switch (_selectedFilter) {
@@ -68,17 +63,18 @@ class _ReportPageState extends State<ReportPage> {
       }
       final startDateStr = startDate.toIso8601String();
 
-      // 2. FETCH PROJECT SESUAI FILTER
+      // 2. FETCH PROJECT
+      // PERBAIKAN: Ambil 'total_budget_limit' dari tabel projects
       final projects = await supabase
           .from('projects')
-          .select('id, project_name, event_date')
+          .select('id, project_name, event_date, total_budget_limit')
           .eq('owner_id', managerId)
-          .gte('created_at', startDateStr) // Filter waktu pembuatan project
-          .order('event_date', ascending: false);
+          .order('updated_at', ascending: false)
+          .limit(10);
 
       final projectIds = (projects as List).map((e) => e['id']).toList();
 
-      // --- A. TASK PERFORMANCE (Pie Chart) ---
+      // --- A. TASK PERFORMANCE ---
       if (projectIds.isNotEmpty) {
         final tasks = await supabase
             .from('tasks')
@@ -95,20 +91,16 @@ class _ReportPageState extends State<ReportPage> {
         _onProgressTask = 0;
       }
 
-      // --- B. TEAM PARTICIPATION LOGIC (PERBAIKAN UTAMA) ---
-      // 1. Ambil semua member milik manager ini
+      // --- B. TEAM PARTICIPATION LOGIC ---
       final teams = await supabase
           .from('team_members')
           .select()
           .eq('manager_id', managerId)
-          .eq('status', 'Active') // Opsional: Hanya yang aktif
+          .eq('status', 'Active')
           .order('name');
 
       List<Map<String, dynamic>> tempTeams = [];
-
-      // 2. Jika ada project, hitung partisipasi dari tabel 'project_members'
       if (projectIds.isNotEmpty) {
-        // Ambil data partisipasi hanya untuk project yang masuk filter
         final participations = await supabase
             .from('project_members')
             .select('member_id')
@@ -116,29 +108,20 @@ class _ReportPageState extends State<ReportPage> {
 
         for (var member in teams) {
           final memberId = member['id'];
-
-          // Hitung berapa kali ID member muncul di list partisipasi
           final count =
               participations.where((p) => p['member_id'] == memberId).length;
-
-          tempTeams.add({
-            ...member,
-            'event_count': count, // Jumlah Project
-          });
+          tempTeams.add({...member, 'event_count': count});
         }
       } else {
-        // Jika tidak ada project, semua count 0
         for (var member in teams) {
           tempTeams.add({...member, 'event_count': 0});
         }
       }
-
-      // Sort: Yang paling banyak event di atas
       tempTeams.sort((a, b) => b['event_count'].compareTo(a['event_count']));
       _teamMembers = tempTeams;
 
-      // --- C. BUDGET VS ACTUAL (PER PROJECT - LAST 3) ---
-      final topProjects = projects.take(3).toList();
+      // --- C. BUDGET VS ACTUAL (PERBAIKAN UTAMA) ---
+      final topProjects = projects.take(5).toList();
       List<Map<String, dynamic>> budgetStats = [];
 
       for (var p in topProjects) {
@@ -147,22 +130,30 @@ class _ReportPageState extends State<ReportPage> {
             .select('estimated_cost, actual_cost')
             .eq('project_id', p['id']);
 
-        double totalEst = 0;
+        double totalEstItems = 0;
         double totalAct = 0;
+
         for (var b in budgets) {
-          totalEst += (b['estimated_cost'] ?? 0);
-          totalAct += (b['actual_cost'] ?? 0);
+          totalEstItems += (b['estimated_cost'] as num?)?.toDouble() ?? 0.0;
+          totalAct += (b['actual_cost'] as num?)?.toDouble() ?? 0.0;
         }
+
+        // LOGIKA BARU:
+        // Ambil Limit Project dulu. Jika 0, baru pakai total estimasi item.
+        double projectLimit =
+            (p['total_budget_limit'] as num?)?.toDouble() ?? 0.0;
+        double finalBudgetDisplay =
+            projectLimit > 0 ? projectLimit : totalEstItems;
 
         budgetStats.add({
           'name': p['project_name'],
-          'budget': totalEst,
+          'budget': finalBudgetDisplay,
           'actual': totalAct,
         });
       }
       _projectBudgetStats = budgetStats;
 
-      // --- D. MONTHLY FREQUENCY (Untuk Grafik Garis) ---
+      // --- D. MONTHLY FREQUENCY ---
       Map<int, int> monthCounts = {};
       for (var p in projects) {
         if (p['event_date'] != null) {
@@ -187,8 +178,7 @@ class _ReportPageState extends State<ReportPage> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
+    final horizontalPadding = isMobile ? 20.0 : 70.0;
     final scaleFactor = isMobile ? 1.0 : 0.9;
 
     return Scaffold(
@@ -214,15 +204,12 @@ class _ReportPageState extends State<ReportPage> {
                           style: TextStyle(
                             fontSize: isMobile ? 28 : 28 * scaleFactor,
                             fontWeight: FontWeight.bold,
-                            color: const Color.fromARGB(255, 0, 0, 0),
+                            color: Colors.black,
                           ),
                         ),
-                        // Dropdown filter dihapus sementara sesuai kode sebelumnya
                       ],
                     ),
                     const SizedBox(height: 20),
-
-                    // ROW 1: Charts
                     isMobile
                         ? Column(
                           children: [
@@ -245,15 +232,9 @@ class _ReportPageState extends State<ReportPage> {
                             ),
                           ],
                         ),
-
                     const SizedBox(height: 20),
-
-                    // ROW 2: Monthly Projects
                     _buildMonthlyProjectChart(scaleFactor),
-
                     const SizedBox(height: 20),
-
-                    // ROW 3: Team Participants
                     _buildTeamList(scaleFactor),
                   ],
                 ),
@@ -261,7 +242,6 @@ class _ReportPageState extends State<ReportPage> {
     );
   }
 
-  // --- WIDGET 1: TASK PERFORMANCE ---
   Widget _buildTaskChart(double scale) {
     double donePercent = 0;
     double todoPercent = 0;
@@ -320,35 +300,35 @@ class _ReportPageState extends State<ReportPage> {
                                   color: const Color(0xffE673B2),
                                   value: donePercent,
                                   title: "${donePercent.toStringAsFixed(0)}%",
+                                  radius: 45,
                                   titleStyle: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
-                                  radius: 45,
                                 ),
                                 PieChartSectionData(
                                   color: const Color(0xffAF9FC1),
                                   value: onProgressPercent,
                                   title:
                                       "${onProgressPercent.toStringAsFixed(0)}%",
+                                  radius: 45,
                                   titleStyle: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
-                                  radius: 45,
                                 ),
                                 PieChartSectionData(
                                   color: const Color(0xffDDC1C1),
                                   value: todoPercent,
                                   title: "${todoPercent.toStringAsFixed(0)}%",
+                                  radius: 45,
                                   titleStyle: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
-                                  radius: 45,
                                 ),
                               ],
                             ),
@@ -385,7 +365,6 @@ class _ReportPageState extends State<ReportPage> {
     );
   }
 
-  // --- WIDGET 2: BUDGET vs ACTUAL ---
   Widget _buildProjectBudgetChart(double scale) {
     return Container(
       height: 320 * scale,
@@ -406,7 +385,7 @@ class _ReportPageState extends State<ReportPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Budget vs Actual (Recent Projects)",
+            "Budget vs Actual (Recently Updated)",
             style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.bold,
@@ -415,7 +394,7 @@ class _ReportPageState extends State<ReportPage> {
           ),
           const SizedBox(height: 5),
           const Text(
-            "Comparison for the last 3 active projects",
+            "Comparison for the last 5 active projects",
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 20),
@@ -466,8 +445,21 @@ class _ReportPageState extends State<ReportPage> {
                           rightTitles: const AxisTitles(
                             sideTitles: SideTitles(showTitles: false),
                           ),
-                          leftTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
+                          leftTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 40,
+                              getTitlesWidget: (value, meta) {
+                                if (value == 0) return const SizedBox.shrink();
+                                return Text(
+                                  NumberFormat.compact().format(value),
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 10,
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                           bottomTitles: AxisTitles(
                             sideTitles: SideTitles(
@@ -497,7 +489,10 @@ class _ReportPageState extends State<ReportPage> {
                           ),
                         ),
                         borderData: FlBorderData(show: false),
-                        gridData: const FlGridData(show: false),
+                        gridData: const FlGridData(
+                          show: true,
+                          drawVerticalLine: false,
+                        ),
                         barGroups:
                             _projectBudgetStats.asMap().entries.map((e) {
                               int index = e.key;
@@ -507,14 +502,13 @@ class _ReportPageState extends State<ReportPage> {
                               double actual =
                                   (data['actual'] as num).toDouble();
                               bool isOver = actual > budget;
-
                               return BarChartGroupData(
                                 x: index,
                                 barRods: [
                                   BarChartRodData(
                                     toY: budget,
                                     color: const Color(0xff4318FF),
-                                    width: 15,
+                                    width: 12,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                   BarChartRodData(
@@ -523,7 +517,7 @@ class _ReportPageState extends State<ReportPage> {
                                         isOver
                                             ? Colors.redAccent
                                             : const Color(0xff6AD2FF),
-                                    width: 15,
+                                    width: 12,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
                                 ],
@@ -556,10 +550,9 @@ class _ReportPageState extends State<ReportPage> {
       if (b > max) max = b;
       if (a > max) max = a;
     }
-    return max == 0 ? 100 : max;
+    return max == 0 ? 1000000 : max;
   }
 
-  // --- WIDGET 3: MONTHLY FREQUENCY ---
   Widget _buildMonthlyProjectChart(double scale) {
     return Container(
       height: 300 * scale,
@@ -655,7 +648,6 @@ class _ReportPageState extends State<ReportPage> {
     );
   }
 
-  // --- WIDGET 4: TEAM PARTICIPANTS ---
   Widget _buildTeamList(double scale) {
     return Container(
       padding: const EdgeInsets.all(20),

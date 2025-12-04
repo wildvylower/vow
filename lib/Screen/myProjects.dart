@@ -843,11 +843,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                             isMobile,
                           ),
 
-                          _buildLabel(
-                            "TEMPORARY PASSWORD",
-                            scaleFactor,
-                            isMobile,
-                          ),
+                          _buildLabel("PASSWORD", scaleFactor, isMobile),
                           _buildTextField(
                             _clientPasswordController,
                             "Default: vow12345",

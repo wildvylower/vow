@@ -346,11 +346,10 @@ class GridItem extends StatelessWidget {
     switch (status.toLowerCase()) {
       case 'on_going':
         return const Color(0xffE6F7ED);
-      case 'completed':
       case 'done':
-        return const Color(0xffE6F7FF);
+        return const Color(0xffF6F2FF);
       case 'cancelled':
-        return const Color(0xffFEEBEB);
+        return const Color(0xffFFE9EC);
       default:
         return const Color(0xffEDEDED);
     }
@@ -359,12 +358,11 @@ class GridItem extends StatelessWidget {
   Color _getStatusTextColor(String status) {
     switch (status.toLowerCase()) {
       case 'on_going':
-        return Colors.green;
-      case 'completed':
+        return Color(0xff68B3A2);
       case 'done':
-        return const Color(0xff0095FF);
+        return const Color(0xff7663B6);
       case 'cancelled':
-        return Colors.red;
+        return Color(0xffE03737);
       default:
         return const Color(0xff5E5757);
     }

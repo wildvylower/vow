@@ -236,27 +236,8 @@ class _TeamManagementState extends State<TeamManagement> {
     }
 
     return Scaffold(
-      backgroundColor: const Color.fromARGB(
-        255,
-        251,
-        237,
-        247,
-      ), //INI BACKGROUND COLORNYA
-      appBar:
-          isMobile
-              ? AppBar(
-                title: Text(
-                  "Team Management",
-                  style: GoogleFonts.montserrat(
-                    color: const Color.fromARGB(255, 0, 0, 0),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                backgroundColor: Colors.white,
-                elevation: 0,
-                iconTheme: const IconThemeData(color: Colors.black),
-              )
-              : null,
+      backgroundColor: Colors.white,//INI BACKGROUND COLORNYA
+      
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -265,10 +246,10 @@ class _TeamManagementState extends State<TeamManagement> {
             if (!isMobile) ...[
               Text(
                 "Team Management",
-                style: GoogleFonts.montserrat(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: const Color.fromARGB(255, 0, 0, 0),
+                  color: Colors.black,
                 ),
               ),
               const SizedBox(height: 30),
@@ -343,15 +324,15 @@ class _TeamManagementState extends State<TeamManagement> {
       children: [
         Text(
           title,
-          style: GoogleFonts.montserrat(
+          style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: const Color.fromARGB(255, 0, 0, 0),
+            color: Colors.black,
           ),
         ),
         Text(
           subtitle,
-          style: GoogleFonts.montserrat(fontSize: 14, color: Colors.grey),
+          style: TextStyle(fontSize: 14, color: Colors.grey),
         ),
       ],
     );
@@ -414,14 +395,14 @@ class _TeamManagementState extends State<TeamManagement> {
                   Color badgeBg = Colors.blue.withOpacity(0.1);
                   Color badgeTxt = Colors.blue;
                   if (role == 'MANAJEMEN_WO') {
-                    badgeBg = Colors.purple.withOpacity(0.1);
-                    badgeTxt = Colors.purple;
+                    badgeBg = Color(0xffEFE8F3);
+                    badgeTxt = Color(0xff917492);
                   } else if (role == 'CLIENT') {
-                    badgeBg = Colors.orange.withOpacity(0.1);
-                    badgeTxt = Colors.orange;
+                    badgeBg = Color(0xffF9ECE8);
+                    badgeTxt = Color(0xffD7ADAD);
                   } else {
-                    badgeBg = Colors.green.withOpacity(0.1);
-                    badgeTxt = Colors.green;
+                    badgeBg = Color(0xffE6F7ED);
+                    badgeTxt = Color(0xff68B3A2);
                   }
 
                   return DataRow(
@@ -431,9 +412,7 @@ class _TeamManagementState extends State<TeamManagement> {
                         Row(
                           children: [
                             CircleAvatar(
-                              backgroundColor: const Color(
-                                0xffE673B2,
-                              ).withOpacity(0.1),
+                              backgroundColor: const Color(0xFFEEDAE5),
                               child: const Icon(
                                 Icons.person,
                                 color: Color(0xffE673B2),
@@ -447,13 +426,13 @@ class _TeamManagementState extends State<TeamManagement> {
                                 children: [
                                   Text(
                                     user['full_name'] ?? 'System User',
-                                    style: GoogleFonts.montserrat(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   Text(
                                     'ID: ${user['id'].toString().substring(0, 8)}...',
-                                    style: GoogleFonts.montserrat(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       color: Colors.grey,
                                     ),
@@ -475,7 +454,7 @@ class _TeamManagementState extends State<TeamManagement> {
                           isActive
                               ? const Color(0xffE6F7ED)
                               : const Color(0xffFEEBEB),
-                          isActive ? Colors.green : Colors.red,
+                          isActive ? Color(0xff68B3A2) : Colors.red,
                         ),
                       ),
                       // ACTIONS (DELETE)
@@ -570,9 +549,9 @@ class _TeamManagementState extends State<TeamManagement> {
                             const SizedBox(width: 12),
                             Text(
                               member['name'],
-                              style: GoogleFonts.montserrat(
+                              style: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: const Color.fromARGB(255, 0, 0, 0),
+                                color: const Color(0xFF000000),
                               ),
                             ),
                           ],
@@ -582,7 +561,7 @@ class _TeamManagementState extends State<TeamManagement> {
                       DataCell(
                         Text(
                           member['role'],
-                          style: GoogleFonts.montserrat(color: Colors.black87),
+                          style: TextStyle(color: Colors.black),
                         ),
                       ),
                       // JOINED
@@ -593,7 +572,7 @@ class _TeamManagementState extends State<TeamManagement> {
                                 DateTime.parse(member['joined_date']),
                               )
                               : '-',
-                          style: GoogleFonts.montserrat(color: Colors.black87),
+                          style: TextStyle(color: Colors.black),
                         ),
                       ),
                       // STATUS
@@ -603,7 +582,7 @@ class _TeamManagementState extends State<TeamManagement> {
                           isActive
                               ? const Color(0xffE6F7ED)
                               : const Color(0xffFEEBEB),
-                          isActive ? Colors.green : Colors.red,
+                          isActive ? Color(0xff68B3A2) : Colors.red,
                         ),
                       ),
                       // ACTIONS (EDIT & DELETE)
@@ -661,7 +640,7 @@ class _TeamManagementState extends State<TeamManagement> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.05),
+            color: const Color(0x12332C2C),
             blurRadius: 10,
             offset: const Offset(0, 5),
           ),
@@ -675,7 +654,7 @@ class _TeamManagementState extends State<TeamManagement> {
     return DataColumn(
       label: Text(
         label,
-        style: GoogleFonts.montserrat(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           color: Colors.grey,
         ),
@@ -692,7 +671,7 @@ class _TeamManagementState extends State<TeamManagement> {
       ),
       child: Text(
         text.toUpperCase().replaceAll('_', ' '),
-        style: GoogleFonts.montserrat(
+        style: TextStyle(
           color: txtColor,
           fontSize: 10,
           fontWeight: FontWeight.bold,
@@ -710,7 +689,7 @@ class _TeamManagementState extends State<TeamManagement> {
         borderRadius: BorderRadius.circular(15),
       ),
       child: Center(
-        child: Text(message, style: GoogleFonts.montserrat(color: Colors.grey)),
+        child: Text(message, style: TextStyle(color: Colors.grey)),
       ),
     );
   }
@@ -724,8 +703,8 @@ class _TeamManagementState extends State<TeamManagement> {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text(title, style: GoogleFonts.montserrat()),
-            content: Text(content, style: GoogleFonts.montserrat()),
+            title: Text(title, style: TextStyle()),
+            content: Text(content, style: TextStyle()),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -797,7 +776,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
             children: [
               Text(
                 "Add System Account",
-                style: GoogleFonts.montserrat(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -852,7 +831,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
                     ),
                     child: Text(
                       "CREATE ACCOUNT",
-                      style: GoogleFonts.montserrat(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -871,7 +850,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
     padding: const EdgeInsets.only(bottom: 5),
     child: Text(
       label,
-      style: GoogleFonts.montserrat(fontSize: 12, fontWeight: FontWeight.w600),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -897,7 +876,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
       ),
       child: Text(
         "CANCEL",
-        style: GoogleFonts.montserrat(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 12,
         ),
@@ -980,7 +959,7 @@ class _MemberDialogState extends State<MemberDialog> {
                 widget.initialData == null
                     ? "Add New Member"
                     : "Edit Member Profile",
-                style: GoogleFonts.montserrat(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1087,7 +1066,7 @@ class _MemberDialogState extends State<MemberDialog> {
                     ),
                     child: Text(
                       "SAVE PROFILE",
-                      style: GoogleFonts.montserrat(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -1106,7 +1085,7 @@ class _MemberDialogState extends State<MemberDialog> {
     padding: const EdgeInsets.only(bottom: 5),
     child: Text(
       label,
-      style: GoogleFonts.montserrat(fontSize: 12, fontWeight: FontWeight.w600),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -1132,7 +1111,7 @@ class _MemberDialogState extends State<MemberDialog> {
       ),
       child: Text(
         "CANCEL",
-        style: GoogleFonts.montserrat(
+        style: TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 12,
         ),

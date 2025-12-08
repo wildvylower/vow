@@ -427,8 +427,8 @@ class _ReportPageState extends State<ReportPage> {
                                     text: NumberFormat.compactCurrency(
                                       symbol: 'Rp',
                                     ).format(rod.toY),
-                                    style: const TextStyle(
-                                      color: Colors.yellow,
+                                    style: TextStyle(
+                                      color: Color(0xffF7D9AC),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -507,7 +507,7 @@ class _ReportPageState extends State<ReportPage> {
                                 barRods: [
                                   BarChartRodData(
                                     toY: budget,
-                                    color: const Color(0xff4318FF),
+                                    color: const Color(0xff604387),
                                     width: 12,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
@@ -515,8 +515,8 @@ class _ReportPageState extends State<ReportPage> {
                                     toY: actual,
                                     color:
                                         isOver
-                                            ? Colors.redAccent
-                                            : const Color(0xff6AD2FF),
+                                            ? Color(0xffA40000)
+                                            : const Color(0xffAF9FC1),
                                     width: 12,
                                     borderRadius: BorderRadius.circular(2),
                                   ),
@@ -530,11 +530,11 @@ class _ReportPageState extends State<ReportPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _simpleLegend(const Color(0xff4318FF), "Budget"),
+              _simpleLegend(const Color(0xff604387), "Budget"),
               const SizedBox(width: 15),
-              _simpleLegend(const Color(0xff6AD2FF), "Actual (Safe)"),
+              _simpleLegend(const Color(0xffAF9FC1), "Actual (Safe)"),
               const SizedBox(width: 15),
-              _simpleLegend(Colors.redAccent, "Actual (Over)"),
+              _simpleLegend(Color(0xffA40000), "Actual (Over)"),
             ],
           ),
         ],
@@ -724,7 +724,7 @@ class _ReportPageState extends State<ReportPage> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xffE6F7FF),
+                      color: const Color(0xffEFE8F3),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -733,14 +733,14 @@ class _ReportPageState extends State<ReportPage> {
                         const Icon(
                           Icons.event_available,
                           size: 14,
-                          color: Color(0xff0095FF),
+                          color: Color(0xff917492),
                         ),
                         const SizedBox(width: 5),
                         Text(
                           "${member['event_count']} Events",
                           style: const TextStyle(
                             fontSize: 11,
-                            color: Color(0xff0095FF),
+                            color: Color(0xff917492),
                             fontWeight: FontWeight.bold,
                           ),
                         ),

@@ -184,22 +184,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 251, 237, 247),
-      appBar:
-          isMobile
-              ? AppBar(
-                title: Text(
-                  "My Profile",
-                  style: GoogleFonts.montserrat(
-                    color: const Color.fromARGB(255, 0, 0, 0),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                backgroundColor: Colors.white,
-                elevation: 0,
-                iconTheme: const IconThemeData(color: Colors.black),
-              )
-              : null,
+      backgroundColor: Colors.white,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -208,10 +193,10 @@ class _MyProfilePageState extends State<MyProfilePage> {
             if (!isMobile) ...[
               Text(
                 "My Profile",
-                style: GoogleFonts.montserrat(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: const Color.fromARGB(255, 0, 0, 0),
+                  color: Colors.black,
                 ),
               ),
               const SizedBox(height: 30),
@@ -234,7 +219,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                               _nameController.text.isNotEmpty
                                   ? _nameController.text[0].toUpperCase()
                                   : 'U',
-                              style: GoogleFonts.montserrat(
+                              style: TextStyle(
                                 fontSize: 32,
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -245,7 +230,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                   const SizedBox(height: 15),
                   Text(
                     _role?.toUpperCase() ?? "USER",
-                    style: GoogleFonts.montserrat(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xffE673B2),
@@ -305,8 +290,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
                             ),
                           )
                           : Text(
-                            "Save Profile",
-                            style: GoogleFonts.montserrat(
+                            "SAVE PROFILE",
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -406,7 +391,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                   onPressed: _isChangingPass ? null : _changePassword,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(
-                      0xff2B3674,
+                      0xff7D7492,
                     ), // Warna beda untuk Security
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -425,8 +410,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
                             ),
                           )
                           : Text(
-                            "Update Password",
-                            style: GoogleFonts.montserrat(
+                            "UPDATE PASSWORD",
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -443,7 +428,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: GoogleFonts.montserrat(
+      style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.bold,
         color: Colors.black87,
@@ -455,7 +440,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       label,
-      style: GoogleFonts.montserrat(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.bold,
         color: Colors.grey,
@@ -467,8 +452,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
     return InputDecoration(
       hintText: hint,
       filled: true,
-      fillColor: Colors.white,
-      hintStyle: GoogleFonts.montserrat(color: const Color(0xffCBC5CF)),
+      fillColor: Color(0xffEFE8F3),
+      hintStyle: TextStyle(color: const Color(0xffCBC5CF)),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide.none,

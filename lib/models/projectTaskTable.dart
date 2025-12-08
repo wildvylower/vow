@@ -219,10 +219,10 @@ Color _getStatusColor(String status) {
       status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
 
   // Logic Warna
-  if (st == 'completed' || st == 'done') return Colors.green;
-  if (st == 'overdue' || st == 'cancelled') return Colors.red;
-  if (st == 'in progress' || st == 'on going') return Colors.orange;
-  if (st == 'to do') return Colors.grey;
+  if (st == 'completed' || st == 'done') return Color(0xffE673B2);
+  if (st == 'overdue' || st == 'cancelled') return Colors.grey;
+  if (st == 'in progress' || st == 'on going') return Color(0xffAF9FC1);
+  if (st == 'to do') return Color(0xffDDC1C1);
 
   return Colors.black; // Default
 }
@@ -264,7 +264,7 @@ Widget _buildActionButtons(
           icon: FaIcon(
             FontAwesomeIcons.check,
             size: 14 * scale,
-            color: Colors.green,
+            color: Color(0xffE673B2),
           ),
           padding: EdgeInsets.zero,
           tooltip:

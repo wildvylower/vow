@@ -117,7 +117,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
   // Editor Logic
   bool _isEditorVisible = true;
 
-  // --- CSS EDITOR ---
   final String _antiFreezeCss = """
     <style>
       ::-webkit-scrollbar { display: none; width: 0px; background: transparent; }
@@ -136,6 +135,9 @@ class GuidebookEditState extends State<GuidebookEdit> {
         cursor: text !important; 
         outline: none !important; 
         padding-bottom: 50px !important; 
+        /* Pastikan text wrapping aktif di editor */
+        word-wrap: break-word;
+        overflow-wrap: break-word;
       }
       img { 
         -webkit-user-drag: none; 
@@ -160,7 +162,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
         table-layout: fixed; 
       }
       th, td { 
-        border: 1px solid #000000; 
+        border: 1px solid #E673B2; 
         padding: 8px; 
         word-wrap: break-word; 
         text-align: left; 
@@ -181,6 +183,13 @@ class GuidebookEditState extends State<GuidebookEdit> {
       @import url('https://fonts.googleapis.com/css2?family=Arial&display=swap');
       body { margin: 0; padding: 0; font-family: 'Arial', sans-serif; -webkit-print-color-adjust: exact; }
       
+      /* Global Wrapping Fix */
+      * {
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        white-space: normal;
+      }
+
       /* Container Halaman A4 */
       .pdf-page {
         position: relative;
@@ -200,7 +209,11 @@ class GuidebookEditState extends State<GuidebookEdit> {
       }
       
       /* Konten */
-      .page-content { position: relative; z-index: 1; }
+      .page-content { 
+        position: relative; 
+        z-index: 1; 
+        width: 100%; /* Pastikan konten tidak melebar */
+      }
 
       /* Style Elemen SAMA PERSIS Editor */
       h1 { text-align: center; color: #E673B2; margin-top: 0; font-size: 32px; }
@@ -208,8 +221,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
       h3 { text-align: center; color: #666; font-size: 18px; }
       p { text-align: center; margin: 5px 0; font-size: 14px; }
       
-      table { width: 100% !important; border-collapse: collapse; margin-top: 20px;}
-      th, td { border: 1px solid #000000; padding: 10px; text-align: left; font-size: 14px; vertical-align: top; }
+      table { width: 100% !important; border-collapse: collapse; margin-top: 20px; background-color: rgba(255,255,255,0.9); margin-bottom: 30px !important;}
+      th, td { border: 1px solid #E673B2; padding: 10px; text-align: left; font-size: 14px; vertical-align: top; word-wrap: break-word; }
       th { background-color: #FFF2F7 !important; color: #333; font-weight: bold; text-align: center; }
       img { max-width: 100%; }
     </style>
@@ -451,77 +464,67 @@ class GuidebookEditState extends State<GuidebookEdit> {
   Future<void> _downloadPdfJs() async {
     setState(() => _isSaving = true);
     try {
-      // 1. Simpan Halaman Terakhir
       String currentText = await _controller.getText();
       _pages[_currentPageIndex].htmlContent = currentText;
-
-      // 2. Simpan Project ke DB (Backup Text)
       await _saveProjectToDb(silent: true);
 
-      // 3. Susun HTML Lengkap
       StringBuffer fullHtml = StringBuffer();
       fullHtml.write("<html><head>$_pdfCss</head><body>");
       fullHtml.write("<div id='pdf-root'>");
 
       for (var page in _pages) {
-        // Bersihkan CSS internal agar tidak double/bocor
         String cleanContent = page.htmlContent
             .replaceAll(_antiFreezeCss, "")
             .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
 
         fullHtml.write('<div class="pdf-page">');
-
-        // Background
+        
         if (page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
           fullHtml.write(
-            '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>',
-          );
+              '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>');
         }
-
-        // Konten (Gambar, Tabel, Teks masuk semua disini)
+        
+        // --- CONTENT WRAPPER ---
         fullHtml.write('<div class="page-content">$cleanContent</div>');
-        fullHtml.write('</div>');
+        fullHtml.write('</div>'); 
       }
       fullHtml.write("</div></body></html>");
 
-      // 4. BUAT ELEMEN DOM (HIDDEN) & PANGGIL JS
-      final element =
-          html.DivElement()
-            ..id = 'print-container'
-            ..style.position = 'absolute'
-            ..style.top = '-10000px'
-            ..style.left = '-10000px'
-            ..innerHtml = fullHtml.toString();
+      final element = html.DivElement()
+        ..id = 'print-container'
+        ..style.position = 'absolute'
+        ..style.top = '-10000px'
+        ..style.left = '0' 
+        // --- FIX PENTING: PAKSA LEBAR CONTAINER A4 (210mm) ---
+        // Ini agar html2pdf tidak merender melebar ke samping (browser width)
+        ..style.width = '210mm' 
+        ..innerHtml = fullHtml.toString();
 
       html.document.body!.append(element);
 
-      // PANGGIL FUNGSI JS (downloadPdfFromHtml)
-      js_util.callMethod(html.window, 'downloadPdfFromHtml', [
-        fullHtml.toString(),
-        'Guidebook_${widget.projectId}.pdf',
-      ]);
+      js_util.callMethod(
+        html.window,
+        'downloadPdfFromHtml',
+        [fullHtml.toString(), 'Guidebook_${widget.projectId}.pdf'],
+      );
 
-      // Cleanup element
       Future.delayed(const Duration(seconds: 3), () {
         element.remove();
         if (mounted) {
           setState(() => _isSaving = false);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text("PDF Downloaded!")));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text("PDF Downloaded!")));
         }
       });
     } catch (e) {
       setState(() => _isSaving = false);
       debugPrint("JS Error: $e");
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text("Gagal Download: $e")));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text("Gagal Download: $e")));
       }
     }
   }
-
   // --- SAVE KE DB (TEXT ONLY) ---
   Future<void> _saveProjectToDb({bool silent = false}) async {
     try {
@@ -1344,34 +1347,31 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                   _buildHeader("Page Background", scaleFactor),
                                   Row(
                                     children: [
-                                      Expanded(
+                                       Expanded(
                                         child: ElevatedButton.icon(
-                                          onPressed: _pickImage,
-                                          icon: const Icon(
-                                            Icons.add_photo_alternate,
-                                            size: 16,
-                                          ),
-                                          label: const Text("Insert Image"),
+                                          onPressed: _pickPageBackground,
+                                          icon: const Icon(Icons.wallpaper, size: 16),
+                                          label: const Text("Set Background"),
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(
-                                              0xffF0F0F0,
-                                            ),
-                                            foregroundColor: Colors.black87,
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 16,
-                                            ),
-                                            elevation: 0,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(5),
-                                            ),
-                                            side: BorderSide(
-                                              color: Colors.grey.shade300,
-                                            ),
-                                          ),
-                                        ),
+                                                  backgroundColor: const Color(
+                                                    0xffF0F0F0,
+                                                  ),
+                                                  foregroundColor: Colors.black87,
+                                                  padding: const EdgeInsets.symmetric(
+                                                    vertical: 16,
+                                                  ),
+                                                  elevation: 0,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(5),
+                                                  ),
+                                                  side: BorderSide(
+                                                    color: Colors.grey.shade300,
+                                                  ),
+                                                ),)
                                       ),
                                       const SizedBox(width: 5),
+                                     
                                       IconButton(
                                         onPressed: _removePageBackground,
                                         icon: const Icon(

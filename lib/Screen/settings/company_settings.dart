@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart'; // Wajib ada
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class CompanySettings extends StatefulWidget {
   const CompanySettings({super.key});
@@ -174,21 +173,7 @@ class _CompanySettingsState extends State<CompanySettings> {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
     return Scaffold(
-      backgroundColor: const Color.fromARGB(255, 251, 237, 247),
-      appBar:
-          isMobile
-              ? AppBar(
-                title: Text(
-                  "Company Settings",
-                  style: GoogleFonts.montserrat(
-                    color: const Color.fromARGB(255, 0, 0, 0),
-                  ),
-                ),
-                backgroundColor: Colors.white,
-                elevation: 0,
-                iconTheme: const IconThemeData(color: Colors.black),
-              )
-              : null,
+      backgroundColor: Colors.white,
       body:
           _isLoading
               ? const Center(child: CircularProgressIndicator())
@@ -200,10 +185,10 @@ class _CompanySettingsState extends State<CompanySettings> {
                     if (!isMobile) ...[
                       Text(
                         "Company Settings",
-                        style: GoogleFonts.montserrat(
+                        style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: const Color.fromARGB(255, 0, 0, 0),
+                          color: Colors.black,
                         ),
                       ),
                       const SizedBox(height: 30),
@@ -265,14 +250,14 @@ class _CompanySettingsState extends State<CompanySettings> {
                           const SizedBox(height: 10),
                           Text(
                             "Tap to change company logo",
-                            style: GoogleFonts.montserrat(
+                            style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey,
                             ),
                           ),
                           Text(
                             "(This will update profile photos for all team members)",
-                            style: GoogleFonts.montserrat(
+                            style: TextStyle(
                               fontSize: 10,
                               color: const Color(0xffE673B2),
                             ),
@@ -329,7 +314,7 @@ class _CompanySettingsState extends State<CompanySettings> {
                                 )
                                 : Text(
                                   "SAVE CHANGES",
-                                  style: GoogleFonts.montserrat(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
@@ -359,7 +344,7 @@ class _CompanySettingsState extends State<CompanySettings> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(
       label,
-      style: GoogleFonts.montserrat(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.bold,
         color: Colors.grey,
@@ -371,7 +356,7 @@ class _CompanySettingsState extends State<CompanySettings> {
     return InputDecoration(
       hintText: hint,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Color(0xffEFE8F3),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide.none,

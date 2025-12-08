@@ -481,10 +481,10 @@ class _ProgressState extends State<Progress> {
         status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
 
     // 1. Cek Status Eksplisit
-    if (st == 'completed' || st == 'done') return Colors.green;
-    if (st == 'cancelled') return Colors.red;
+    if (st == 'completed' || st == 'done') return Color(0xffE673B2);
+    if (st == 'cancelled') return Colors.grey;
     if (st == 'in progress' || st == 'on going' || st == 'on progress') {
-      return Colors.orange;
+      return Color(0xffAF9FC1);
     }
 
     // 2. Cek Overdue Berdasarkan Tanggal (Jika status belum Done)
@@ -492,12 +492,12 @@ class _ProgressState extends State<Progress> {
       final due = DateTime.parse(dueDateStr);
       // Jika deadline sudah lewat kemarin (H-1 dari sekarang)
       if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-        return Colors.red; // Merah untuk Overdue
+        return Color(0xffDB6978); // Merah untuk Overdue
       }
     }
 
     // 3. Default (TO DO) -> Warna GREY sesuai permintaan
-    if (st == 'to do' || st == 'todo') return Colors.grey;
+    if (st == 'to do' || st == 'todo') return Color(0xffDDC1C1);
 
     return Colors.black;
   }

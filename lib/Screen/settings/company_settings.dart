@@ -171,6 +171,8 @@ class _CompanySettingsState extends State<CompanySettings> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -178,8 +180,10 @@ class _CompanySettingsState extends State<CompanySettings> {
           _isLoading
               ? const Center(child: CircularProgressIndicator())
               : SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Column(
+                padding: const EdgeInsets.symmetric(vertical:24),
+                child: Padding(
+                  padding : EdgeInsets.symmetric(horizontal : horizontalPadding),
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (!isMobile) ...[
@@ -323,6 +327,8 @@ class _CompanySettingsState extends State<CompanySettings> {
                     ),
                   ],
                 ),
+                ),
+                
               ),
     );
   }

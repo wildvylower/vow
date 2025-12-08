@@ -178,6 +178,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    
+    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -186,8 +189,11 @@ class _MyProfilePageState extends State<MyProfilePage> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: 
+        Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        child: 
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!isMobile) ...[
@@ -421,6 +427,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
             const SizedBox(height: 30),
           ],
         ),
+        )
       ),
     );
   }

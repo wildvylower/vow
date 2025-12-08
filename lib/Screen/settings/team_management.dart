@@ -224,6 +224,8 @@ class _TeamManagementState extends State<TeamManagement> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
+    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
     if (isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -239,7 +241,8 @@ class _TeamManagementState extends State<TeamManagement> {
       backgroundColor: Colors.white,//INI BACKGROUND COLORNYA
       
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -314,7 +317,10 @@ class _TeamManagementState extends State<TeamManagement> {
             _buildTeamProfilesTable(isMobile),
           ],
         ),
-      ),
+      
+        ),
+        
+        ),
     );
   }
 
@@ -761,6 +767,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
           widget.isMobile
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          
       child: Container(
         padding: const EdgeInsets.all(24),
         width: widget.isMobile ? double.infinity : 500,

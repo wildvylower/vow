@@ -76,37 +76,42 @@ class _TaskTabState extends State<TaskTab> {
 
       if (id == null) {
         await supabase.from('tasks').insert(data);
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text("Task added!")));
+        }
       } else {
         await supabase.from('tasks').update(data).eq('id', id);
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(
             context,
           ).showSnackBar(const SnackBar(content: Text("Task updated!")));
+        }
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
     }
   }
 
   Future<void> _deleteTask(String id) async {
     try {
       await supabase.from('tasks').delete().eq('id', id);
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Task deleted!")));
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
     }
   }
 
@@ -119,15 +124,17 @@ class _TaskTabState extends State<TaskTab> {
         'due_date': item['deadline_raw'],
         'status': 'todo',
       });
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Task duplicated!")));
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
     }
   }
 
@@ -142,18 +149,20 @@ class _TaskTabState extends State<TaskTab> {
           })
           .eq('id', id);
 
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Task Started by $picName! Status: On Progress"),
             backgroundColor: Colors.blue,
           ),
         );
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
     }
   }
 
@@ -167,18 +176,20 @@ class _TaskTabState extends State<TaskTab> {
           })
           .eq('id', id);
 
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text("Task Completed!"),
             backgroundColor: Colors.green,
           ),
         );
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
     }
   }
 
@@ -268,8 +279,9 @@ class _TaskTabState extends State<TaskTab> {
                       .eq('project_id', widget.projectId)
                       .order('created_at'),
                   builder: (context, snapshot) {
-                    if (!snapshot.hasData)
+                    if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
+                    }
 
                     final rawData = snapshot.data!;
                     final processedData =
@@ -305,20 +317,25 @@ class _TaskTabState extends State<TaskTab> {
 
                           bool matchFilter = true;
                           final st = item['status'];
-                          if (selectedSort == filterOptions.todo)
+                          if (selectedSort == filterOptions.todo) {
                             matchFilter = st == 'To Do';
-                          if (selectedSort == filterOptions.inProgress)
+                          }
+                          if (selectedSort == filterOptions.inProgress) {
                             matchFilter = st == 'In Progress';
-                          if (selectedSort == filterOptions.completed)
+                          }
+                          if (selectedSort == filterOptions.completed) {
                             matchFilter = st == 'Completed';
-                          if (selectedSort == filterOptions.overdue)
+                          }
+                          if (selectedSort == filterOptions.overdue) {
                             matchFilter = st == 'Overdue';
+                          }
 
                           return matchSearch && matchFilter;
                         }).toList();
 
-                    if (filteredData.isEmpty)
+                    if (filteredData.isEmpty) {
                       return const Center(child: Text("No tasks found."));
+                    }
 
                     return taskTable(scaleFactor, isMobile, filteredData);
                   },
@@ -389,7 +406,6 @@ class _TaskTabState extends State<TaskTab> {
     List<Map<String, dynamic>> data,
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    // PERBAIKAN: Kirim context ke getColumnList
     final columnModel = getColumnList(context, effectiveScale);
 
     final rowData = getTaskTableData(
@@ -658,12 +674,13 @@ class _TaskDialogState extends State<TaskDialog> {
         selectedDate = DateTime.tryParse(widget.initialData!['deadline_raw']);
       }
       String st = widget.initialData!['status'] ?? 'To Do';
-      if (st == 'In Progress')
+      if (st == 'In Progress') {
         selectedStatus = statusOptions.inProgress;
-      else if (st == 'Completed')
+      } else if (st == 'Completed') {
         selectedStatus = statusOptions.completed;
-      else if (st == 'Overdue')
+      } else if (st == 'Overdue') {
         selectedStatus = statusOptions.overdue;
+      }
     }
   }
 
@@ -745,29 +762,59 @@ class _TaskDialogState extends State<TaskDialog> {
               ),
               SizedBox(height: 20),
               _buildLabel('DEADLINE', effectiveScale),
-              DateTimeFormField(
-                initialValue: selectedDate,
-                decoration: InputDecoration(
-                  hintText: 'Select deadline',
-                  hintStyle: GoogleFonts.montserrat(
-                    fontSize: 14 * effectiveScale,
-                    color: const Color(0xffCBC5CF),
+
+              // --- PERBAIKAN: WRAP DENGAN THEME ---
+              Theme(
+                data: Theme.of(context).copyWith(
+                  // Skema Warna Kalender (Pink & Putih)
+                  colorScheme: const ColorScheme.light(
+                    primary: Color(0xffE673B2),
+                    onPrimary: Colors.white,
+                    onSurface: Colors.black,
+                    surface: Colors.white,
                   ),
-                  filled: true,
-                  fillColor: const Color(0xffEFE8F3),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide.none,
+                  // Bentuk Tombol OK/Cancel (Kotak)
+                  textButtonTheme: TextButtonThemeData(
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xffE673B2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
                   ),
-                  suffixIcon: Icon(
-                    Icons.calendar_month_rounded,
-                    color: const Color(0xffE673B2),
-                    size: 20 * effectiveScale,
+                  // Bentuk Dialog (Kotak)
+                  dialogTheme: DialogTheme(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
-                mode: DateTimeFieldPickerMode.date,
-                onChanged: (dt) => selectedDate = dt,
+                child: DateTimeFormField(
+                  initialValue: selectedDate,
+                  decoration: InputDecoration(
+                    hintText: 'Select deadline',
+                    hintStyle: GoogleFonts.montserrat(
+                      fontSize: 14 * effectiveScale,
+                      color: const Color(0xffCBC5CF),
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xffEFE8F3),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide.none,
+                    ),
+                    suffixIcon: Icon(
+                      Icons.calendar_month_rounded,
+                      color: const Color(0xffE673B2),
+                      size: 20 * effectiveScale,
+                    ),
+                  ),
+                  mode: DateTimeFieldPickerMode.date,
+                  onChanged: (dt) => selectedDate = dt,
+                ),
               ),
+
+              // -------------------------------------
               SizedBox(height: 20),
               Row(
                 children: [
@@ -889,13 +936,13 @@ class _TaskDialogState extends State<TaskDialog> {
   String _getStatusLabel(statusOptions s) {
     switch (s) {
       case statusOptions.toDo:
-        return 'To Do';
+        return 'TO DO';
       case statusOptions.inProgress:
-        return 'In Progress';
+        return 'IN PROGRESS';
       case statusOptions.completed:
-        return 'Completed';
+        return 'COMPLETED';
       case statusOptions.overdue:
-        return 'Overdue';
+        return 'OVERDUE';
     }
   }
 

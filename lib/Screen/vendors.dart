@@ -6,7 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/widgets/addButton.dart';
-import 'package:vow_web/widgets/vendorPopUp.dart'; // Import Pop Up
+import 'package:vow_web/widgets/vendorPopUp.dart';
 
 class VendorsScreen extends StatefulWidget {
   const VendorsScreen({super.key});
@@ -79,10 +79,11 @@ class _VendorsScreenState extends State<VendorsScreen> {
         return;
       }
 
+      // PERBAIKAN: Gunakan owner_id, bukan created_by
       final data = await _supabase
           .from('vendors')
           .select()
-          .eq('created_by', managerId)
+          .eq('owner_id', managerId)
           .order('name', ascending: true);
 
       if (mounted) {
@@ -681,6 +682,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         'address': addressController.text,
         'notes': notesController.text,
         'created_by': managerId,
+        'owner_id': managerId, // PERBAIKAN: Menambahkan owner_id
       };
 
       if (isEditing) {

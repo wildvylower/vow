@@ -68,18 +68,19 @@ class _EventState extends State<Event> {
     }
   }
 
+  // --- PERBAIKAN DI SINI ---
   Future<void> _initStream() async {
     final managerId = await getActiveManagerId();
     if (managerId.isEmpty) return;
 
     setState(() {
-      // PERBAIKAN UTAMA:
-      // Hapus .eq() karena SupabaseStreamBuilder v2 tidak mendukung chaining filter.
-      // Filter 'owner_id' sudah otomatis dihandle oleh RLS di Database.
-      // Filter 'status' akan dihandle di bagian builder (client-side).
       _projectStream = Supabase.instance.client
           .from('projects')
           .stream(primaryKey: ['id'])
+          .eq(
+            'owner_id',
+            managerId,
+          ) // Filter agar hanya project milik manager ini yang muncul
           .order('created_at');
     });
   }
@@ -145,6 +146,9 @@ class _EventState extends State<Event> {
     final isTablet = ResponsiveBreakpoints.of(context).isTablet;
     final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
 
+    // --- LOGIKA PERIZINAN ADD BUTTON ---
+    final bool canAddProject = _userRole == 'MANAJEMEN_WO';
+
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: Colors.white,
@@ -186,12 +190,11 @@ class _EventState extends State<Event> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Flexible(
-                          flex: 1,
-                          child: filterButton(scaleFactor, isMobile),
-                        ),
-                        const SizedBox(width: 10),
-                        addProject(scaleFactor, isMobile),
+                        Expanded(child: filterButton(scaleFactor, isMobile)),
+                        if (canAddProject) ...[
+                          const SizedBox(width: 10),
+                          addProject(scaleFactor, isMobile),
+                        ],
                       ],
                     ),
                   ),
@@ -213,8 +216,6 @@ class _EventState extends State<Event> {
                         }
 
                         final projects = snapshot.data!;
-
-                        // FILTERING CLIENT-SIDE (Pengganti .eq)
                         final filteredProjects =
                             projects.where((project) {
                               final status =
@@ -222,18 +223,21 @@ class _EventState extends State<Event> {
                                       .toString()
                                       .toLowerCase();
 
-                              if (selectedSort == filterOptions.all)
+                              if (selectedSort == filterOptions.all) {
                                 return true;
+                              }
                               if (selectedSort == filterOptions.ongoing &&
-                                  status == 'on_going')
+                                  status == 'on_going') {
                                 return true;
+                              }
                               if (selectedSort == filterOptions.done &&
-                                  status == 'completed')
+                                  status == 'completed') {
                                 return true;
+                              }
                               if (selectedSort == filterOptions.cancelled &&
-                                  status == 'cancelled')
+                                  status == 'cancelled') {
                                 return true;
-
+                              }
                               return false;
                             }).toList();
 
@@ -338,18 +342,17 @@ class GridItem extends StatelessWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
   const GridItem({super.key, required this.project, required this.onNavigate});
 
-  // --- HELPER: WARNA STATUS ---
   Color _getStatusBgColor(String status) {
     switch (status.toLowerCase()) {
       case 'on_going':
-        return const Color(0xffE6F7ED); // Hijau Muda
+        return const Color(0xffE6F7ED);
       case 'completed':
       case 'done':
-        return const Color(0xffE6F7FF); // Biru Muda
+        return const Color(0xffE6F7FF);
       case 'cancelled':
-        return const Color(0xffFEEBEB); // Merah Muda
+        return const Color(0xffFEEBEB);
       default:
-        return const Color(0xffEDEDED); // Abu-abu
+        return const Color(0xffEDEDED);
     }
   }
 
@@ -367,27 +370,19 @@ class GridItem extends StatelessWidget {
     }
   }
 
-  // --- HELPER: HITUNG PROGRESS WAKTU ---
   double _calculateTimeProgress() {
     try {
       if (project['created_at'] == null || project['event_date'] == null) {
         return 0.0;
       }
-
       final created = DateTime.parse(project['created_at']);
       final event = DateTime.parse(project['event_date']);
       final now = DateTime.now();
-
-      // Jika event sudah lewat
       if (now.isAfter(event)) return 1.0;
-      // Jika baru dibuat (atau tanggal error)
       if (now.isBefore(created)) return 0.0;
-
       final totalDuration = event.difference(created).inSeconds;
       final elapsed = now.difference(created).inSeconds;
-
       if (totalDuration <= 0) return 0.0;
-
       return (elapsed / totalDuration).clamp(0.0, 1.0);
     } catch (e) {
       return 0.0;
@@ -398,12 +393,8 @@ class GridItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final String projectId = project['id'];
     final String projectName = project['project_name'] ?? 'Untitled Project';
-    // Normalisasi status string
     final String rawStatus = project['status'] ?? 'Unknown';
-    // Format tampilan status (Ganti underscore dengan spasi, huruf kapital)
     final String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
-
-    // Hitung Progress Waktu
     final double progressValue = _calculateTimeProgress();
 
     return LayoutBuilder(
@@ -442,7 +433,6 @@ class GridItem extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Gambar Project
                     ClipRRect(
                       borderRadius: BorderRadius.circular(5),
                       child: Image.asset(
@@ -453,8 +443,6 @@ class GridItem extends StatelessWidget {
                       ),
                     ),
                     SizedBox(width: 10 * scaleFactor),
-
-                    // Nama & Status
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,8 +458,6 @@ class GridItem extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           SizedBox(height: 6 * scaleFactor),
-
-                          // Badge Status dengan Warna Dinamis
                           Container(
                             padding: EdgeInsets.symmetric(
                               horizontal: 8 * scaleFactor,
@@ -496,15 +482,12 @@ class GridItem extends StatelessWidget {
                     ),
                   ],
                 ),
-
                 SizedBox(height: 15 * scaleFactor),
-
-                // Label Progress
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Timeline Elapsed', // Mengganti label agar lebih akurat
+                      'Timeline Elapsed',
                       style: GoogleFonts.montserrat(
                         fontSize: 11 * scaleFactor,
                         fontWeight: FontWeight.w600,
@@ -522,13 +505,10 @@ class GridItem extends StatelessWidget {
                   ],
                 ),
                 SizedBox(height: 6 * scaleFactor),
-
-                // Progress Bar
                 LinearProgressBar(
                   maxSteps: 100,
                   currentStep: (progressValue * 100).toInt(),
                   progressType: LinearProgressBar.progressTypeLinear,
-                  // Warna berubah merah jika waktu sudah > 90% (Mendekati deadline)
                   progressColor:
                       progressValue > 0.9
                           ? Colors.redAccent
@@ -546,7 +526,7 @@ class GridItem extends StatelessWidget {
   }
 }
 
-// --- MODAL CREATE PROJECT (Fixed) ---
+// --- MODAL CREATE PROJECT ---
 class CreateProjectModal extends StatefulWidget {
   const CreateProjectModal({super.key});
 
@@ -583,10 +563,8 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
 
   Future<void> _saveProjectAndClient() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
 
-    // 1. AMBIL MANAGER ID (Amankan sesi Manager sebelum melakukan apapun)
     String managerId = "";
     try {
       managerId = await getActiveManagerId();
@@ -609,8 +587,6 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU';
 
     try {
-      // 2. SIGN UP USER BARU VIA HTTP (SOLUSI ANTI-LOGOUT)
-      // Kita menembak langsung API Auth Supabase agar tidak menyentuh LocalStorage browser.
       final url = Uri.parse('$mySupabaseUrl/auth/v1/signup');
       final response = await http.post(
         url,
@@ -621,7 +597,6 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         }),
       );
 
-      // Cek respon dari server
       if (response.statusCode != 200) {
         final errorData = jsonDecode(response.body);
         throw errorData['msg'] ??
@@ -630,27 +605,19 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
       }
 
       final responseData = jsonDecode(response.body);
-
-      // Ambil ID dan Token user baru dari response JSON
-      // Struktur respon: { "id": "...", "access_token": "..." } atau { "user": { "id": "..." } } tergantung versi
       final newUserId = responseData['id'] ?? responseData['user']?['id'];
       final newUserToken = responseData['access_token'];
 
       if (newUserId == null) throw "Failed to retrieve User ID.";
-
-      // Jika token null, berarti butuh konfirmasi email
       if (newUserToken == null) {
         throw "Account created but verify email is required. Please disable 'Confirm Email' in Supabase Auth settings.";
       }
 
-      // 3. INSERT PROFILE (Menggunakan PostgrestClient Isolated)
-      // PostgrestClient aman digunakan karena hanya butuh token, tidak simpan sesi.
       final tempRestClient = PostgrestClient(
         '$mySupabaseUrl/rest/v1',
         headers: {
           'apikey': mySupabaseKey,
-          'Authorization':
-              'Bearer $newUserToken', // Otorisasi sebagai Client Baru
+          'Authorization': 'Bearer $newUserToken',
         },
       );
 
@@ -659,11 +626,9 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         'full_name': _clientNameController.text.trim(),
         'role': 'CLIENT',
         'is_active': true,
-        'manager_id':
-            managerId, // Link ke Manager (Opsional, agar manager bisa lihat)
+        'manager_id': managerId,
       });
 
-      // 4. CREATE PROJECT (Menggunakan Main Client / Manager)
       final mainClient = Supabase.instance.client;
       await mainClient.from('projects').insert({
         'project_name': _projectNameController.text.trim(),
@@ -678,7 +643,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
         'linked_client_id': newUserId,
         'owner_id': managerId,
         'created_by': mainClient.auth.currentUser?.id,
-        'status': 'ON-GOING',
+        'status': 'on_going',
       });
 
       if (mounted) {
@@ -776,31 +741,64 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                           ),
 
                           _buildLabel("EVENT DATE", scaleFactor, isMobile),
-                          DateTimeFormField(
-                            decoration: _inputDecoration(
-                              scaleFactor,
-                              isMobile,
-                              icon: Icons.calendar_month_rounded,
+
+                          // --- REVISI: WRAP TEMA UNTUK KALENDER ---
+                          Theme(
+                            data: Theme.of(context).copyWith(
+                              // Mengatur Skema Warna (Pink & Putih)
+                              colorScheme: const ColorScheme.light(
+                                primary: Color(0xffE673B2), // Header Pink
+                                onPrimary: Colors.white, // Teks Header Putih
+                                onSurface: Colors.black, // Teks Tanggal Hitam
+                                surface: Colors.white, // Background Putih
+                              ),
+                              // Mengatur Bentuk Tombol (OK/Cancel) agar Kotak
+                              textButtonTheme: TextButtonThemeData(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(
+                                    0xffE673B2,
+                                  ), // Teks Pink
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      5,
+                                    ), // Sedikit rounded tapi kotak
+                                  ),
+                                ),
+                              ),
+                              // Mengatur Bentuk Dialog agar Kotak (Konsisten)
+                              dialogTheme: DialogTheme(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
                             ),
-                            mode: DateTimeFieldPickerMode.date,
-                            initialPickerDateTime: DateTime.now().add(
-                              const Duration(days: 30),
+                            child: DateTimeFormField(
+                              decoration: _inputDecoration(
+                                scaleFactor,
+                                isMobile,
+                                icon: Icons.calendar_month_rounded,
+                              ),
+                              mode: DateTimeFieldPickerMode.date,
+                              initialPickerDateTime: DateTime.now().add(
+                                const Duration(days: 30),
+                              ),
+                              firstDate: DateTime.now(),
+                              lastDate: DateTime(2100),
+                              dateFormat: DateFormat('dd MMMM yyyy'),
+                              onChanged: (DateTime? date) {
+                                if (date != null) {
+                                  setState(() {
+                                    _selectedDate = date;
+                                    _dateController.text = DateFormat(
+                                      'yyyy-MM-dd',
+                                    ).format(date);
+                                  });
+                                }
+                              },
                             ),
-                            firstDate: DateTime.now(),
-                            lastDate: DateTime(2100),
-                            dateFormat: DateFormat('dd MMMM yyyy'),
-                            onChanged: (DateTime? date) {
-                              if (date != null) {
-                                setState(() {
-                                  _selectedDate = date;
-                                  _dateController.text = DateFormat(
-                                    'yyyy-MM-dd',
-                                  ).format(date);
-                                });
-                              }
-                            },
                           ),
 
+                          // ----------------------------------------
                           _buildLabel("VENUE LOCATION", scaleFactor, isMobile),
                           _buildTextField(
                             _venueController,

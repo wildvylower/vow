@@ -70,7 +70,7 @@ String getCategoryDBValue(Category option) {
   }
 }
 
-// Helper untuk Filter Header (Biarkan seperti sebelumnya atau sesuaikan)
+// Helper untuk Filter Header
 String getFilterText(filterBudget option) {
   switch (option) {
     case filterBudget.noFilter:

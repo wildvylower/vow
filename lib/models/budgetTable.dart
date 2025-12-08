@@ -13,14 +13,13 @@ final currencyFormatter = NumberFormat.currency(
 );
 
 // Dropdown options for status
-// PERBAIKAN: Menggunakan 'label' sesuai error log
 final List<CustomTableDropDownModel> paymentStatus = [
   CustomTableDropDownModel(label: "DP"),
   CustomTableDropDownModel(label: "Paid"),
   CustomTableDropDownModel(label: "Pending"),
 ];
 
-// Helper function untuk normalize status dari Supabase
+// Helper function untuk status dari Supabase
 String normalizeStatusFromSupabase(dynamic status) {
   if (status == null) return "Pending";
   String statusStr = status.toString().toLowerCase().trim();
@@ -41,7 +40,7 @@ CustomTableDropDownModel getPaymentStatusModel(dynamic status) {
   final normalizedStatus = normalizeStatusFromSupabase(status);
   try {
     return paymentStatus.firstWhere(
-      (opt) => opt.label == normalizedStatus, // Gunakan .label
+      (opt) => opt.label == normalizedStatus,
       orElse: () => paymentStatus[2], // Default ke "Pending"
     );
   } catch (e) {
@@ -211,7 +210,6 @@ List<RowWidgetModel> getBudgetTableData({
 
                 // Callback ke parent untuk update DB
                 if (onStatusChange != null) {
-                  // PERBAIKAN: Menggunakan .label
                   onStatusChange(item, newValue.label);
                 }
               }

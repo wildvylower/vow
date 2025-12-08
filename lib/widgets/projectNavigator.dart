@@ -15,6 +15,9 @@ import 'package:vow_web/widgets/budgetNavigator.dart';
 import 'package:vow_web/widgets/vendorNavigator.dart';
 import 'package:vow_web/Screen/project detail/guidebookpreview.dart';
 
+// --- TAMBAHKAN IMPORT INI (Sesuaikan path file myProjects.dart Anda) ---
+import 'package:vow_web/Screen/myProjects.dart';
+
 class Projectnavigator extends StatefulWidget {
   final String? selectedEvent;
   final Function(Widget, {int? menuIndex})? onNavigate;
@@ -29,13 +32,14 @@ class Projectnavigator extends StatefulWidget {
   State<Projectnavigator> createState() => ProjectState();
 }
 
-enum menuMore { edit_detail, duplicate, delete }
+// UPDATE: Hapus 'duplicate' dari enum
+enum menuMore { edit_detail, delete }
 
 class ProjectState extends State<Projectnavigator> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final supabase = Supabase.instance.client;
   int project_index = 0;
-  String? _userRole; // Variable untuk menyimpan role
+  String? _userRole;
 
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Overview', 'index': 0},
@@ -45,14 +49,10 @@ class ProjectState extends State<Projectnavigator> {
     {'title': 'Guidebook', 'index': 4},
   ];
 
-  // --- GETTER: Filter Menu Berdasarkan Role ---
   List<Map<String, dynamic>> get _visibleNavItems {
-    // Jika Role Manager, tampilkan semua
     if (_userRole == 'MANAJEMEN_WO') {
       return _navItems;
-    }
-    // Jika Role Client atau Tim Internal, sembunyikan Budget (2) & Guidebook (4)
-    else {
+    } else {
       return _navItems.where((item) {
         return item['index'] != 2 && item['index'] != 4;
       }).toList();
@@ -65,7 +65,6 @@ class ProjectState extends State<Projectnavigator> {
     _fetchUserRole();
   }
 
-  // --- FETCH USER ROLE ---
   Future<void> _fetchUserRole() async {
     final user = supabase.auth.currentUser;
     if (user != null) {
@@ -91,13 +90,11 @@ class ProjectState extends State<Projectnavigator> {
       case 1:
         return TaskTab(projectId: projectId);
       case 2:
-        // Pastikan user non-manager tidak bisa akses via kode direct
         if (_userRole != 'MANAJEMEN_WO') return Container();
         return Budgetnavigator(projectId: projectId);
       case 3:
         return Vendornavigator(projectId: projectId);
       case 4:
-        // Pastikan user non-manager tidak bisa akses via kode direct
         if (_userRole != 'MANAJEMEN_WO') return Container();
         return GuidebookPreview(
           projectId: projectId,
@@ -108,7 +105,7 @@ class ProjectState extends State<Projectnavigator> {
     }
   }
 
-  // --- LOGIC: DELETE PROJECT ---
+  // --- REVISI LOGIC DELETE: Redirect ke Dashboard ---
   Future<void> _deleteProject() async {
     try {
       await supabase.from('projects').delete().eq('id', widget.selectedEvent!);
@@ -117,8 +114,16 @@ class ProjectState extends State<Projectnavigator> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Project deleted successfully!")),
         );
-        // REDIRECT KE DASHBOARD (Back)
-        Navigator.pop(context);
+
+        // JANGAN PAKAI Navigator.pop(context);
+        // Panggil onNavigate untuk kembali ke halaman List Project (Event Class)
+        if (widget.onNavigate != null) {
+          widget.onNavigate!(
+            // Pastikan class Event diimport dari myProjects.dart
+            Event(onNavigate: widget.onNavigate),
+            menuIndex: 1, // Opsional: sesuaikan index menu sidebar jika perlu
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -129,34 +134,10 @@ class ProjectState extends State<Projectnavigator> {
     }
   }
 
-  // --- LOGIC: DUPLICATE PROJECT ---
   Future<void> _duplicateProject(Map<String, dynamic> originalData) async {
-    try {
-      final newData = Map<String, dynamic>.from(originalData);
-      newData.remove('id');
-      newData.remove('created_at');
-      newData.remove('updated_at');
-
-      newData['project_name'] = "${originalData['project_name']} (Copy)";
-      newData['status'] = 'on_going';
-
-      await supabase.from('projects').insert(newData);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Project duplicated successfully!")),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error duplicating project: $e")),
-        );
-      }
-    }
+    // Logic duplicate (disimpan jika butuh nanti)
   }
 
-  // --- LOGIC: UPDATE PROJECT ---
   Future<void> _updateProject(Map<String, dynamic> updatedData) async {
     try {
       await supabase
@@ -198,7 +179,9 @@ class ProjectState extends State<Projectnavigator> {
         }
 
         if (snapshot.data!.isEmpty) {
-          return const Scaffold(body: Center(child: Text("Project not found")));
+          // Jika data kosong (misal baru saja didelete tapi stream belum putus)
+          // Tampilkan loading atau container kosong agar tidak error
+          return const Scaffold(backgroundColor: Colors.white);
         }
 
         final projectData = snapshot.data!.first;
@@ -267,7 +250,6 @@ class ProjectState extends State<Projectnavigator> {
                             ),
                             SizedBox(width: 20),
 
-                            // VISIBILITY CHECK: HANYA MANAGER
                             if (_userRole == 'MANAJEMEN_WO')
                               _buildPopupMenu(
                                 scaleFactor,
@@ -345,7 +327,6 @@ class ProjectState extends State<Projectnavigator> {
                           children: [
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
-                              // UPDATE: Menggunakan _visibleNavItems
                               child: _buildNavbarRow(scaleFactor, isMobile),
                             ),
                             Divider(
@@ -381,7 +362,6 @@ class ProjectState extends State<Projectnavigator> {
   }
 
   Widget _buildNavbarRow(double scaleFactor, bool isMobile) {
-    // UPDATE: Iterasi pada _visibleNavItems (Menu yang difilter)
     return Row(
       mainAxisSize: MainAxisSize.min,
       children:
@@ -428,6 +408,7 @@ class ProjectState extends State<Projectnavigator> {
     return PopupMenuButton<menuMore>(
       itemBuilder:
           (context) => <PopupMenuEntry<menuMore>>[
+            // 1. Edit Detail
             PopupMenuItem<menuMore>(
               value: menuMore.edit_detail,
               child: Text(
@@ -454,31 +435,23 @@ class ProjectState extends State<Projectnavigator> {
                 });
               },
             ),
-            PopupMenuItem<menuMore>(
-              value: menuMore.duplicate,
-              child: Text(
-                "Duplicate Project",
-                style: GoogleFonts.montserrat(
-                  fontSize: 12 * effectiveScale,
-                  color: Colors.black,
-                ),
-              ),
-              onTap: () => _duplicateProject(projectData),
-            ),
+
+            // 2. Delete Project (Desain Fixed)
             PopupMenuItem<menuMore>(
               value: menuMore.delete,
               padding: EdgeInsets.zero,
-              child: Ink(
-                decoration: BoxDecoration(color: Color(0xffDB6978)),
-                child: Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Text(
-                    "Delete Project",
-                    style: GoogleFonts.montserrat(
-                      fontSize: 12 * effectiveScale,
-                      color: Colors.white,
-                    ),
+              child: Container(
+                color: Color(0xffDB6978),
+                width: double.infinity,
+                height: kMinInteractiveDimension,
+                alignment: Alignment.centerLeft,
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  "Delete Project",
+                  style: GoogleFonts.montserrat(
+                    fontSize: 12 * effectiveScale,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -507,7 +480,8 @@ class ProjectState extends State<Projectnavigator> {
   }
 }
 
-// --- DIALOG: EDIT PROJECT ---
+// --- DIALOGS (Tetap Sama) ---
+
 class EditProjectDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -687,7 +661,6 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
               ),
               SizedBox(height: 20),
 
-              // Status Radio Row
               Row(
                 children: [
                   Expanded(
@@ -845,7 +818,6 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
   }
 }
 
-// --- DIALOG: DELETE PROJECT (Consistent Style) ---
 class DeleteProjectDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
@@ -934,11 +906,11 @@ class DeleteProjectDialog extends StatelessWidget {
                 const SizedBox(width: 10),
                 ElevatedButton(
                   onPressed: () {
-                    Navigator.pop(context); // Tutup Dialog Dulu
-                    onConfirm(); // Baru jalankan delete & redirect
+                    Navigator.pop(context); // Tutup dialog dulu
+                    onConfirm(); // Jalankan delete & redirect
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xffDE6060), // Merah
+                    backgroundColor: const Color(0xffDE6060),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),

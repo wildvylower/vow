@@ -203,7 +203,7 @@ class _CompanySettingsState extends State<CompanySettings> {
                         style: GoogleFonts.montserrat(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xff2B3674),
+                          color: const Color.fromARGB(255, 0, 0, 0),
                         ),
                       ),
                       const SizedBox(height: 30),

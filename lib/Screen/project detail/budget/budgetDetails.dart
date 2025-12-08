@@ -6,7 +6,7 @@ import 'package:vow_web/models/budgetTable.dart';
 import 'package:vow_web/models/enumBudget.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:google_fonts/google_fonts.dart'; // Tambahkan ini
+import 'package:google_fonts/google_fonts.dart';
 
 class Budgets extends StatefulWidget {
   final String projectId;
@@ -172,7 +172,6 @@ class BudgetsState extends State<Budgets> {
         );
       },
       onDuplicate: (item) => _duplicateBudget(item),
-      // --- UPDATE ON DELETE DI SINI ---
       onDelete: (item) {
         showDialog(
           context: context,
@@ -217,7 +216,7 @@ class BudgetsState extends State<Budgets> {
   }
 }
 
-// --- DIALOG BARU: DELETE BUDGET (Style Consistent) ---
+// --- DELETE BUDGET ---
 class DeleteBudgetDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
@@ -349,7 +348,7 @@ class AddBudgetDialog extends StatefulWidget {
 }
 
 class _AddBudgetDialogState extends State<AddBudgetDialog> {
-  Category _selectedCategory = Category.others; // Default
+  Category _selectedCategory = Category.others;
   budgetStatus _selectedBudgetStatus = budgetStatus.pending;
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _itemName;

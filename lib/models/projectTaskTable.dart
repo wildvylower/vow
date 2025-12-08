@@ -104,6 +104,16 @@ List<RowWidgetModel> getTaskTableData({
       deadlineStr = item['deadline'];
     }
 
+    // --- FORMAT STATUS (Logic Baru) ---
+    // Mengambil status, mengubah -/_ menjadi spasi, dan membuatnya All Caps
+    String rawStatus = item['status'] ?? '-';
+    String displayStatus =
+        rawStatus
+            .toString()
+            .replaceAll('-', ' ')
+            .replaceAll('_', ' ')
+            .toUpperCase();
+
     // List dasar field
     List<RowFieldWidgetModel> fields = [
       // 1. Task Name
@@ -162,18 +172,18 @@ List<RowWidgetModel> getTaskTableData({
       );
     }
 
-    // 6. Status
+    // 6. Status (Updated Style)
     fields.add(
       RowFieldWidgetModel(
         columnHeaderModel:
             isMobile
                 ? columnWidgetModel.columnsList[4]
                 : columnWidgetModel.columnsList[5],
-        value: item['status'],
+        value: displayStatus, // Menggunakan text yang sudah di-format ALL CAPS
         style: GoogleFonts.montserrat(
-          color: _getStatusColor(item['status']),
+          color: _getStatusColor(rawStatus), // Warna berdasarkan logika status
           fontSize: 12 * effectiveScale,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.bold, // BOLD
         ),
       ),
     );
@@ -202,12 +212,19 @@ List<RowWidgetModel> getTaskTableData({
   return rows;
 }
 
+// Helper Warna Status (Diperbarui untuk mengakomodasi "On-Going", "Done", dll)
 Color _getStatusColor(String status) {
-  String st = status.toLowerCase();
-  if (st == 'completed') return Colors.green;
-  if (st == 'overdue') return Colors.red;
-  if (st == 'in progress') return Colors.orange;
-  return Colors.black;
+  // Normalisasi string: lowercase, hilangkan simbol
+  String st =
+      status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
+
+  // Logic Warna
+  if (st == 'completed' || st == 'done') return Colors.green;
+  if (st == 'overdue' || st == 'cancelled') return Colors.red;
+  if (st == 'in progress' || st == 'on going') return Colors.orange;
+  if (st == 'to do') return Colors.grey;
+
+  return Colors.black; // Default
 }
 
 Widget _buildActionButtons(
@@ -231,7 +248,8 @@ Widget _buildActionButtons(
   bool canManage = isManager;
 
   String status = (item['status'] ?? '').toString().toLowerCase();
-  bool isCompleted = status == 'completed';
+  // Cek apakah status 'done' atau 'completed'
+  bool isCompleted = status == 'completed' || status == 'done';
 
   // Jika Client, return kosong (tidak ada tombol aksi)
   if (isClient) return const SizedBox();
@@ -249,7 +267,10 @@ Widget _buildActionButtons(
             color: Colors.green,
           ),
           padding: EdgeInsets.zero,
-          tooltip: status == 'to do' ? "Start Task" : "Complete Task",
+          tooltip:
+              (status == 'to do' || status == '')
+                  ? "Start Task"
+                  : "Complete Task",
           constraints: const BoxConstraints(),
           onPressed: () => onComplete?.call(item),
         ),

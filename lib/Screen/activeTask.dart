@@ -51,7 +51,8 @@ class _ProgressState extends State<Progress> {
               .eq('id', user.id)
               .maybeSingle();
 
-      final String userRole = userProfile?['role'] ?? '';
+      final String userRole =
+          (userProfile?['role'] ?? '').toString().toLowerCase();
 
       List<dynamic> projectsData = [];
 
@@ -74,10 +75,7 @@ class _ProgressState extends State<Progress> {
         projectsData = await _supabase
             .from('projects')
             .select('id, project_name')
-            .eq(
-              'owner_id',
-              managerId,
-            ) // Gunakan owner_id (konsisten dengan myProjects)
+            .eq('owner_id', managerId)
             .eq('status', 'on_going');
       }
 
@@ -115,7 +113,7 @@ class _ProgressState extends State<Progress> {
       if (mounted) {
         setState(() {
           _allTasks = formattedTasks;
-          _applyFilter(); // Filter & Search akan berjalan pada data ini
+          _applyFilter();
           _isLoading = false;
         });
       }
@@ -370,9 +368,20 @@ class _ProgressState extends State<Progress> {
 
     List<RowWidgetModel> rows =
         _filteredTasks.map((task) {
-          String rawStatus =
-              (task['status'] ?? 'todo').toString().toLowerCase();
-          String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
+          // --- LOGIC DISPLAY TEXT ---
+          String rawStatus = (task['status'] ?? '-').toString();
+          String displayStatus;
+
+          // PAKSA 'todo' (sambung) MENJADI 'TO DO' (pisah)
+          if (rawStatus.toLowerCase() == 'todo') {
+            displayStatus = 'TO DO';
+          } else {
+            displayStatus =
+                rawStatus
+                    .replaceAll('-', ' ')
+                    .replaceAll('_', ' ')
+                    .toUpperCase();
+          }
 
           final dueDateStr =
               task['due_date'] != null
@@ -414,14 +423,15 @@ class _ProgressState extends State<Progress> {
                 ),
               ),
 
-              // 4. Status
+              // 4. Status (Updated Logic & Colors)
               RowFieldWidgetModel(
                 columnHeaderModel: columnList[3],
-                value: displayStatus,
+                value: displayStatus, // Text All Caps & Corrected
                 style: GoogleFonts.montserrat(
+                  // Warna disamakan dengan projectTaskTable
                   color: _getStatusColor(rawStatus, task['due_date']),
                   fontSize: 12,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.bold, // Bold Text
                 ),
               ),
             ],
@@ -464,13 +474,31 @@ class _ProgressState extends State<Progress> {
     );
   }
 
-  Color _getStatusColor(String rawStatus, String? dueDateStr) {
-    if (dueDateStr != null && rawStatus != 'completed') {
+  // --- LOGIC WARNA STATUS (KONSISTEN dengan projectTaskTable) ---
+  Color _getStatusColor(String status, String? dueDateStr) {
+    // Normalisasi string status
+    String st =
+        status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
+
+    // 1. Cek Status Eksplisit
+    if (st == 'completed' || st == 'done') return Colors.green;
+    if (st == 'cancelled') return Colors.red;
+    if (st == 'in progress' || st == 'on going' || st == 'on progress') {
+      return Colors.orange;
+    }
+
+    // 2. Cek Overdue Berdasarkan Tanggal (Jika status belum Done)
+    if (dueDateStr != null) {
       final due = DateTime.parse(dueDateStr);
+      // Jika deadline sudah lewat kemarin (H-1 dari sekarang)
       if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-        return const Color(0xffA40000); // Merah Tua jika Overdue
+        return Colors.red; // Merah untuk Overdue
       }
     }
+
+    // 3. Default (TO DO) -> Warna GREY sesuai permintaan
+    if (st == 'to do' || st == 'todo') return Colors.grey;
+
     return Colors.black;
   }
 }

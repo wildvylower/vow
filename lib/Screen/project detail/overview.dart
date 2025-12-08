@@ -525,13 +525,22 @@ class _OverviewState extends State<Overview> {
                     ).format(DateTime.parse(task['updated_at']))
                     : '-';
 
-            String rawStatus = task['status'].toString();
-            String displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
+            // --- PERBAIKAN LOGIC DISPLAY STATUS ---
+            String rawStatus = (task['status'] ?? '').toString();
+            String displayStatus;
+
+            // Jika status 'todo', paksa jadi 'TO DO' (pakai spasi)
+            if (rawStatus.toLowerCase() == 'todo') {
+              displayStatus = 'TO DO';
+            } else {
+              // Sisanya (in_progress, completed, dll) replace underscore & uppercase
+              displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
+            }
+
             activityWidgets.add(
               Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
                 child: Text(
-                  // Gunakan displayStatus yang sudah rapi di sini
                   "• Task ${task['title']} status is updated to $displayStatus ($dateStr)",
                   style: TextStyle(fontSize: 14 * scale, color: Colors.black87),
                 ),

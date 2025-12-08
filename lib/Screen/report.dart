@@ -385,7 +385,7 @@ class _ReportPageState extends State<ReportPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Budget vs Actual (Recently Updated)",
+            "Budget vs Actual",
             style: TextStyle(
               fontSize: 16 * scale,
               fontWeight: FontWeight.bold,

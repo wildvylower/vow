@@ -4,7 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:date_field/date_field.dart';
 import 'package:intl/intl.dart';
 import 'package:vow_web/Screen/project detail/vendor/vendor.dart';
-import 'package:vow_web/Screen/project detail/vendor/documents.dart'; // Pastikan import ini ada
+import 'package:vow_web/Screen/project detail/vendor/documents.dart';
 import 'package:vow_web/widgets/addButton.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/widgets/searchBar.dart';
@@ -25,7 +25,6 @@ enum filterVendor { noFilter, venue, catering, decoration, others }
 
 enum category { venue, catering, decoration, others }
 
-// Helper untuk text filter
 String getFilterText(filterVendor option) {
   switch (option) {
     case filterVendor.noFilter:
@@ -42,25 +41,45 @@ String getFilterText(filterVendor option) {
 }
 
 class VendorState extends State<Vendornavigator> {
-  // State untuk Filter & Search (Pusat Kontrol)
   filterVendor selectedCategory = filterVendor.noFilter;
   String searchQuery = "";
-
   int Vendor_index = 0;
+  String _userRole = 'TIM_INTERNAL_WO';
 
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Project Documents', 'index': 0},
     {'title': 'Selected Vendors', 'index': 1},
   ];
 
-  // Mengirim state ke halaman anak
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserRole();
+    _initDummyControllers();
+  }
+
+  Future<void> _fetchUserRole() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) {
+      final data =
+          await Supabase.instance.client
+              .from('profiles')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+      if (mounted && data != null) {
+        setState(() {
+          _userRole = data['role'] ?? 'TIM_INTERNAL_WO';
+        });
+      }
+    }
+  }
+
   Widget _buildContent() {
     switch (Vendor_index) {
       case 0:
-        // Tab Documents (UI Google Drive)
         return DocumentsPage(projectId: widget.projectId);
       case 1:
-        // Tab Vendors (List Vendor)
         return VendorPage(
           projectId: widget.projectId,
           searchQuery: searchQuery,
@@ -71,7 +90,6 @@ class VendorState extends State<Vendornavigator> {
     }
   }
 
-  // Controller Invoice (Disimpan sesuai kode asli Anda)
   late TextEditingController itemName;
   late TextEditingController estimatedCost;
   late TextEditingController actualCost;
@@ -82,9 +100,7 @@ class VendorState extends State<Vendornavigator> {
   late TextEditingController tax;
   late TextEditingController itemDescription;
 
-  @override
-  void initState() {
-    super.initState();
+  void _initDummyControllers() {
     itemName = TextEditingController();
     estimatedCost = TextEditingController();
     actualCost = TextEditingController();
@@ -125,12 +141,10 @@ class VendorState extends State<Vendornavigator> {
               final scaleFactor =
                   isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
-              // PERBAIKAN: Hapus SingleChildScrollView agar tidak konflik layout
               return Column(
                 mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Navbar (Fixed Top)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -142,49 +156,46 @@ class VendorState extends State<Vendornavigator> {
                       ),
                     ],
                   ),
-
-                  // HEADER (Search, Filter, Add)
-                  // Hanya ditampilkan jika di tab "Selected Vendors" (Index 1)
-                  // Tab Documents punya header sendiri di dalam halamannya
                   if (Vendor_index == 1) ...[
                     SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        filterButton(scaleFactor, isMobile),
-
-                        if (!isMobile) ...[
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: searchBar(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: Color(0xffBCBCCB),
-                                  width: 1,
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isMobile ? 20 : 0,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          filterButton(scaleFactor, isMobile),
+                          if (!isMobile) ...[
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: searchBar(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: Color(0xffBCBCCB),
+                                    width: 1,
+                                  ),
                                 ),
+                                scaleFactor: scaleFactor,
+                                width: 500 * scaleFactor,
+                                onChanged: (value) {
+                                  setState(() {
+                                    searchQuery = value;
+                                  });
+                                },
                               ),
-                              scaleFactor: scaleFactor,
-                              width: 500 * scaleFactor,
-                              onChanged: (value) {
-                                setState(() {
-                                  searchQuery = value;
-                                });
-                              },
                             ),
-                          ),
+                          ],
+                          SizedBox(width: 10),
+                          if (_userRole == 'MANAJEMEN_WO')
+                            addButton(scaleFactor, isMobile, Vendor_index),
                         ],
-                        SizedBox(width: 10),
-
-                        addButton(scaleFactor, isMobile, Vendor_index),
-                      ],
+                      ),
                     ),
                   ],
-
                   SizedBox(height: 20),
-
-                  // Content Area (Expanded agar mengisi sisa layar)
                   Expanded(child: _buildContent()),
                 ],
               );
@@ -244,7 +255,7 @@ class VendorState extends State<Vendornavigator> {
 
   Widget addButton(double scale, bool isMobile, int Vendor_index) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    final isDetailsPage = Vendor_index == 1; // 1 adalah tab Vendors
+    final isDetailsPage = Vendor_index == 1;
 
     return CustomButton(
       label: 'Add New',
@@ -295,11 +306,32 @@ class _addVendorState extends State<addVendor> {
     _fetchGlobalVendors();
   }
 
+  // --- PERBAIKAN: Fetch berdasarkan owner_id ---
   Future<void> _fetchGlobalVendors() async {
     try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+
+      // 1. Ambil Data Profile untuk dapatkan Manager ID
+      final profileData =
+          await Supabase.instance.client
+              .from('profiles')
+              .select('id, role, manager_id')
+              .eq('id', user.id)
+              .single();
+
+      final String managerId =
+          (profileData['role'] == 'MANAJEMEN_WO')
+              ? profileData['id']
+              : profileData['manager_id'];
+
+      // 2. Ambil Vendor yang owner_id-nya sesuai
       final res = await Supabase.instance.client
           .from('vendors')
-          .select('id, name, category');
+          .select('id, name, category')
+          .eq('owner_id', managerId) // FILTER PENTING
+          .order('name');
+
       if (mounted) {
         setState(() {
           availableVendors = List<Map<String, dynamic>>.from(res);
@@ -307,7 +339,8 @@ class _addVendorState extends State<addVendor> {
         });
       }
     } catch (e) {
-      debugPrint(e.toString());
+      debugPrint("Error fetching vendors: $e");
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
@@ -354,6 +387,8 @@ class _addVendorState extends State<addVendor> {
               child:
                   isLoading
                       ? Center(child: CircularProgressIndicator())
+                      : availableVendors.isEmpty
+                      ? Center(child: Text("No vendors available."))
                       : ListView.builder(
                         itemCount: availableVendors.length,
                         itemBuilder: (ctx, i) {
@@ -362,62 +397,53 @@ class _addVendorState extends State<addVendor> {
                             title: Text(v['name']),
                             subtitle: Text(v['category'] ?? '-'),
                             trailing: ElevatedButton(
-                            
-                                onPressed: () {
-                                  setState(() => selectedVendorId = v['id']);
-                                            _save();
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xffE673B2), // Pink Vow
-                                  foregroundColor: Colors.white,
-                                  elevation: 0,
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 20,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      5,
-                                    ), // Radius kotak 5
-                                  ),
+                              onPressed: () {
+                                setState(() => selectedVendorId = v['id']);
+                                _save();
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xffE673B2),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 20,
                                 ),
-                                child: Text(
-                                  "ADD",
-                                  style:TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 12 * effectiveScale,
-                                  ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5),
                                 ),
                               ),
-                            
+                              child: Text(
+                                "ADD",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12 * effectiveScale,
+                                ),
+                              ),
+                            ),
                           );
                         },
                       ),
             ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xffD5D4DF), // Abu-abu
-                      foregroundColor: const Color(0xff5E5757), // Teks Abu tua
-                      elevation: 0,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          5,
-                        ), // Radius kotak 5
-                      ),
-                    ),
-                    child: Text(
-                      "CANCEL",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12 * effectiveScale,
-                      ),
-                    ),
-                  ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xffD5D4DF),
+                foregroundColor: const Color(0xff5E5757),
+                elevation: 0,
+                padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(5),
+                ),
+              ),
+              child: Text(
+                "CANCEL",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12 * effectiveScale,
+                ),
+              ),
+            ),
           ],
         ),
       ),

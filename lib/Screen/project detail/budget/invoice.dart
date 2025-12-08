@@ -225,7 +225,7 @@ class _InvoicesState extends State<Invoices> {
                 scaleFactor: scale,
                 isMobile: isMobile,
                 projectId: widget.projectId,
-                initialData: item['full_data'], // Edit Mode
+                initialData: item['full_data'],
               ),
         );
       },
@@ -412,7 +412,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   paymentStatus _selectedStatus = paymentStatus.DP;
   bool _isSaving = false;
 
-  // List Item Dinamis (Default 1 item kosong untuk Add New)
   List<Map<String, dynamic>> _items = [];
 
   double _subtotalVal = 0;
@@ -594,7 +593,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 30),
 
-              // SECTION 1: Invoice Info
+              //  1: Invoice Info
               _buildSectionTitle("1. Invoice Information", effectiveScale),
               SizedBox(height: 10),
               Row(
@@ -634,7 +633,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // SECTION 2: Items (Multi-row)
+              //  2: Items (Multi-row)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -735,7 +734,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               }).toList(),
               SizedBox(height: 20),
 
-              // SECTION 3: Summary
+              //  3: Summary
               _buildSectionTitle("3. Summary", effectiveScale),
               SizedBox(height: 10),
               Row(
@@ -811,7 +810,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
               ),
               SizedBox(height: 20),
 
-              // SECTION 4: Payment Details
+              //  4: Payment Details
               _buildSectionTitle("4. Payment Details", effectiveScale),
               SizedBox(height: 10),
               _buildLabel('STATUS', effectiveScale),

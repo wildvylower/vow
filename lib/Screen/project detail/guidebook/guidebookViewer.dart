@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart'; 
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:http/http.dart' as http; // IMPORT HTTP
 
 class GuidebookViewer extends StatefulWidget {
@@ -16,8 +16,8 @@ class GuidebookViewer extends StatefulWidget {
 
 class _GuidebookViewerState extends State<GuidebookViewer> {
   final supabase = Supabase.instance.client;
-  
-  // Kita ubah Future-nya menjadi mengembalikan Bytes (Data Mentah)
+
+  // ubah Future jadi Bytes
   late Future<Uint8List?> _pdfBytesFuture;
 
   @override
@@ -30,18 +30,19 @@ class _GuidebookViewerState extends State<GuidebookViewer> {
   Future<Uint8List?> _fetchAndDownloadPdf() async {
     try {
       // 1. Ambil URL dari Database
-      final response = await supabase
-          .from('projects')
-          .select('guidebook_url')
-          .eq('id', widget.projectId)
-          .maybeSingle();
+      final response =
+          await supabase
+              .from('projects')
+              .select('guidebook_url')
+              .eq('id', widget.projectId)
+              .maybeSingle();
 
       if (response == null || response['guidebook_url'] == null) {
         return null; // Tidak ada data
       }
 
       String url = response['guidebook_url'] as String;
-      
+
       // Trik Anti-Cache: Tambahkan timestamp agar browser tidak pakai cache lama
       if (url.contains('?')) {
         url += "&t=${DateTime.now().millisecondsSinceEpoch}";
@@ -55,17 +56,18 @@ class _GuidebookViewerState extends State<GuidebookViewer> {
       final httpResponse = await http.get(Uri.parse(url));
 
       if (httpResponse.statusCode == 200) {
-        debugPrint("Download Sukses! Ukuran: ${httpResponse.bodyBytes.length} bytes");
+        debugPrint(
+          "Download Sukses! Ukuran: ${httpResponse.bodyBytes.length} bytes",
+        );
         return httpResponse.bodyBytes; // Kembalikan file aslinya
       } else {
         debugPrint("Gagal Download. Status: ${httpResponse.statusCode}");
         throw Exception("HTTP Error: ${httpResponse.statusCode}");
       }
-
     } catch (e) {
       debugPrint("Error fetching PDF: $e");
       // Lempar error agar tertangkap di UI
-      throw Exception(e.toString()); 
+      throw Exception(e.toString());
     }
   }
 
@@ -75,17 +77,16 @@ class _GuidebookViewerState extends State<GuidebookViewer> {
 
     return SizedBox(
       width: double.infinity,
-      height: MediaQuery.of(context).size.height - 100, 
+      height: MediaQuery.of(context).size.height - 100,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final availableWidth = constraints.maxWidth;
-          final scaleFactor = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
-          
+          final scaleFactor =
+              isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
           return FutureBuilder<Uint8List?>(
             future: _pdfBytesFuture,
             builder: (context, snapshot) {
-              
               // 1. LOADING
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(
@@ -96,7 +97,7 @@ class _GuidebookViewerState extends State<GuidebookViewer> {
                       SizedBox(height: 10),
                       Text("Mendownload Dokumen..."),
                     ],
-                  )
+                  ),
                 );
               }
 
@@ -106,18 +107,25 @@ class _GuidebookViewerState extends State<GuidebookViewer> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 40, color: Colors.red),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 40,
+                        color: Colors.red,
+                      ),
                       const SizedBox(height: 10),
-                      Text("Gagal memuat PDF:\n${snapshot.error}", textAlign: TextAlign.center),
+                      Text(
+                        "Gagal memuat PDF:\n${snapshot.error}",
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 10),
                       ElevatedButton(
                         onPressed: () {
                           setState(() {
                             _pdfBytesFuture = _fetchAndDownloadPdf();
                           });
-                        }, 
-                        child: const Text("Coba Lagi")
-                      )
+                        },
+                        child: const Text("Coba Lagi"),
+                      ),
                     ],
                   ),
                 );
@@ -131,9 +139,20 @@ class _GuidebookViewerState extends State<GuidebookViewer> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(FontAwesomeIcons.filePdf, size: 60 * scaleFactor, color: Colors.grey.shade300),
+                      Icon(
+                        FontAwesomeIcons.filePdf,
+                        size: 60 * scaleFactor,
+                        color: Colors.grey.shade300,
+                      ),
                       const SizedBox(height: 20),
-                      Text("Guidebook Belum Tersedia", style: TextStyle(fontSize: 18 * scaleFactor, fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
+                      Text(
+                        "Guidebook Belum Tersedia",
+                        style: TextStyle(
+                          fontSize: 18 * scaleFactor,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade500,
+                        ),
+                      ),
                     ],
                   ),
                 );

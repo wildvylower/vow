@@ -268,7 +268,7 @@ class _TeamManagementState extends State<TeamManagement> {
                 style: GoogleFonts.montserrat(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: const Color(0xff2B3674),
+                  color: const Color.fromARGB(255, 0, 0, 0),
                 ),
               ),
               const SizedBox(height: 30),
@@ -281,7 +281,7 @@ class _TeamManagementState extends State<TeamManagement> {
                 Expanded(
                   child: _buildSectionHeader(
                     "System Accounts",
-                    "Users with login access (Internal & Clients)",
+                    "Users with login access (Internal Team & Clients)",
                   ),
                 ),
                 _buildAddButton(
@@ -452,7 +452,7 @@ class _TeamManagementState extends State<TeamManagement> {
                                     ),
                                   ),
                                   Text(
-                                    'ID: ${user['id'].toString().substring(0, 6)}...',
+                                    'ID: ${user['id'].toString().substring(0, 8)}...',
                                     style: GoogleFonts.montserrat(
                                       fontSize: 12,
                                       color: Colors.grey,

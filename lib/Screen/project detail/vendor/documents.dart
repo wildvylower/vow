@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:vow_web/widgets/addButton.dart'; // Import CustomButton
 
 class DocumentsPage extends StatefulWidget {
   final String projectId;
@@ -162,7 +163,6 @@ class _DocumentsPageState extends State<DocumentsPage> {
     }
   }
 
-  // Updated: Menggunakan Custom Dialog
   Future<void> _renameFile(String id, String oldName) async {
     await showDialog(
       context: context,
@@ -180,7 +180,6 @@ class _DocumentsPageState extends State<DocumentsPage> {
     );
   }
 
-  // Updated: Menggunakan Custom Dialog
   Future<void> _changeVisibility(String id, String currentVisibility) async {
     await showDialog(
       context: context,
@@ -241,31 +240,14 @@ class _DocumentsPageState extends State<DocumentsPage> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                        // REVISI: Menggunakan CustomButton agar konsisten
                         if (canAdd)
-                          ElevatedButton.icon(
+                          CustomButton(
+                            label: "Add New File",
+                            icon: FontAwesomeIcons.plus,
                             onPressed: _uploadFile,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xffE673B2),
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 20 * scaleFactor,
-                                vertical: 15 * scaleFactor,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            icon: Icon(
-                              Icons.upload_file,
-                              size: 18 * scaleFactor,
-                            ),
-                            label: Text(
-                              "Add New File",
-                              style: GoogleFonts.montserrat(
-                                fontSize: 12 * scaleFactor,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            scale: scaleFactor,
+                            isMobile: isMobile,
                           ),
                       ],
                     ),

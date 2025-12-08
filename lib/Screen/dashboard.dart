@@ -319,6 +319,7 @@ class _DashboardState extends State<Dashboard> {
                                   final totalTaskCount = tasks.length;
 
                                   // -- PERBAIKAN LOGIKA FILTER --
+                                  // Pastikan status dicek secara case-insensitive
                                   final overdueCount =
                                       tasks.where((t) {
                                         if (t['due_date'] == null) return false;
@@ -343,6 +344,7 @@ class _DashboardState extends State<Dashboard> {
                                   );
 
                                   // Attention List (Pending & Due Date terdekat)
+                                  // HANYA MENAMPILKAN YANG BELUM SELESAI
                                   final pendingTasks =
                                       tasks.where((t) {
                                           final status =
@@ -894,11 +896,21 @@ class _DashboardState extends State<Dashboard> {
                         separator: Gap(8 * scale),
                         items:
                             activities.map((t) {
-                              // --- UPDATE: FORMAT STATUS ---
-                              final String rawStatus =
-                                  (t['status'] ?? '-').toString();
-                              final String displayStatus =
-                                  rawStatus.replaceAll('_', ' ').toUpperCase();
+                              // --- UPDATE: FORMAT STATUS KONSISTEN ---
+                              String rawStatus =
+                                  (t['status'] ?? 'unknown').toString();
+                              String displayStatus;
+
+                              // Cek khusus untuk 'todo' agar dipisah jadi 'TO DO'
+                              if (rawStatus.toLowerCase() == 'todo') {
+                                displayStatus = 'TO DO';
+                              } else {
+                                // Status lain replace underscore & uppercase
+                                displayStatus =
+                                    rawStatus
+                                        .replaceAll('_', ' ')
+                                        .toUpperCase();
+                              }
 
                               return Text(
                                 'Task ${t['title']} status is updated to $displayStatus',

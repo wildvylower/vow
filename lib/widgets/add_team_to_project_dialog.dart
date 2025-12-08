@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:vow_web/main.dart'; // Pastikan import getActiveManagerId ada
+import 'package:vow_web/main.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 
 class AddTeamToProjectDialog extends StatefulWidget {
   final String projectId;
@@ -28,12 +30,11 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
       return;
     }
 
-    // 1. Ambil daftar staff dari tabel 'team_members'
     final res = await Supabase.instance.client
         .from('team_members')
         .select('id, name')
         .eq('manager_id', managerId)
-        .eq('status', 'Active') // Hanya ambil staff yang aktif
+        .eq('status', 'Active')
         .order('name');
 
     if (mounted) {
@@ -47,8 +48,6 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
   Future<void> _save() async {
     if (selectedMemberId == null) return;
     try {
-      // 2. Simpan ke tabel relasi 'project_members'
-      // Pastikan kolom di DB bernama 'member_id'
       await Supabase.instance.client.from('project_members').insert({
         'project_id': widget.projectId,
         'member_id': selectedMemberId,
@@ -57,66 +56,161 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       debugPrint("Error adding team: $e");
-      // Abaikan jika error duplikat, tutup saja
       if (mounted) Navigator.pop(context, true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        width: 400,
-        height: 250,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              "Add Team Member",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale =
+            isMobile ? 1.0 : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
+        final effectiveScale = isMobile ? 1.0 : scale;
+
+        return Dialog(
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          backgroundColor: Colors.transparent,
+          child: Container(
+            padding: EdgeInsets.all(24 * effectiveScale),
+            width: isMobile ? double.infinity : 400 * scale,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(height: 20),
-            isLoading
-                ? const CircularProgressIndicator()
-                : DropdownButtonFormField<String>(
-                  hint: const Text("Select Crew / Staff"),
-                  value: selectedMemberId,
-                  items:
-                      allTeamMembers.map((m) {
-                        return DropdownMenuItem(
-                          value: m['id'] as String,
-                          child: Text(m['name'] ?? 'Unknown'),
-                        );
-                      }).toList(),
-                  onChanged: (val) => setState(() => selectedMemberId = val),
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Text(
+                    "Add Team Member",
+                    style: GoogleFonts.montserrat(
+                      fontSize: 16 * effectiveScale,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black,
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                 ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _save,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xffE673B2),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 30,
-                  vertical: 15,
+                SizedBox(height: 30),
+
+                // --- LABEL ---
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: Text(
+                    "SELECT STAFF",
+                    style: GoogleFonts.montserrat(
+                      fontSize: 12 * effectiveScale,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              ),
-              child: const Text("ADD TO PROJECT"),
+
+                // --- DROPDOWN ---
+                isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : DropdownButtonFormField<String>(
+                      hint: Text(
+                        "Select Crew / Staff",
+                        style: GoogleFonts.montserrat(
+                          fontSize: 14 * effectiveScale,
+                          color: const Color(0xffCBC5CF),
+                        ),
+                      ),
+                      value: selectedMemberId,
+                      items:
+                          allTeamMembers.map((m) {
+                            return DropdownMenuItem(
+                              value: m['id'] as String,
+                              child: Text(
+                                m['name'] ?? 'Unknown',
+                                style: GoogleFonts.montserrat(
+                                  fontSize: 14 * effectiveScale,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                      onChanged:
+                          (val) => setState(() => selectedMemberId = val),
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: const Color(0xffEFE8F3),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
+                      dropdownColor: Colors.white,
+                    ),
+
+                SizedBox(height: 30),
+
+                // --- ACTION BUTTONS ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffD5D4DF),
+                        foregroundColor: const Color(0xff5E5757),
+                        elevation: 0,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "CANCEL",
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * effectiveScale,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: _save,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffE673B2),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "ADD TO PROJECT",
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * effectiveScale,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

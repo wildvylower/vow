@@ -117,7 +117,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
   // Editor Logic
   bool _isEditorVisible = true;
 
-  // --- CSS EDITOR (Tampilan saat Edit) ---
+  // --- CSS EDITOR ---
   final String _antiFreezeCss = """
     <style>
       ::-webkit-scrollbar { display: none; width: 0px; background: transparent; }
@@ -448,7 +448,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
   }
 
   // --- FITUR UTAMA: DOWNLOAD PDF VIA JS (WYSIWYG) ---
-  // Ini kunci agar PDF 100% sama dengan yang diedit (Tabel, Gambar, Warna)
   Future<void> _downloadPdfJs() async {
     setState(() => _isSaving = true);
     try {
@@ -1086,14 +1085,13 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                             ),
                                           ),
 
-                                          // --- BAGIAN INI YANG DIUBAH ---
                                           title:
                                               _editingPageId == _pages[index].id
                                                   ? TextField(
                                                     controller:
                                                         _titleController,
                                                     focusNode: _titleFocusNode,
-                                                    // Simpan saat Enter atau Klik luar
+                                                    // Simpan pas Enter atau click luar
                                                     onSubmitted:
                                                         (_) => _saveTitle(),
                                                     onTapOutside:

@@ -217,8 +217,13 @@ class _TeamManagementState extends State<TeamManagement> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 24),
+      body: SafeArea(
+        child : Column(children: [
+          Container (
+          height:  80,
+          ),
+          Expanded(
+            child: SingleChildScrollView(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
           child: Column(
@@ -356,6 +361,14 @@ class _TeamManagementState extends State<TeamManagement> {
           ),
         ),
       ),
+          )
+         
+          
+        ],)
+        
+       
+      )
+      
     );
   }
 

@@ -79,7 +79,6 @@ class _VendorsScreenState extends State<VendorsScreen> {
         return;
       }
 
-      // PERBAIKAN: Gunakan owner_id, bukan created_by
       final data = await _supabase
           .from('vendors')
           .select()
@@ -682,7 +681,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         'address': addressController.text,
         'notes': notesController.text,
         'created_by': managerId,
-        'owner_id': managerId, // PERBAIKAN: Menambahkan owner_id
+        'owner_id': managerId,
       };
 
       if (isEditing) {
@@ -771,6 +770,10 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                       ),
                     ),
                     isExpanded: true,
+                    // --- REVISI: Background Putih & Rounded ---
+                    dropdownColor: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    // ------------------------------------------
                     icon: const Icon(
                       Icons.arrow_drop_down,
                       color: Color(0xff917492),

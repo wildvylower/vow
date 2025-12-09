@@ -16,12 +16,9 @@ import 'package:vow_web/Screen/settings/team_management.dart';
 import 'package:vow_web/Screen/settings/company_settings.dart';
 
 class Sidebar extends StatefulWidget {
-  final String userRole; 
+  final String userRole;
 
-  const Sidebar({
-    super.key,
-    this.userRole = 'MANAJEMEN_WO',
-  }); 
+  const Sidebar({super.key, this.userRole = 'MANAJEMEN_WO'});
 
   @override
   _SidebarState createState() => _SidebarState();
@@ -30,7 +27,7 @@ class Sidebar extends StatefulWidget {
 class _SidebarState extends State<Sidebar> {
   int active_index = 0;
   Widget? _customScreen;
-  bool menuIsOpen = false; 
+  bool menuIsOpen = false;
   bool _isSettingsExpanded = false; // State untuk dropdown
 
   final List<Map<String, dynamic>> _allNavItems = [
@@ -47,7 +44,7 @@ class _SidebarState extends State<Sidebar> {
         {'title': 'My Profile', 'index': 5, 'icon': Icons.person},
         {'title': 'Team Management', 'index': 6, 'icon': Icons.group},
         {'title': 'Company Settings', 'index': 7, 'icon': Icons.business},
-      ]
+      ],
     },
   ];
 
@@ -187,7 +184,8 @@ class _SidebarState extends State<Sidebar> {
         child: Container(
           color: const Color(0xffF799BB),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, // PENTING: Agar item menempel ke kiri
+            crossAxisAlignment:
+                CrossAxisAlignment.start, // PENTING: Agar item menempel ke kiri
             children: [
               const SizedBox(height: 20),
               Padding(
@@ -196,34 +194,143 @@ class _SidebarState extends State<Sidebar> {
                   children: [
                     CircleAvatar(
                       radius: isMobile ? 16 : (isTablet ? 16 : 18),
-                      backgroundImage: const AssetImage('images/profile.jpg'),
+                      backgroundImage: const AssetImage('images/app_logo.png'),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 30),
-              
+
               // GANTI ListView DENGAN SingleChildScrollView + Column
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start, // PENTING: Agar lebar container dipatuhi
-                    children: _navItems.map((item) {
-                      
-                      bool hasChildren = item.containsKey('children');
-                      bool isActive = hasChildren 
-                          ? (item['children'] as List).any((child) => child['index'] == active_index)
-                          : (active_index == item['index'] && _customScreen == null);
+                    crossAxisAlignment:
+                        CrossAxisAlignment
+                            .start, // PENTING: Agar lebar container dipatuhi
+                    children:
+                        _navItems.map((item) {
+                          bool hasChildren = item.containsKey('children');
+                          bool isActive =
+                              hasChildren
+                                  ? (item['children'] as List).any(
+                                    (child) => child['index'] == active_index,
+                                  )
+                                  : (active_index == item['index'] &&
+                                      _customScreen == null);
 
-                      if (hasChildren) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start, // Pastikan sub-column juga rata kiri
-                          children: [
-                            // 1. TOMBOL INDUK (SETTINGS)
-                            GestureDetector(
+                          if (hasChildren) {
+                            return Column(
+                              crossAxisAlignment:
+                                  CrossAxisAlignment
+                                      .start, // Pastikan sub-column juga rata kiri
+                              children: [
+                                // 1. TOMBOL INDUK (SETTINGS)
+                                GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _isSettingsExpanded =
+                                          !_isSettingsExpanded;
+                                    });
+                                  },
+                                  child: _buildMenuItem(
+                                    isMobile: isMobile,
+                                    isTablet: isTablet,
+                                    isActive: isActive,
+                                    imagePath: item['image'],
+                                    title: item['title'],
+                                    suffix: Icon(
+                                      _isSettingsExpanded
+                                          ? Icons.keyboard_arrow_up
+                                          : Icons.keyboard_arrow_down,
+                                      color:
+                                          isActive
+                                              ? Colors.white
+                                              : const Color(0xffFFDAE7),
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
+
+                                // 2. ANAK-ANAK MENU
+                                if (_isSettingsExpanded)
+                                  ...(item['children'] as List).map((child) {
+                                    bool isChildActive =
+                                        active_index == child['index'] &&
+                                        _customScreen == null;
+                                    return GestureDetector(
+                                      onTap: () {
+                                        setState(() {
+                                          _customScreen = null;
+                                          active_index = child['index'];
+                                          if (isMobile) menuIsOpen = false;
+                                        });
+                                      },
+                                      child: Container(
+                                        // Lebar container child manual
+                                        width: isMobile ? 160 : 200,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                          horizontal: 15,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              isChildActive
+                                                  ? const Color(0xffE68BAC)
+                                                  : Colors.transparent,
+                                          borderRadius: const BorderRadius.only(
+                                            topRight: Radius.circular(10),
+                                            bottomRight: Radius.circular(10),
+                                          ),
+                                        ),
+                                        child: Container(
+                                          margin: EdgeInsets.only(left: 20),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                child['icon'],
+                                                size: isMobile ? 18 : 20,
+                                                color:
+                                                    isChildActive
+                                                        ? Colors.white
+                                                        : const Color(
+                                                          0xffFFDAE7,
+                                                        ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: AutoSizeText(
+                                                  child['title'],
+                                                  maxLines: 1,
+                                                  style: GoogleFonts.montserrat(
+                                                    color:
+                                                        isChildActive
+                                                            ? Colors.white
+                                                            : const Color(
+                                                              0xffFFDAE7,
+                                                            ),
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                              ],
+                            );
+                          } else {
+                            // MENU BIASA
+                            return GestureDetector(
                               onTap: () {
                                 setState(() {
-                                  _isSettingsExpanded = !_isSettingsExpanded;
+                                  _customScreen = null;
+                                  active_index = item['index'];
+                                  if (isMobile) menuIsOpen = false;
+                                  _isSettingsExpanded = false;
                                 });
                               },
                               child: _buildMenuItem(
@@ -232,92 +339,14 @@ class _SidebarState extends State<Sidebar> {
                                 isActive: isActive,
                                 imagePath: item['image'],
                                 title: item['title'],
-                                suffix: Icon(
-                                  _isSettingsExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                                  color: isActive ? Colors.white : const Color(0xffFFDAE7),
-                                  size: 16,
-                                ),
                               ),
-                            ),
-                            
-                            // 2. ANAK-ANAK MENU
-                            if (_isSettingsExpanded)
-                              ... (item['children'] as List).map((child) {
-                                bool isChildActive = active_index == child['index'] && _customScreen == null;
-                                return GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _customScreen = null;
-                                      active_index = child['index'];
-                                      if (isMobile) menuIsOpen = false;
-                                    });
-                                  },
-                                  child: Container(
-                                    // Lebar container child manual
-                                    width: isMobile ? 160 : 200, 
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 15),
-                                    decoration: BoxDecoration(
-                                      color: isChildActive ? const Color(0xffE68BAC): Colors.transparent,
-                                      borderRadius: const BorderRadius.only(
-                                        topRight: Radius.circular(10),
-                                        bottomRight: Radius.circular(10),
-                                      ),
-                                    ),
-                                    child: Container(
-                                      margin: EdgeInsets.only(left: 20),
-                                      child:  Row(
-                                      children: [
-                                        Icon(
-                                          child['icon'], 
-                                          size: isMobile ? 18 : 20,
-                                          color: isChildActive ? Colors.white : const Color(0xffFFDAE7),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: AutoSizeText(
-                                            child['title'],
-                                            maxLines: 1,
-                                            style: GoogleFonts.montserrat(
-                                              color: isChildActive ? Colors.white : const Color(0xffFFDAE7),
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    )
-                                   
-                                  ),
-                                );
-                              }).toList(),
-                          ],
-                        );
-                      } else {
-                        // MENU BIASA
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _customScreen = null;
-                              active_index = item['index'];
-                              if (isMobile) menuIsOpen = false;
-                              _isSettingsExpanded = false;
-                            });
-                          },
-                          child: _buildMenuItem(
-                            isMobile: isMobile,
-                            isTablet: isTablet,
-                            isActive: isActive,
-                            imagePath: item['image'],
-                            title: item['title'],
-                          ),
-                        );
-                      }
-                    }).toList(),
+                            );
+                          }
+                        }).toList(),
                   ),
                 ),
               ),
-              
+
               // Tombol Logout
               ListTile(
                 leading: const Icon(Icons.logout, color: Colors.white),
@@ -345,10 +374,7 @@ class _SidebarState extends State<Sidebar> {
     Widget? suffix,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 10,
-        horizontal: 15,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 15),
       width: isMobile ? 160 : 200,
       decoration: BoxDecoration(
         color: isActive ? const Color(0xffFFAFCC) : Colors.transparent,
@@ -358,7 +384,8 @@ class _SidebarState extends State<Sidebar> {
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween, // Agar suffix (panah) di kanan
+        mainAxisAlignment:
+            MainAxisAlignment.spaceBetween, // Agar suffix (panah) di kanan
         children: [
           Expanded(
             child: Row(
@@ -416,25 +443,28 @@ class _SidebarState extends State<Sidebar> {
                     ),
                     const SizedBox(height: 30),
                     ..._navItems.map((item) {
-                      
                       bool hasChildren = item.containsKey('children');
                       // Cek jika salah satu anak aktif, maka parent (Settings) terlihat aktif
-                      bool isActive = hasChildren 
-                          ? (item['children'] as List).any((child) => child['index'] == active_index)
-                          : (active_index == item['index'] && _customScreen == null);
+                      bool isActive =
+                          hasChildren
+                              ? (item['children'] as List).any(
+                                (child) => child['index'] == active_index,
+                              )
+                              : (active_index == item['index'] &&
+                                  _customScreen == null);
 
                       return GestureDetector(
                         onTap: () {
                           setState(() {
-                             // Jika sidebar tertutup diklik: Buka sidebar
-                             menuIsOpen = true;
-                             if (hasChildren) {
-                               // Jika settings, otomatis expand dropdownnya
-                               _isSettingsExpanded = true;
-                             } else {
-                               _customScreen = null;
-                               active_index = item['index'];
-                             }
+                            // Jika sidebar tertutup diklik: Buka sidebar
+                            menuIsOpen = true;
+                            if (hasChildren) {
+                              // Jika settings, otomatis expand dropdownnya
+                              _isSettingsExpanded = true;
+                            } else {
+                              _customScreen = null;
+                              active_index = item['index'];
+                            }
                           });
                         },
                         child: Container(

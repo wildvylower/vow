@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart'; // Untuk Input Formatter
 
 // Import Widget Eksternal
 import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
@@ -19,8 +20,7 @@ class Overview extends StatefulWidget {
 
 class _OverviewState extends State<Overview> {
   final supabase = Supabase.instance.client;
-  String _userRole =
-      'TIM_INTERNAL_WO'; // Default ke level terendah untuk keamanan
+  String _userRole = 'TIM_INTERNAL_WO';
 
   @override
   void initState() {
@@ -66,7 +66,6 @@ class _OverviewState extends State<Overview> {
         }
       }
 
-      // Sort Abjad
       teamList.sort(
         (a, b) => (a['name'] as String).compareTo(b['name'] as String),
       );
@@ -112,7 +111,6 @@ class _OverviewState extends State<Overview> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    // Cek permission: Hanya MANAJEMEN_WO yang boleh edit/add
     final bool canEdit = _userRole == 'MANAJEMEN_WO';
 
     if (widget.projectId == null) {
@@ -142,7 +140,6 @@ class _OverviewState extends State<Overview> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- BARIS 1: EVENT & CLIENT ---
                   IntrinsicHeight(
                     child: ResponsiveRowColumn(
                       layout:
@@ -159,14 +156,16 @@ class _OverviewState extends State<Overview> {
                             title: 'Event Details',
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
-                            // LOGIC: Jika canEdit true, pass fungsi. Jika false, pass null (tombol hilang).
                             onEdit:
                                 canEdit
                                     ? () => showDialog(
                                       context: context,
                                       builder:
-                                          (_) =>
-                                              editEvent(projectData: project),
+                                          (_) => editEvent(
+                                            projectData: project,
+                                            scale: scaleFactor,
+                                            isMobile: isMobile,
+                                          ),
                                     )
                                     : null,
                             content: Column(
@@ -198,8 +197,11 @@ class _OverviewState extends State<Overview> {
                                     ? () => showDialog(
                                       context: context,
                                       builder:
-                                          (_) =>
-                                              clientInfo(projectData: project),
+                                          (_) => clientInfo(
+                                            projectData: project,
+                                            scale: scaleFactor,
+                                            isMobile: isMobile,
+                                          ),
                                     )
                                     : null,
                             content: Column(
@@ -226,7 +228,7 @@ class _OverviewState extends State<Overview> {
 
                   const SizedBox(height: 20),
 
-                  // --- BARIS 2: PROGRESS & BUDGET ---
+                  // --- BARIS 2: PROGRESS & PAYMENT STATUS (UPDATED) ---
                   IntrinsicHeight(
                     child: ResponsiveRowColumn(
                       layout:
@@ -398,31 +400,62 @@ class _OverviewState extends State<Overview> {
                           ),
                         ),
 
+                        // --- NEW: PAYMENT STATUS CARD (REPLACED BUDGET SUMMARY) ---
                         ResponsiveRowColumnItem(
                           rowFlex: 1,
                           child: _buildCard(
-                            title: 'Budget Summary',
+                            title: 'Payment Status',
                             scaleFactor: scaleFactor,
                             isMobile: isMobile,
-                            content: StreamBuilder(
-                              stream: supabase
-                                  .from('budgets')
-                                  .stream(primaryKey: ['id'])
-                                  .eq('project_id', widget.projectId!),
-                              builder: (context, budgetSnapshot) {
-                                double totalUsed = 0;
-                                if (budgetSnapshot.hasData) {
-                                  for (var item in budgetSnapshot.data!) {
-                                    totalUsed += (item['actual_cost'] ?? 0);
-                                  }
-                                }
-                                double limit =
-                                    (project['total_budget_limit'] ?? 0)
-                                        .toDouble();
-                                double percent =
-                                    limit == 0
+                            onEdit:
+                                canEdit
+                                    ? () => showDialog(
+                                      context: context,
+                                      builder:
+                                          (_) => EditPaymentDialog(
+                                            projectData: project,
+                                            scale: scaleFactor,
+                                            isMobile: isMobile,
+                                          ),
+                                    )
+                                    : null,
+                            content: Builder(
+                              builder: (context) {
+                                // Ambil data dari Project Stream
+                                double totalPayment =
+                                    (project['total_payment'] ?? 0).toDouble();
+                                double paidAmount =
+                                    (project['paid_amount'] ?? 0).toDouble();
+                                String status =
+                                    project['payment_status'] ?? 'unpaid';
+
+                                double percentage =
+                                    totalPayment == 0
                                         ? 0
-                                        : (totalUsed / limit).clamp(0.0, 1.0);
+                                        : (paidAmount / totalPayment).clamp(
+                                          0.0,
+                                          1.0,
+                                        );
+
+                                // Logic Label Status
+                                String statusLabel =
+                                    "${(percentage * 100).toStringAsFixed(0)}% Paid";
+                                Color statusColor = const Color(0xffF799BB);
+
+                                if (status == 'paid' || percentage >= 1.0) {
+                                  statusLabel = "Fully Paid";
+                                  statusColor = Colors.green;
+                                  percentage = 1.0; // Paksa penuh visualnya
+                                } else if (paidAmount > 0) {
+                                  statusLabel = "Partially Paid";
+                                  statusColor = const Color(0xffE673B2);
+                                }
+
+                                final formatter = NumberFormat.currency(
+                                  locale: 'id_ID',
+                                  symbol: 'Rp ',
+                                  decimalDigits: 0,
+                                );
 
                                 return Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -432,32 +465,63 @@ class _OverviewState extends State<Overview> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
+                                      // Label Nominal
                                       Text(
-                                        "${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(totalUsed)} / ${NumberFormat.currency(locale: 'id', symbol: 'Rp ', decimalDigits: 0).format(limit)}",
-                                        style: const TextStyle(
-                                          fontSize: 18,
+                                        "${formatter.format(paidAmount)} / ${formatter.format(totalPayment)}",
+                                        style: GoogleFonts.montserrat(
+                                          fontSize: 18 * scaleFactor,
                                           fontWeight: FontWeight.bold,
+                                          color: Colors.black87,
                                         ),
                                       ),
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: 15),
+
+                                      // Progress Bar
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
                                         child: LinearProgressIndicator(
-                                          value: percent,
+                                          value: percentage,
                                           minHeight: 15,
                                           backgroundColor: Colors.grey[200],
                                           valueColor:
                                               AlwaysStoppedAnimation<Color>(
-                                                percent > 1.0
-                                                    ? Colors.red
-                                                    : const Color(0xffF799BB),
+                                                statusColor,
                                               ),
                                         ),
                                       ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        "Used: ${(percent * 100).toStringAsFixed(1)}%",
+                                      const SizedBox(height: 15),
+
+                                      // Status Text
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: statusColor.withOpacity(0.1),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          statusLabel,
+                                          style: GoogleFonts.montserrat(
+                                            color: statusColor,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12 * scaleFactor,
+                                          ),
+                                        ),
                                       ),
+                                      const SizedBox(height: 10),
+                                      if (totalPayment > 0 &&
+                                          paidAmount < totalPayment)
+                                        Text(
+                                          "Remaining: ${formatter.format(totalPayment - paidAmount)}",
+                                          style: GoogleFonts.montserrat(
+                                            fontSize: 12 * scaleFactor,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 );
@@ -525,15 +589,12 @@ class _OverviewState extends State<Overview> {
                     ).format(DateTime.parse(task['updated_at']))
                     : '-';
 
-            // --- PERBAIKAN LOGIC DISPLAY STATUS ---
             String rawStatus = (task['status'] ?? '').toString();
             String displayStatus;
 
-            // Jika status 'todo', paksa jadi 'TO DO' (pakai spasi)
             if (rawStatus.toLowerCase() == 'todo') {
               displayStatus = 'TO DO';
             } else {
-              // Sisanya (in_progress, completed, dll) replace underscore & uppercase
               displayStatus = rawStatus.replaceAll('_', ' ').toUpperCase();
             }
 
@@ -568,7 +629,6 @@ class _OverviewState extends State<Overview> {
     );
   }
 
-  // UPDATE: Active Team (Ada parameter canEdit)
   Widget _buildActiveTeamSection(
     String projectId,
     bool isMobile,
@@ -585,7 +645,6 @@ class _OverviewState extends State<Overview> {
           title: "Active Team",
           scaleFactor: scale,
           isMobile: isMobile,
-          // LOGIC: Tombol tambah (+) hanya muncul jika canEdit = true
           extraAction:
               canEdit
                   ? IconButton(
@@ -667,8 +726,8 @@ class _OverviewState extends State<Overview> {
     required double scaleFactor,
     required bool isMobile,
     required Widget content,
-    VoidCallback? onEdit, // Jika null, tombol tidak muncul
-    Widget? extraAction, // Jika null, widget tidak muncul
+    VoidCallback? onEdit,
+    Widget? extraAction,
   }) {
     return Container(
       padding: EdgeInsets.all(20 * scaleFactor),
@@ -742,10 +801,247 @@ class _OverviewState extends State<Overview> {
   }
 }
 
-// --- INTERNAL CLASS 1: Edit Event ---
+// --- EDIT PAYMENT DIALOG (NEW) ---
+class EditPaymentDialog extends StatefulWidget {
+  final Map<String, dynamic> projectData;
+  final double scale;
+  final bool isMobile;
+
+  const EditPaymentDialog({
+    super.key,
+    required this.projectData,
+    required this.scale,
+    required this.isMobile,
+  });
+
+  @override
+  State<EditPaymentDialog> createState() => _EditPaymentDialogState();
+}
+
+class _EditPaymentDialogState extends State<EditPaymentDialog> {
+  late TextEditingController _totalCtrl;
+  late TextEditingController _paidCtrl;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _totalCtrl = TextEditingController(
+      text: (widget.projectData['total_payment'] ?? 0).toInt().toString(),
+    );
+    _paidCtrl = TextEditingController(
+      text: (widget.projectData['paid_amount'] ?? 0).toInt().toString(),
+    );
+  }
+
+  Future<void> _save(bool markFullyPaid) async {
+    setState(() => _isLoading = true);
+    try {
+      double total =
+          double.tryParse(_totalCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+          0;
+      double paid =
+          double.tryParse(_paidCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+          0;
+
+      String status = 'partial';
+
+      if (markFullyPaid) {
+        paid = total;
+        status = 'paid';
+      } else {
+        if (paid >= total && total > 0)
+          status = 'paid';
+        else if (paid == 0)
+          status = 'unpaid';
+      }
+
+      await Supabase.instance.client
+          .from('projects')
+          .update({
+            'total_payment': total,
+            'paid_amount': paid,
+            'payment_status': status,
+          })
+          .eq('id', widget.projectData['id']);
+
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
+
+    return Dialog(
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * effectiveScale),
+        width: widget.isMobile ? double.infinity : 500 * widget.scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: _labelText('Update Payment', effectiveScale)),
+              SizedBox(height: 30),
+
+              _labelText('TOTAL BILL (Rp)', effectiveScale),
+              SizedBox(height: 5),
+              _inputText(_totalCtrl, 'Enter total amount', effectiveScale),
+
+              SizedBox(height: 20),
+
+              _labelText('PAID AMOUNT (Rp)', effectiveScale),
+              SizedBox(height: 5),
+              _inputText(_paidCtrl, 'Enter paid amount', effectiveScale),
+
+              SizedBox(height: 30),
+
+              // Tombol Mark Full Paid (Cepat)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _isLoading ? null : () => _save(true),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.green),
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.check_circle, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Text(
+                        "MARK AS FULLY PAID",
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              SizedBox(height: 20),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffD5D4DF),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 20 * effectiveScale,
+                        horizontal: 16 * effectiveScale,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'CANCEL',
+                      style: TextStyle(
+                        fontSize: 12 * effectiveScale,
+                        color: Color(0xff5E5757),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : () => _save(false),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffE673B2),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 20 * effectiveScale,
+                        horizontal: 16 * effectiveScale,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'SAVE CHANGES',
+                      style: TextStyle(
+                        fontSize: 12 * effectiveScale,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _labelText(String text, double scale) {
+    return Text(
+      text,
+      style: TextStyle(fontSize: 14 * scale, color: Colors.black),
+    );
+  }
+
+  Widget _inputText(
+    TextEditingController controller,
+    String hintText,
+    double scale,
+  ) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: TextStyle(color: Colors.grey, fontSize: 14 * scale),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        filled: true,
+        fillColor: Color(0xffEFE8F3),
+      ),
+    );
+  }
+}
+
+// --- EXISTING CLASSES (Edit Event & Client Info) ---
 class editEvent extends StatefulWidget {
   final Map<String, dynamic> projectData;
-  const editEvent({super.key, required this.projectData});
+  final double scale;
+  final bool isMobile;
+
+  const editEvent({
+    super.key,
+    required this.projectData,
+    required this.scale,
+    required this.isMobile,
+  });
+
   @override
   State<editEvent> createState() => _editEventState();
 }
@@ -794,107 +1090,99 @@ class _editEventState extends State<editEvent> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = MediaQuery.of(context).size.width;
-        final scale = isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
+    // Gunakan effectiveScale agar konsisten
+    final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
 
-        return Dialog(
-          insetPadding:
-              isMobile
-                  ? EdgeInsets.zero
-                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: Container(
-            padding: EdgeInsets.all(20 * scale),
-            width: isMobile ? double.infinity : 600 * scale,
-            height: isMobile ? double.infinity : null,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-            ),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(child: _labelText('Edit Project Details', scale)),
-                    SizedBox(height: 30),
-                    _labelText('HOLY MATRIMONY / AKAD', scale),
-                    SizedBox(height: 5),
-                    _inputText(_ceremonyVenue, 'Venue', scale),
-                    SizedBox(height: 10),
-                    _inputText(
-                      _ceremonyTime,
-                      'Time (e.g. 08:00 - 10:00)',
-                      scale,
-                    ),
-                    SizedBox(height: 20),
-                    _labelText('RECEPTION', scale),
-                    SizedBox(height: 5),
-                    _inputText(_receptionVenue, 'Venue', scale),
-                    SizedBox(height: 10),
-                    _inputText(
-                      _receptionTime,
-                      'Time (e.g. 11:00 - 13:00)',
-                      scale,
-                    ),
-                    SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffD5D4DF),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 20 * scale,
-                              horizontal: 16 * scale,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'CANCEL',
-                            style: TextStyle(
-                              fontSize: 12 * scale,
-                              color: Color(0xff5E5757),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        ElevatedButton(
-                          onPressed: _isLoading ? null : _save,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffE673B2),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 20 * scale,
-                              horizontal: 16 * scale,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'SAVE CHANGES',
-                            style: TextStyle(
-                              fontSize: 12 * scale,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+    return Dialog(
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * effectiveScale),
+        // Ukuran lebar diatur sama dengan referensi (600 * scale)
+        width: widget.isMobile ? double.infinity : 600 * widget.scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: _labelText('Edit Project Details', effectiveScale)),
+              SizedBox(height: 30),
+              _labelText('HOLY MATRIMONY / AKAD', effectiveScale),
+              SizedBox(height: 5),
+              _inputText(_ceremonyVenue, 'Venue', effectiveScale),
+              SizedBox(height: 10),
+              _inputText(
+                _ceremonyTime,
+                'Time (e.g. 08:00 - 10:00)',
+                effectiveScale,
               ),
-            ),
+              SizedBox(height: 20),
+              _labelText('RECEPTION', effectiveScale),
+              SizedBox(height: 5),
+              _inputText(_receptionVenue, 'Venue', effectiveScale),
+              SizedBox(height: 10),
+              _inputText(
+                _receptionTime,
+                'Time (e.g. 11:00 - 13:00)',
+                effectiveScale,
+              ),
+              SizedBox(height: 30),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffD5D4DF),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 20 * effectiveScale,
+                        horizontal: 16 * effectiveScale,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'CANCEL',
+                      style: TextStyle(
+                        fontSize: 12 * effectiveScale,
+                        color: Color(0xff5E5757),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffE673B2),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 20 * effectiveScale,
+                        horizontal: 16 * effectiveScale,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'SAVE CHANGES',
+                      style: TextStyle(
+                        fontSize: 12 * effectiveScale,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -930,10 +1218,18 @@ class _editEventState extends State<editEvent> {
   }
 }
 
-// --- INTERNAL CLASS 2: Client Info ---
 class clientInfo extends StatefulWidget {
   final Map<String, dynamic> projectData;
-  const clientInfo({super.key, required this.projectData});
+  final double scale;
+  final bool isMobile;
+
+  const clientInfo({
+    super.key,
+    required this.projectData,
+    required this.scale,
+    required this.isMobile,
+  });
+
   @override
   State<clientInfo> createState() => _clientInfoState();
 }
@@ -978,120 +1274,111 @@ class _clientInfoState extends State<clientInfo> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale =
-            isMobile
-                ? 1.0
-                : (MediaQuery.of(context).size.width / 1200).clamp(0.75, 1.0);
-        return Dialog(
-          insetPadding:
-              isMobile
-                  ? EdgeInsets.zero
-                  : EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          child: Container(
-            padding: EdgeInsets.all(20 * scale),
-            width: isMobile ? double.infinity : 600 * scale,
-            height: isMobile ? double.infinity : null,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-                  isMobile ? BorderRadius.zero : BorderRadius.circular(20),
-            ),
-            child: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(child: _labelText('Edit Client Information', scale)),
-                    SizedBox(height: 30),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _labelText('Groom Name', scale),
-                              _inputText(_groomName, 'Groom Name', scale),
-                            ],
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _labelText('Bride Name', scale),
-                              _inputText(_brideName, 'Bride Name', scale),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 30),
-                    _labelText('GROOM PARENTS', scale),
-                    SizedBox(height: 5),
-                    _inputText(_groomParents, 'Groom Parents', scale),
-                    SizedBox(height: 30),
-                    _labelText('BRIDE PARENTS', scale),
-                    SizedBox(height: 5),
-                    _inputText(_brideParents, 'Bride Parents', scale),
-                    SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(context),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffD5D4DF),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 20 * scale,
-                              horizontal: 16 * scale,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'CANCEL',
-                            style: TextStyle(
-                              fontSize: 12 * scale,
-                              color: Color(0xff5E5757),
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        ElevatedButton(
-                          onPressed: _isLoading ? null : _save,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Color(0xffE673B2),
-                            padding: EdgeInsets.symmetric(
-                              vertical: 20 * scale,
-                              horizontal: 16 * scale,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                          child: Text(
-                            'SAVE CHANGES',
-                            style: TextStyle(
-                              fontSize: 12 * scale,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+    final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
+
+    return Dialog(
+      insetPadding:
+          widget.isMobile
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      child: Container(
+        padding: EdgeInsets.all(20 * effectiveScale),
+        width: widget.isMobile ? double.infinity : 600 * widget.scale,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: _labelText('Edit Client Information', effectiveScale),
               ),
-            ),
+              SizedBox(height: 30),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _labelText('Groom Name', effectiveScale),
+                        _inputText(_groomName, 'Groom Name', effectiveScale),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _labelText('Bride Name', effectiveScale),
+                        _inputText(_brideName, 'Bride Name', effectiveScale),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 30),
+              _labelText('GROOM PARENTS', effectiveScale),
+              SizedBox(height: 5),
+              _inputText(_groomParents, 'Groom Parents', effectiveScale),
+              SizedBox(height: 30),
+              _labelText('BRIDE PARENTS', effectiveScale),
+              SizedBox(height: 5),
+              _inputText(_brideParents, 'Bride Parents', effectiveScale),
+              SizedBox(height: 30),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffD5D4DF),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 20 * effectiveScale,
+                        horizontal: 16 * effectiveScale,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'CANCEL',
+                      style: TextStyle(
+                        fontSize: 12 * effectiveScale,
+                        color: Color(0xff5E5757),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Color(0xffE673B2),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 20 * effectiveScale,
+                        horizontal: 16 * effectiveScale,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    child: Text(
+                      'SAVE CHANGES',
+                      style: TextStyle(
+                        fontSize: 12 * effectiveScale,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 

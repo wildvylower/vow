@@ -372,8 +372,19 @@ class _ProgressState extends State<Progress> {
           String rawStatus = (task['status'] ?? '-').toString();
           String displayStatus;
 
-          // PAKSA 'todo' (sambung) MENJADI 'TO DO' (pisah)
-          if (rawStatus.toLowerCase() == 'todo') {
+          // REVISI: Cek Overdue
+          // Jika status to do DAN tanggal sudah lewat kemarin
+          if (rawStatus.toLowerCase() == 'todo' && task['due_date'] != null) {
+            final due = DateTime.parse(task['due_date']);
+            if (due.isBefore(
+              DateTime.now().subtract(const Duration(days: 1)),
+            )) {
+              displayStatus = 'OVERDUE';
+              rawStatus = 'overdue'; // Override agar warna berubah
+            } else {
+              displayStatus = 'TO DO';
+            }
+          } else if (rawStatus.toLowerCase() == 'todo') {
             displayStatus = 'TO DO';
           } else {
             displayStatus =
@@ -426,12 +437,12 @@ class _ProgressState extends State<Progress> {
               // 4. Status (Updated Logic & Colors)
               RowFieldWidgetModel(
                 columnHeaderModel: columnList[3],
-                value: displayStatus, // Text All Caps & Corrected
+                value: displayStatus,
                 style: GoogleFonts.montserrat(
                   // Warna disamakan dengan projectTaskTable
                   color: _getStatusColor(rawStatus, task['due_date']),
                   fontSize: 12,
-                  fontWeight: FontWeight.bold, // Bold Text
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
@@ -481,23 +492,26 @@ class _ProgressState extends State<Progress> {
         status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
 
     // 1. Cek Status Eksplisit
-    if (st == 'completed' || st == 'done') return Color(0xffE673B2);
+    if (st == 'completed' || st == 'done') return const Color(0xffE673B2);
     if (st == 'cancelled') return Colors.grey;
     if (st == 'in progress' || st == 'on going' || st == 'on progress') {
-      return Color(0xffAF9FC1);
+      return const Color(0xffAF9FC1);
     }
+
+    // PERBAIKAN: Jika status sudah di-override jadi 'overdue' atau logic tanggal
+    if (st == 'overdue') return const Color(0xffDB6978);
 
     // 2. Cek Overdue Berdasarkan Tanggal (Jika status belum Done)
     if (dueDateStr != null) {
       final due = DateTime.parse(dueDateStr);
       // Jika deadline sudah lewat kemarin (H-1 dari sekarang)
       if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-        return Color(0xffDB6978); // Merah untuk Overdue
+        return const Color(0xffDB6978); // Merah untuk Overdue
       }
     }
 
     // 3. Default (TO DO) -> Warna GREY sesuai permintaan
-    if (st == 'to do' || st == 'todo') return Color(0xffDDC1C1);
+    if (st == 'to do' || st == 'todo') return const Color(0xffDDC1C1);
 
     return Colors.black;
   }

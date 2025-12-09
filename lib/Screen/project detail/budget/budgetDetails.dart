@@ -32,13 +32,17 @@ class BudgetsState extends State<Budgets> {
 
   Future<void> _duplicateBudget(Map<String, dynamic> item) async {
     try {
+      // PERBAIKAN: Sesuaikan format Duplicate dengan Database
       await Supabase.instance.client.from('budgets').insert({
         'project_id': widget.projectId,
         'item_name': "${item['item']} (Copy)",
-        'description': item['category'],
+        // Description disamakan dengan item name (sesuai pola contoh) atau ambil dari data asli
+        'description': "${item['item']} (Copy)",
         'estimated_cost': item['estimatedCost'],
         'actual_cost': item['actualCost'],
-        'status': 'pending',
+        'status': 'pending', // Status lowercase
+        // Category Uppercase ('OTHERS', 'VENUE', dll)
+        'category': item['category'].toString().toUpperCase(),
       });
       if (mounted)
         ScaffoldMessenger.of(
@@ -71,7 +75,7 @@ class BudgetsState extends State<Budgets> {
     try {
       await Supabase.instance.client
           .from('budgets')
-          .update({'status': newStatus.toLowerCase()})
+          .update({'status': newStatus.toLowerCase()}) // Status lowercase
           .eq('id', id);
     } catch (e) {
       debugPrint("Error updating status: $e");
@@ -165,7 +169,7 @@ class BudgetsState extends State<Budgets> {
                   'item_name': item['item'],
                   'estimated_cost': item['estimatedCost'],
                   'actual_cost': item['actualCost'],
-                  'description': item['category'],
+                  'category': item['category'],
                   'status': item['paymentStatus'],
                 },
               ),
@@ -187,7 +191,7 @@ class BudgetsState extends State<Budgets> {
       onStatusChange: (item, newStatus) => _updateStatus(item['id'], newStatus),
     );
 
-    final columnModel = getColumnList(scale);
+    final columnModel = getColumnList(context, scale);
 
     return Container(
       width: double.infinity,
@@ -382,8 +386,12 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
       'actual_cost': double.parse(
         _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
       ),
+      // PERBAIKAN: Mengisi description dengan item_name (sesuai contoh insert)
       'description': _itemName.text,
-      'category': getCategoryDBValue(_selectedCategory),
+      // PERBAIKAN: Category harus UPPERCASE (OTHERS, VENUE, dll)
+      'category':
+          getCategoryDBValue(_selectedCategory).toString().toUpperCase(),
+      // PERBAIKAN: Status harus lowercase (paid, pending, dll)
       'status': _selectedBudgetStatus.name.toLowerCase(),
     };
 
@@ -484,6 +492,8 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                               child: DropdownButton<Category>(
                                 value: _selectedCategory,
                                 isExpanded: true,
+                                dropdownColor: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
                                 items:
                                     Category.values
                                         .map(
@@ -518,6 +528,8 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                               child: DropdownButton<budgetStatus>(
                                 value: _selectedBudgetStatus,
                                 isExpanded: true,
+                                dropdownColor: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
                                 items:
                                     budgetStatus.values
                                         .map(
@@ -636,10 +648,13 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
       text: widget.budgetItem['actual_cost'].toString(),
     );
 
+    // REVISI: Handle Category (Pastikan case-insensitive matching)
     String dbCat = (widget.budgetItem['category'] ?? '').toString();
     try {
       _selectedCategory = Category.values.firstWhere(
-        (e) => getCategoryDBValue(e) == dbCat,
+        (e) =>
+            getCategoryDBValue(e).toString().toUpperCase() ==
+            dbCat.toUpperCase(),
         orElse: () => Category.others,
       );
     } catch (e) {
@@ -675,7 +690,10 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
         'actual_cost': double.parse(
           _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
         ),
-        'category': getCategoryDBValue(_selectedCategory),
+        // PERBAIKAN: Category UPPERCASE
+        'category':
+            getCategoryDBValue(_selectedCategory).toString().toUpperCase(),
+        // PERBAIKAN: Status lowercase
         'status': _selectedBudgetStatus.name.toLowerCase(),
       };
 
@@ -787,6 +805,8 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
                               child: DropdownButton<Category>(
                                 value: _selectedCategory,
                                 isExpanded: true,
+                                dropdownColor: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
                                 items:
                                     Category.values
                                         .map(
@@ -821,6 +841,8 @@ class _EditBudgetDialogState extends State<EditBudgetDialog> {
                               child: DropdownButton<budgetStatus>(
                                 value: _selectedBudgetStatus,
                                 isExpanded: true,
+                                dropdownColor: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
                                 items:
                                     budgetStatus.values
                                         .map(

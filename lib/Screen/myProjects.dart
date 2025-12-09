@@ -68,7 +68,6 @@ class _EventState extends State<Event> {
     }
   }
 
-  // --- PERBAIKAN DI SINI ---
   Future<void> _initStream() async {
     final managerId = await getActiveManagerId();
     if (managerId.isEmpty) return;
@@ -257,8 +256,9 @@ class _EventState extends State<Event> {
                             child: ResponsiveGridView.builder(
                               physics: const NeverScrollableScrollPhysics(),
                               gridDelegate: ResponsiveGridDelegate(
-                                minCrossAxisExtent: isMobile ? 200 : 280,
-                                maxCrossAxisExtent: isMobile ? 350 : 500,
+                                // REVISI: Paksa 1 kolom di mobile dengan nilai minimum besar
+                                minCrossAxisExtent: isMobile ? 600 : 280,
+                                maxCrossAxisExtent: isMobile ? 600 : 500,
                                 mainAxisSpacing: 15,
                                 crossAxisSpacing: 15,
                                 childAspectRatio:
@@ -346,10 +346,11 @@ class GridItem extends StatelessWidget {
     switch (status.toLowerCase()) {
       case 'on_going':
         return const Color(0xffE6F7ED);
+      case 'completed':
       case 'done':
-        return const Color(0xffF6F2FF);
+        return const Color(0xffE6F7FF);
       case 'cancelled':
-        return const Color(0xffFFE9EC);
+        return const Color(0xffFEEBEB);
       default:
         return const Color(0xffEDEDED);
     }
@@ -358,11 +359,12 @@ class GridItem extends StatelessWidget {
   Color _getStatusTextColor(String status) {
     switch (status.toLowerCase()) {
       case 'on_going':
-        return Color(0xff68B3A2);
+        return Colors.green;
+      case 'completed':
       case 'done':
-        return const Color(0xff7663B6);
+        return const Color(0xff0095FF);
       case 'cancelled':
-        return Color(0xffE03737);
+        return Colors.red;
       default:
         return const Color(0xff5E5757);
     }

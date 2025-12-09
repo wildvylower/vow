@@ -22,7 +22,7 @@ class Budgetnavigator extends StatefulWidget {
 
 class BudgetState extends State<Budgetnavigator> {
   filterBudget selectedStatus = filterBudget.noFilter;
-  String searchQuery = ""; // Tambahan state untuk Search
+  String searchQuery = "";
 
   int budget_index = 0;
 
@@ -31,7 +31,6 @@ class BudgetState extends State<Budgetnavigator> {
     {'title': 'Invoice', 'index': 1},
   ];
 
-  // Build content dan kirim parameter filter/search ke halaman anak
   Widget _buildContent() {
     switch (budget_index) {
       case 0:
@@ -97,7 +96,6 @@ class BudgetState extends State<Budgetnavigator> {
                           double cost = (budget['actual_cost'] ?? 0).toDouble();
                           totalUsed += cost;
 
-                          // Hitung Paid Amount
                           String status =
                               (budget['status'] ?? '').toString().toLowerCase();
                           if (status == 'paid') {
@@ -118,7 +116,7 @@ class BudgetState extends State<Budgetnavigator> {
                               scaleFactor: scaleFactor,
                               isMobile: isMobile,
                               totalUsed: totalUsed,
-                              totalPaid: totalPaid, // Pass Paid Amount
+                              totalPaid: totalPaid,
                               limit: limit,
                               percentage: percentage,
                               projectId: widget.projectId,
@@ -144,12 +142,10 @@ class BudgetState extends State<Budgetnavigator> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                // Filter Dropdown
                                 filterButton(scaleFactor, isMobile),
 
                                 if (!isMobile) ...[
                                   const SizedBox(width: 10),
-                                  // Search Bar
                                   Expanded(
                                     child: searchBar(
                                       decoration: BoxDecoration(
@@ -162,7 +158,6 @@ class BudgetState extends State<Budgetnavigator> {
                                       ),
                                       scaleFactor: scaleFactor,
                                       width: 500 * scaleFactor,
-                                      // Update state search query saat mengetik
                                       onChanged: (value) {
                                         setState(() {
                                           searchQuery = value;
@@ -172,14 +167,13 @@ class BudgetState extends State<Budgetnavigator> {
                                   ),
                                 ],
                                 const SizedBox(width: 10),
-                                // Add Button
                                 addButton(scaleFactor, isMobile, budget_index),
                               ],
                             ),
 
                             const SizedBox(height: 20),
 
-                            // CONTENT (Details Table / Invoice)
+                            // CONTENT
                             _buildContent(),
                           ],
                         ),
@@ -256,13 +250,11 @@ class BudgetState extends State<Budgetnavigator> {
       icon: FontAwesomeIcons.plus,
       onPressed: () {
         if (isDetailsPage) {
-          // 1. PANGGIL AddBudgetDialog
           showDialog(
             context: context,
             builder:
                 (context) => AddBudgetDialog(scale: scale, isMobile: isMobile),
           ).then((result) async {
-            // Handle Result dari Add Budget Dialog (Insert)
             if (result != null && result is Map) {
               try {
                 await Supabase.instance.client.from('budgets').insert({
@@ -284,19 +276,16 @@ class BudgetState extends State<Budgetnavigator> {
             }
           });
         } else {
-          // 2. PANGGIL InvoiceDialog (REVISI TERBARU)
           showDialog(
             context: context,
             builder:
                 (context) => InvoiceDialog(
-                  // Menggunakan InvoiceDialog yang sudah direvisi
                   scaleFactor: scale,
                   isMobile: isMobile,
                   projectId: widget.projectId,
-                  initialData: null, // null menandakan Mode Add New
+                  initialData: null,
                 ),
           ).then((_) {
-            // Tidak perlu handle insert manual di sini karena InvoiceDialog sudah menanganinya
             setState(() {});
           });
         }
@@ -311,9 +300,9 @@ class BudgetState extends State<Budgetnavigator> {
 class _budgetSummary extends StatelessWidget {
   final double scaleFactor;
   final bool isMobile;
-  final double totalUsed; // Actual
-  final double totalPaid; // Paid Amount
-  final double limit; // Estimated
+  final double totalUsed;
+  final double totalPaid;
+  final double limit;
   final double percentage;
   final String projectId;
 
@@ -337,11 +326,38 @@ class _budgetSummary extends StatelessWidget {
     );
     final remaining = limit - totalUsed;
 
+    // Definisikan Widget Kartu agar kode lebih rapi
+    final cardEstimated = _buildDetailBox(
+      formatter.format(limit),
+      'Total Estimated',
+      effectiveScale,
+      Color(0xff917492),
+    );
+    final cardActual = _buildDetailBox(
+      formatter.format(totalUsed),
+      'Total Actual',
+      effectiveScale,
+      Color(0xffAF9FC1),
+    );
+    final cardPaid = _buildDetailBox(
+      formatter.format(totalPaid),
+      'Paid Amount',
+      effectiveScale,
+      Color(0xffE673B2),
+    );
+    final cardRemaining = _buildDetailBox(
+      formatter.format(remaining),
+      'Remaining Budget',
+      effectiveScale,
+      remaining >= 0 ? Color(0xffF799BB) : Color(0xffDB6978),
+    );
+
     return Container(
       width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header Summary
           Row(
             children: [
               Expanded(
@@ -404,46 +420,41 @@ class _budgetSummary extends StatelessWidget {
           ),
           const SizedBox(height: 60),
 
-          // 4 KARTU SUMMARY (Sesuai Request)
-          Row(
-            children: [
-              Expanded(
-                child: _buildDetailBox(
-                  formatter.format(limit),
-                  'Total Estimated',
-                  effectiveScale,
-                  Color(0xff917492),
+          // --- LOGIC LAYOUT KARTU (MOBILE VS DESKTOP) ---
+          if (isMobile)
+            // Tampilan Mobile: 2 Kolom per baris
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: cardEstimated),
+                    const SizedBox(width: 10),
+                    Expanded(child: cardActual),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildDetailBox(
-                  formatter.format(totalUsed),
-                  'Total Actual',
-                  effectiveScale,
-                  Color(0xffAF9FC1),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: cardPaid),
+                    const SizedBox(width: 10),
+                    Expanded(child: cardRemaining),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildDetailBox(
-                  formatter.format(totalPaid),
-                  'Paid Amount',
-                  effectiveScale,
-                  Color(0xffE673B2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildDetailBox(
-                  formatter.format(remaining),
-                  'Remaining Budget',
-                  effectiveScale,
-                  remaining >= 0 ? Color(0xffF799BB) : Color(0xffDB6978),
-                ),
-              ),
-            ],
-          ),
+              ],
+            )
+          else
+            // Tampilan Desktop: 1 Baris 4 Kolom (Tetap sama)
+            Row(
+              children: [
+                Expanded(child: cardEstimated),
+                const SizedBox(width: 10),
+                Expanded(child: cardActual),
+                const SizedBox(width: 10),
+                Expanded(child: cardPaid),
+                const SizedBox(width: 10),
+                Expanded(child: cardRemaining),
+              ],
+            ),
         ],
       ),
     );
@@ -533,117 +544,139 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      child: Container(
-        width: 400,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20), // Konsisten radius modal
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // --- HEADER ---
-            const Text(
-              "Set Total Budget Limit",
-              style: TextStyle(
-                color: Colors.black, // Ubah ke hitam agar terbaca
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 30),
+    final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
-            // --- INPUT FIELD ---
-            Container(
-              decoration: BoxDecoration(
-                color: const Color(0xffEFE8F3), // Warna input konsisten
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: TextFormField(
-                controller: _controller,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  hintText: "Enter new budget limit",
-                  hintStyle: TextStyle(color: Color(0xffCBC5CF)),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 30),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale =
+            isMobile ? 1.0 : (constraints.maxWidth / 1200).clamp(0.75, 1.0);
+        final effectiveScale = isMobile ? 1.0 : scale;
 
-            // --- BUTTONS ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          // Mobile: Zero padding agar full width
+          insetPadding:
+              isMobile
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Container(
+            width: isMobile ? double.infinity : 400 * scale,
+            padding: EdgeInsets.all(24 * effectiveScale),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              // KONSISTENSI: Tetap Rounded 20 meskipun di Mobile
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // TOMBOL CANCEL
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xffD5D4DF), // Abu-abu
-                    foregroundColor: const Color(0xff5E5757), // Teks Abu tua
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 20,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5), // Radius kotak 5
-                    ),
-                  ),
-                  child: const Text(
-                    "CANCEL",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                // --- HEADER ---
+                Text(
+                  "Set Total Budget Limit",
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontSize: 15 * effectiveScale,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(height: 30 * effectiveScale),
 
-                // TOMBOL SAVE
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _saveLimit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xffE673B2), // Pink Vow
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 20,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5), // Radius kotak 5
+                // --- INPUT FIELD ---
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xffEFE8F3),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: TextFormField(
+                    controller: _controller,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    style: TextStyle(fontSize: 14 * effectiveScale),
+                    decoration: InputDecoration(
+                      hintText: "Enter new budget limit",
+                      hintStyle: TextStyle(
+                        color: const Color(0xffCBC5CF),
+                        fontSize: 14 * effectiveScale,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14 * effectiveScale,
+                      ),
                     ),
                   ),
-                  child:
-                      _isLoading
-                          ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                          : const Text(
-                            "SAVE",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
+                ),
+                SizedBox(height: 30 * effectiveScale),
+
+                // --- BUTTONS ---
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    // TOMBOL CANCEL
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffD5D4DF),
+                        foregroundColor: const Color(0xff5E5757),
+                        elevation: 0,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24 * effectiveScale,
+                          vertical: 20 * effectiveScale,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "CANCEL",
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12 * effectiveScale,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+
+                    // TOMBOL SAVE
+                    ElevatedButton(
+                      onPressed: _isLoading ? null : _saveLimit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffE673B2),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24 * effectiveScale,
+                          vertical: 20 * effectiveScale,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child:
+                          _isLoading
+                              ? SizedBox(
+                                width: 20 * effectiveScale,
+                                height: 20 * effectiveScale,
+                                child: const CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                              : Text(
+                                "SAVE",
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12 * effectiveScale,
+                                ),
+                              ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

@@ -403,6 +403,10 @@ class _DocumentsPageState extends State<DocumentsPage> {
                   if (canEdit)
                     PopupMenuButton<String>(
                       padding: EdgeInsets.zero,
+                      // --- PERBAIKAN: Set Warna Background Putih ---
+                      color: Colors.white,
+                      surfaceTintColor: Colors.white,
+                      // ---------------------------------------------
                       icon: Icon(
                         Icons.more_vert,
                         size: 18 * scale,

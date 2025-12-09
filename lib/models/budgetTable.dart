@@ -4,6 +4,7 @@ import 'package:flutter_data_table/models/custom_table_dropdown_model.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 
 // Currency formatter for Rupiah
 final currencyFormatter = NumberFormat.currency(
@@ -48,7 +49,10 @@ CustomTableDropDownModel getPaymentStatusModel(dynamic status) {
   }
 }
 
-ColumnWidgetModel getColumnList(double effectiveScale) {
+// 1. Update: Tambah Context untuk deteksi Mobile
+ColumnWidgetModel getColumnList(BuildContext context, double effectiveScale) {
+  final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
   List<ColumnHeaderModel> columnList = [
     ColumnHeaderModel(
       id: 1,
@@ -56,7 +60,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       label: "Item Name",
       orderNumber: 1,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: isMobile ? 35 : 30,
     ),
     ColumnHeaderModel(
       id: 2,
@@ -64,7 +68,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       label: "Category",
       orderNumber: 2,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 30 : 25,
     ),
     ColumnHeaderModel(
       id: 3,
@@ -72,7 +76,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       label: "Est. Cost",
       orderNumber: 3,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 30 : 25,
     ),
     ColumnHeaderModel(
       id: 4,
@@ -80,7 +84,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       label: "Act. Cost",
       orderNumber: 4,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 30 : 25,
     ),
     ColumnHeaderModel(
       id: 5,
@@ -88,7 +92,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       label: "Difference",
       orderNumber: 5,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 30 : 25,
     ),
     ColumnHeaderModel(
       id: 6,
@@ -96,14 +100,14 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
       label: "Status",
       orderNumber: 6,
       columnType: RowFieldWidgetType.dropdown,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 25 : 25,
     ),
     ColumnHeaderModel(
       slug: "more",
       label: 'Actions',
       orderNumber: 7,
       columnType: RowFieldWidgetType.customWidget,
-      fixedWidth: 20,
+      fixedWidth: isMobile ? 20 : 20,
     ),
   ];
 
@@ -120,6 +124,7 @@ ColumnWidgetModel getColumnList(double effectiveScale) {
   );
 }
 
+// 2. Update: Generate Rows
 List<RowWidgetModel> getBudgetTableData({
   required BuildContext context,
   required double effectiveScale,
@@ -129,7 +134,8 @@ List<RowWidgetModel> getBudgetTableData({
   Function(Map<String, dynamic>)? onDelete,
   Function(Map<String, dynamic> item, String newStatus)? onStatusChange,
 }) {
-  final columnWidgetModel = getColumnList(effectiveScale);
+  final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+  final columnWidgetModel = getColumnList(context, effectiveScale);
   List<RowWidgetModel> rows = [];
   final dataToUse = budgetData ?? [];
 
@@ -204,11 +210,8 @@ List<RowWidgetModel> getBudgetTableData({
               fontWeight: FontWeight.w600,
             ),
             onDropDownValueChange: (newValue, rowField) {
-              // Handle perubahan value
               if (newValue != null && newValue is CustomTableDropDownModel) {
                 rowField.value = newValue;
-
-                // Callback ke parent untuk update DB
                 if (onStatusChange != null) {
                   onStatusChange(item, newValue.label);
                 }
@@ -216,13 +219,14 @@ List<RowWidgetModel> getBudgetTableData({
             },
           ),
 
-          // 7. Actions
+          // 7. Actions (Responsive)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[6],
             value: _moreButton(
               item,
               context,
               effectiveScale,
+              isMobile, // Pass isMobile status
               onEdit: onEdit,
               onDuplicate: onDuplicate,
               onDelete: onDelete,
@@ -235,14 +239,76 @@ List<RowWidgetModel> getBudgetTableData({
   return rows;
 }
 
+// 3. Update: Tombol Aksi Responsif
 Widget _moreButton(
   Map<String, dynamic> item,
   BuildContext context,
-  double effectiveScale, {
+  double effectiveScale,
+  bool isMobile, {
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
   Function(Map<String, dynamic>)? onDelete,
 }) {
+  // --- MOBILE: POPUP MENU ---
+  if (isMobile) {
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      color: Colors.white, // Background Putih
+      surfaceTintColor: Colors.white,
+      icon: FaIcon(
+        FontAwesomeIcons.ellipsisVertical,
+        size: 16 * effectiveScale,
+        color: Colors.grey,
+      ),
+      onSelected: (value) {
+        if (value == 'edit') onEdit?.call(item);
+        if (value == 'duplicate') onDuplicate?.call(item);
+        if (value == 'delete') onDelete?.call(item);
+      },
+      itemBuilder: (context) {
+        return [
+          PopupMenuItem(
+            value: 'edit',
+            child: Row(
+              children: [
+                Icon(Icons.edit, color: Colors.black, size: 20),
+                SizedBox(width: 10),
+                Text("Edit", style: GoogleFonts.montserrat(fontSize: 12)),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 'duplicate',
+            child: Row(
+              children: [
+                Icon(Icons.copy, color: Colors.black, size: 20),
+                SizedBox(width: 10),
+                Text("Duplicate", style: GoogleFonts.montserrat(fontSize: 12)),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                Icon(Icons.delete, color: const Color(0xffDE6060), size: 20),
+                SizedBox(width: 10),
+                Text(
+                  "Delete",
+                  style: GoogleFonts.montserrat(
+                    fontSize: 12,
+                    color: const Color(0xffDE6060),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+      },
+    );
+  }
+
+  // --- DESKTOP: ROW ICON ---
   return Row(
     mainAxisSize: MainAxisSize.min,
     mainAxisAlignment: MainAxisAlignment.center,

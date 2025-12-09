@@ -245,7 +245,7 @@ class _InvoicesState extends State<Invoices> {
       onStatusChange: (item, newStatus) => _updateStatus(item['id'], newStatus),
     );
 
-    final columnModel = getInvoiceColumnList(effectiveScale);
+    final columnModel = getInvoiceColumnList(context, effectiveScale);
 
     return Container(
       width: double.infinity,
@@ -384,7 +384,7 @@ class DeleteInvoiceDialog extends StatelessWidget {
   }
 }
 
-// --- MODAL 4 SECTIONS (ADD & EDIT SAMA PERSIS) ---
+// --- MODAL 4 SECTIONS ---
 class InvoiceDialog extends StatefulWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -426,7 +426,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
     final data = widget.initialData;
 
     if (data != null) {
-      // --- EDIT MODE ---
       _invoiceNumber.text = data['invoice_number'] ?? '';
       _discount.text = (data['discount'] ?? 0).toString();
       _taxRate.text = (data['tax_rate'] ?? 0).toString();
@@ -443,14 +442,12 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       else
         _selectedStatus = paymentStatus.DP;
 
-      // Parse Items from JSON
       try {
         final desc = data['item_description'];
         if (desc != null && desc.toString().startsWith('[')) {
           List<dynamic> jsonList = jsonDecode(desc);
           _items = jsonList.map((e) => Map<String, dynamic>.from(e)).toList();
         } else {
-          // Fallback Old Format
           _items.add({
             'name': data['item_name'] ?? '',
             'desc': data['item_description'] ?? '',
@@ -462,10 +459,8 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
         _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
       }
     } else {
-      // --- ADD NEW MODE ---
-      // Inisialisasi dengan 1 item kosong
       _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
-      _invoiceDate = DateTime.now(); // Default hari ini
+      _invoiceDate = DateTime.now();
     }
 
     _calculate();
@@ -525,7 +520,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
         'due_date': _invoiceDate?.toIso8601String(),
         'status': _selectedStatus.name.toLowerCase(),
         'item_name': mainItemName,
-        'item_description': jsonEncode(_items), // Save Multi-items as JSON
+        'item_description': jsonEncode(_items),
         'quantity': 1,
         'price': _subtotalVal,
         'subtotal': _subtotalVal,
@@ -616,15 +611,39 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildLabel('DATE', effectiveScale),
-                        DateTimeFormField(
-                          initialValue: _invoiceDate,
-                          decoration: _inputDeco(
-                            '',
-                            effectiveScale,
-                            icon: Icons.calendar_today,
+                        // --- UPDATED: THEME CALENDAR ---
+                        Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: const ColorScheme.light(
+                              primary: Color(0xffE673B2),
+                              onPrimary: Colors.white,
+                              onSurface: Colors.black,
+                              surface: Colors.white,
+                            ),
+                            textButtonTheme: TextButtonThemeData(
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xffE673B2),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                              ),
+                            ),
+                            dialogTheme: DialogTheme(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
                           ),
-                          mode: DateTimeFieldPickerMode.date,
-                          onChanged: (dt) => _invoiceDate = dt,
+                          child: DateTimeFormField(
+                            initialValue: _invoiceDate,
+                            decoration: _inputDeco(
+                              '',
+                              effectiveScale,
+                              icon: Icons.calendar_today,
+                            ),
+                            mode: DateTimeFieldPickerMode.date,
+                            onChanged: (dt) => _invoiceDate = dt,
+                          ),
                         ),
                       ],
                     ),
@@ -720,9 +739,12 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                         ],
                       ),
                       SizedBox(height: 5),
+                      // --- UPDATED: MULTILINE DESCRIPTION ---
                       TextFormField(
                         initialValue: item['desc'],
                         onChanged: (v) => item['desc'] = v,
+                        maxLines: null, // Allow unlimited lines
+                        keyboardType: TextInputType.multiline, // Enable Enter
                         decoration: _inputDeco(
                           'Description (Optional)',
                           effectiveScale,
@@ -824,6 +846,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                   child: DropdownButton<paymentStatus>(
                     value: _selectedStatus,
                     isExpanded: true,
+                    // --- UPDATED: DROPDOWN BACKGROUND ---
+                    dropdownColor: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
                     items:
                         paymentStatus.values
                             .map(

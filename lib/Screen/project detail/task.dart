@@ -194,14 +194,14 @@ class _TaskTabState extends State<TaskTab> {
   }
 
   String _mapStatusToDb(String uiStatus) {
-    switch (uiStatus) {
-      case 'To Do':
+    switch (uiStatus.toUpperCase()) {
+      case 'TO DO':
         return 'todo';
-      case 'In Progress':
+      case 'IN PROGRESS':
         return 'in_progress';
-      case 'Completed':
+      case 'COMPLETED':
         return 'completed';
-      case 'Overdue':
+      case 'OVERDUE':
         return 'overdue';
       default:
         return 'todo';
@@ -212,15 +212,15 @@ class _TaskTabState extends State<TaskTab> {
     final st = (dbStatus ?? 'todo').toLowerCase();
     switch (st) {
       case 'todo':
-        return 'To Do';
+        return 'TO DO';
       case 'in_progress':
-        return 'In Progress';
+        return 'IN PROGRESS';
       case 'completed':
-        return 'Completed';
+        return 'COMPLETED';
       case 'overdue':
-        return 'Overdue';
+        return 'OVERDUE';
       default:
-        return 'To Do';
+        return 'TO DO';
     }
   }
 
@@ -288,10 +288,26 @@ class _TaskTabState extends State<TaskTab> {
                         rawData.map((t) {
                           String? dateRaw = t['due_date'];
                           String dateUi = '-';
+
+                          String currentStatusDb = t['status'] ?? 'todo';
+                          String statusUi = _mapStatusToUi(currentStatusDb);
+
                           if (dateRaw != null) {
                             dateUi = DateFormat(
                               'dd MMM yyyy',
                             ).format(DateTime.parse(dateRaw));
+
+                            // Check Overdue
+                            if (currentStatusDb == 'todo') {
+                              final due = DateTime.parse(dateRaw);
+                              if (due.isBefore(
+                                DateTime.now().subtract(
+                                  const Duration(days: 1),
+                                ),
+                              )) {
+                                statusUi = 'OVERDUE';
+                              }
+                            }
                           }
 
                           return {
@@ -302,7 +318,7 @@ class _TaskTabState extends State<TaskTab> {
                             'deadline': dateUi,
                             'deadline_raw': dateRaw,
                             'priority': 'High',
-                            'status': _mapStatusToUi(t['status']),
+                            'status': statusUi,
                           };
                         }).toList();
 
@@ -317,17 +333,18 @@ class _TaskTabState extends State<TaskTab> {
 
                           bool matchFilter = true;
                           final st = item['status'];
+                          // PERBAIKAN: Filter juga harus mencocokkan All Caps
                           if (selectedSort == filterOptions.todo) {
-                            matchFilter = st == 'To Do';
+                            matchFilter = st == 'TO DO';
                           }
                           if (selectedSort == filterOptions.inProgress) {
-                            matchFilter = st == 'In Progress';
+                            matchFilter = st == 'IN PROGRESS';
                           }
                           if (selectedSort == filterOptions.completed) {
-                            matchFilter = st == 'Completed';
+                            matchFilter = st == 'COMPLETED';
                           }
                           if (selectedSort == filterOptions.overdue) {
-                            matchFilter = st == 'Overdue';
+                            matchFilter = st == 'OVERDUE';
                           }
 
                           return matchSearch && matchFilter;
@@ -406,6 +423,7 @@ class _TaskTabState extends State<TaskTab> {
     List<Map<String, dynamic>> data,
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
+    // Panggil getColumnList dengan context
     final columnModel = getColumnList(context, effectiveScale);
 
     final rowData = getTaskTableData(
@@ -441,7 +459,8 @@ class _TaskTabState extends State<TaskTab> {
       onComplete: (item) {
         final String status = item['status'];
 
-        if (status == 'To Do' || status == 'Overdue') {
+        // PERBAIKAN: Cek status dengan ALL CAPS
+        if (status == 'TO DO' || status == 'OVERDUE') {
           showDialog(
             context: context,
             builder:
@@ -451,7 +470,7 @@ class _TaskTabState extends State<TaskTab> {
                   onConfirm: (picName) => _startTask(item['id'], picName),
                 ),
           );
-        } else if (status == 'In Progress') {
+        } else if (status == 'IN PROGRESS') {
           showDialog(
             context: context,
             builder:
@@ -485,7 +504,6 @@ class _TaskTabState extends State<TaskTab> {
 }
 
 // --- DIALOGS ---
-
 class StartTaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -674,11 +692,12 @@ class _TaskDialogState extends State<TaskDialog> {
         selectedDate = DateTime.tryParse(widget.initialData!['deadline_raw']);
       }
       String st = widget.initialData!['status'] ?? 'To Do';
-      if (st == 'In Progress') {
+      // MAPPING INIT STATE (Handle All Caps)
+      if (st.toUpperCase() == 'IN PROGRESS') {
         selectedStatus = statusOptions.inProgress;
-      } else if (st == 'Completed') {
+      } else if (st.toUpperCase() == 'COMPLETED') {
         selectedStatus = statusOptions.completed;
-      } else if (st == 'Overdue') {
+      } else if (st.toUpperCase() == 'OVERDUE') {
         selectedStatus = statusOptions.overdue;
       }
     }
@@ -693,10 +712,12 @@ class _TaskDialogState extends State<TaskDialog> {
 
   void _submit() {
     if (taskName.text.isEmpty) return;
-    String statusStr = 'To Do';
-    if (selectedStatus == statusOptions.inProgress) statusStr = 'In Progress';
-    if (selectedStatus == statusOptions.completed) statusStr = 'Completed';
-    if (selectedStatus == statusOptions.overdue) statusStr = 'Overdue';
+
+    // UBAH JADI ALL CAPS
+    String statusStr = 'TO DO';
+    if (selectedStatus == statusOptions.inProgress) statusStr = 'IN PROGRESS';
+    if (selectedStatus == statusOptions.completed) statusStr = 'COMPLETED';
+    if (selectedStatus == statusOptions.overdue) statusStr = 'OVERDUE';
 
     widget.onSave(
       id: widget.initialData?['id'],
@@ -763,17 +784,14 @@ class _TaskDialogState extends State<TaskDialog> {
               SizedBox(height: 20),
               _buildLabel('DEADLINE', effectiveScale),
 
-              // --- PERBAIKAN: WRAP DENGAN THEME ---
               Theme(
                 data: Theme.of(context).copyWith(
-                  // Skema Warna Kalender (Pink & Putih)
                   colorScheme: const ColorScheme.light(
                     primary: Color(0xffE673B2),
                     onPrimary: Colors.white,
                     onSurface: Colors.black,
                     surface: Colors.white,
                   ),
-                  // Bentuk Tombol OK/Cancel (Kotak)
                   textButtonTheme: TextButtonThemeData(
                     style: TextButton.styleFrom(
                       foregroundColor: const Color(0xffE673B2),
@@ -782,7 +800,6 @@ class _TaskDialogState extends State<TaskDialog> {
                       ),
                     ),
                   ),
-                  // Bentuk Dialog (Kotak)
                   dialogTheme: DialogTheme(
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
@@ -814,7 +831,6 @@ class _TaskDialogState extends State<TaskDialog> {
                 ),
               ),
 
-              // -------------------------------------
               SizedBox(height: 20),
               Row(
                 children: [
@@ -828,6 +844,8 @@ class _TaskDialogState extends State<TaskDialog> {
                             child: DropdownButton<priorityOptions>(
                               value: selectedPriority,
                               isExpanded: true,
+                              dropdownColor: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
                               items:
                                   priorityOptions.values
                                       .map(
@@ -856,6 +874,9 @@ class _TaskDialogState extends State<TaskDialog> {
                             child: DropdownButton<statusOptions>(
                               value: selectedStatus,
                               isExpanded: true,
+                              dropdownColor:
+                                  Colors.white, // --- TAMBAHAN: WARNA PUTIH ---
+                              borderRadius: BorderRadius.circular(8),
                               items:
                                   statusOptions.values
                                       .map(

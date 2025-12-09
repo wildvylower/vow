@@ -18,7 +18,7 @@ ColumnWidgetModel getColumnList(BuildContext context, double effectiveScale) {
       label: "Task",
       orderNumber: 1,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: isMobile ? 40 : 30, // Lebih lebar di mobile
+      fixedWidth: isMobile ? 40 : 30,
     ),
     ColumnHeaderModel(
       id: 2,
@@ -44,7 +44,6 @@ ColumnWidgetModel getColumnList(BuildContext context, double effectiveScale) {
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: isMobile ? 30 : 20,
     ),
-    // Sembunyikan Priority di Mobile agar muat
     if (!isMobile)
       ColumnHeaderModel(
         id: 5,
@@ -67,7 +66,9 @@ ColumnWidgetModel getColumnList(BuildContext context, double effectiveScale) {
       label: 'Actions',
       orderNumber: 7,
       columnType: RowFieldWidgetType.customWidget,
-      fixedWidth: isMobile ? 25 : 20,
+      // REVISI: Kembalikan ke 22 (tadi 30, awalnya 20).
+      // Dengan merapatkan jarak icon, 22 sudah cukup dan tidak overflow.
+      fixedWidth: isMobile ? 20 : 22,
     ),
   ];
 
@@ -104,19 +105,27 @@ List<RowWidgetModel> getTaskTableData({
       deadlineStr = item['deadline'];
     }
 
-    // --- FORMAT STATUS (Logic Baru) ---
-    // Mengambil status, mengubah -/_ menjadi spasi, dan membuatnya All Caps
     String rawStatus = item['status'] ?? '-';
-    String displayStatus =
-        rawStatus
-            .toString()
-            .replaceAll('-', ' ')
-            .replaceAll('_', ' ')
-            .toUpperCase();
+    String displayStatus;
 
-    // List dasar field
+    if (rawStatus.toLowerCase() == 'to do' && item['deadline_raw'] != null) {
+      final due = DateTime.parse(item['deadline_raw']);
+      if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
+        displayStatus = 'OVERDUE';
+        rawStatus = 'overdue';
+      } else {
+        displayStatus = 'TO DO';
+      }
+    } else {
+      displayStatus =
+          rawStatus
+              .toString()
+              .replaceAll('-', ' ')
+              .replaceAll('_', ' ')
+              .toUpperCase();
+    }
+
     List<RowFieldWidgetModel> fields = [
-      // 1. Task Name
       RowFieldWidgetModel(
         style: GoogleFonts.montserrat(
           color: Colors.black,
@@ -126,8 +135,6 @@ List<RowWidgetModel> getTaskTableData({
         columnHeaderModel: columnWidgetModel.columnsList[0],
         value: item['task'],
       ),
-
-      // 2. Description
       RowFieldWidgetModel(
         columnHeaderModel: columnWidgetModel.columnsList[1],
         value: item['description'] ?? '-',
@@ -136,8 +143,6 @@ List<RowWidgetModel> getTaskTableData({
           fontSize: 12 * effectiveScale,
         ),
       ),
-
-      // 3. Executed By
       RowFieldWidgetModel(
         columnHeaderModel: columnWidgetModel.columnsList[2],
         value: item['completed_by'] ?? '-',
@@ -146,8 +151,6 @@ List<RowWidgetModel> getTaskTableData({
           fontSize: 12 * effectiveScale,
         ),
       ),
-
-      // 4. Deadline
       RowFieldWidgetModel(
         columnHeaderModel: columnWidgetModel.columnsList[3],
         value: deadlineStr,
@@ -158,7 +161,6 @@ List<RowWidgetModel> getTaskTableData({
       ),
     ];
 
-    // 5. Priority (Hanya Desktop/Tablet)
     if (!isMobile) {
       fields.add(
         RowFieldWidgetModel(
@@ -172,23 +174,21 @@ List<RowWidgetModel> getTaskTableData({
       );
     }
 
-    // 6. Status (Updated Style)
     fields.add(
       RowFieldWidgetModel(
         columnHeaderModel:
             isMobile
                 ? columnWidgetModel.columnsList[4]
                 : columnWidgetModel.columnsList[5],
-        value: displayStatus, // Menggunakan text yang sudah di-format ALL CAPS
+        value: displayStatus,
         style: GoogleFonts.montserrat(
-          color: _getStatusColor(rawStatus), // Warna berdasarkan logika status
+          color: _getStatusColor(rawStatus),
           fontSize: 12 * effectiveScale,
-          fontWeight: FontWeight.bold, // BOLD
+          fontWeight: FontWeight.bold,
         ),
       ),
     );
 
-    // 7. Actions
     fields.add(
       RowFieldWidgetModel(
         columnHeaderModel:
@@ -196,9 +196,11 @@ List<RowWidgetModel> getTaskTableData({
                 ? columnWidgetModel.columnsList[5]
                 : columnWidgetModel.columnsList[6],
         value: _buildActionButtons(
+          context,
           item,
           effectiveScale,
           userRole,
+          isMobile,
           onEdit,
           onDuplicate,
           onDelete,
@@ -212,59 +214,148 @@ List<RowWidgetModel> getTaskTableData({
   return rows;
 }
 
-// Helper Warna Status (Diperbarui untuk mengakomodasi "On-Going", "Done", dll)
 Color _getStatusColor(String status) {
-  // Normalisasi string: lowercase, hilangkan simbol
   String st =
       status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
 
-  // Logic Warna
-  if (st == 'completed' || st == 'done') return Color(0xffE673B2);
-  if (st == 'overdue' || st == 'cancelled') return Colors.grey;
-  if (st == 'in progress' || st == 'on going') return Color(0xffAF9FC1);
-  if (st == 'to do') return Color(0xffDDC1C1);
+  if (st == 'completed' || st == 'done') return const Color(0xffE673B2);
+  if (st == 'cancelled') return Colors.grey;
+  if (st == 'in progress' || st == 'on going') return const Color(0xffAF9FC1);
+  if (st == 'to do') return const Color(0xffDDC1C1);
+  if (st == 'overdue') return const Color(0xffDB6978);
 
-  return Colors.black; // Default
+  return Colors.black;
 }
 
 Widget _buildActionButtons(
+  BuildContext context,
   Map<String, dynamic> item,
   double scale,
   String userRole,
+  bool isMobile,
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDuplicate,
   Function(Map<String, dynamic>)? onDelete,
   Function(Map<String, dynamic>)? onComplete,
 ) {
-  // 1. Identifikasi Role
   bool isManager = userRole == 'MANAJEMEN_WO';
   bool isInternalTeam = userRole == 'TIM_INTERNAL_WO';
   bool isClient = userRole.toLowerCase() == 'client';
 
-  // 2. Tentukan Izin Akses
-  // - Siapa yang boleh mengeksekusi tugas (Start/Complete)? Manager & Tim Internal
   bool canExecute = isManager || isInternalTeam;
-  // - Siapa yang boleh mengedit data tugas? Hanya Manager
   bool canManage = isManager;
 
   String status = (item['status'] ?? '').toString().toLowerCase();
-  // Cek apakah status 'done' atau 'completed'
   bool isCompleted = status == 'completed' || status == 'done';
 
-  // Jika Client, return kosong (tidak ada tombol aksi)
   if (isClient) return const SizedBox();
 
+  // --- MOBILE: POPUP MENU ---
+  if (isMobile) {
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      icon: FaIcon(
+        FontAwesomeIcons.ellipsisVertical,
+        size: 16 * scale,
+        color: Colors.grey,
+      ),
+      onSelected: (value) {
+        if (value == 'complete') onComplete?.call(item);
+        if (value == 'edit') onEdit?.call(item);
+        if (value == 'duplicate') onDuplicate?.call(item);
+        if (value == 'delete') onDelete?.call(item);
+      },
+      itemBuilder: (context) {
+        List<PopupMenuEntry<String>> menuItems = [];
+
+        if (canExecute && !isCompleted) {
+          String label =
+              (status == 'to do' || status == 'overdue' || status == '')
+                  ? "Start Task"
+                  : "Mark Complete";
+          menuItems.add(
+            PopupMenuItem(
+              value: 'complete',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    color: const Color(0xffE673B2),
+                    size: 20,
+                  ),
+                  SizedBox(width: 10),
+                  Text(label, style: GoogleFonts.montserrat(fontSize: 12)),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (canManage) {
+          menuItems.add(
+            PopupMenuItem(
+              value: 'edit',
+              child: Row(
+                children: [
+                  Icon(Icons.edit, color: Colors.black, size: 20),
+                  SizedBox(width: 10),
+                  Text("Edit", style: GoogleFonts.montserrat(fontSize: 12)),
+                ],
+              ),
+            ),
+          );
+          menuItems.add(
+            PopupMenuItem(
+              value: 'duplicate',
+              child: Row(
+                children: [
+                  Icon(Icons.copy, color: Colors.black, size: 20),
+                  SizedBox(width: 10),
+                  Text(
+                    "Duplicate",
+                    style: GoogleFonts.montserrat(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          );
+          menuItems.add(
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(Icons.delete, color: const Color(0xffDE6060), size: 20),
+                  SizedBox(width: 10),
+                  Text(
+                    "Delete",
+                    style: GoogleFonts.montserrat(
+                      fontSize: 12,
+                      color: const Color(0xffDE6060),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return menuItems;
+      },
+    );
+  }
+
+  // --- DESKTOP: ROW ICON ---
   return Row(
     mainAxisSize: MainAxisSize.min,
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      // TOMBOL START / COMPLETE
       if (canExecute && !isCompleted) ...[
         IconButton(
           icon: FaIcon(
             FontAwesomeIcons.check,
             size: 14 * scale,
-            color: Color(0xffE673B2),
+            color: const Color(0xffE673B2),
           ),
           padding: EdgeInsets.zero,
           tooltip:
@@ -274,10 +365,10 @@ Widget _buildActionButtons(
           constraints: const BoxConstraints(),
           onPressed: () => onComplete?.call(item),
         ),
-        SizedBox(width: 8 * scale),
+        // REVISI: Jarak diperkecil dari 8 ke 4 agar muat
+        SizedBox(width: 4 * scale),
       ],
 
-      // TOMBOL EDIT (Hanya Manager)
       if (canManage) ...[
         IconButton(
           icon: FaIcon(
@@ -289,7 +380,8 @@ Widget _buildActionButtons(
           constraints: const BoxConstraints(),
           onPressed: () => onEdit?.call(item),
         ),
-        SizedBox(width: 8 * scale),
+        // REVISI: Jarak diperkecil dari 8 ke 4
+        SizedBox(width: 4 * scale),
 
         IconButton(
           icon: FaIcon(
@@ -301,7 +393,8 @@ Widget _buildActionButtons(
           constraints: const BoxConstraints(),
           onPressed: () => onDuplicate?.call(item),
         ),
-        SizedBox(width: 8 * scale),
+        // REVISI: Jarak diperkecil dari 8 ke 4
+        SizedBox(width: 4 * scale),
 
         IconButton(
           icon: FaIcon(

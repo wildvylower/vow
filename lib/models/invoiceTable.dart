@@ -3,6 +3,7 @@ import 'package:flutter_data_table/flutter_data_table.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:responsive_framework/responsive_framework.dart';
 
 // Currency formatter
 final currencyFormatter = NumberFormat.currency(
@@ -12,7 +13,12 @@ final currencyFormatter = NumberFormat.currency(
 );
 
 // 1. Kolom Invoice
-ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
+ColumnWidgetModel getInvoiceColumnList(
+  BuildContext context,
+  double effectiveScale,
+) {
+  final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
   List<ColumnHeaderModel> columnList = [
     ColumnHeaderModel(
       id: 1,
@@ -20,7 +26,7 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
       label: "Invoice No.",
       orderNumber: 1,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 35 : 25,
     ),
     ColumnHeaderModel(
       id: 2,
@@ -28,7 +34,7 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
       label: "Item",
       orderNumber: 2,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 30,
+      fixedWidth: isMobile ? 45 : 30,
     ),
     ColumnHeaderModel(
       id: 3,
@@ -36,7 +42,7 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
       label: "Date",
       orderNumber: 3,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 30 : 25,
     ),
     ColumnHeaderModel(
       id: 4,
@@ -44,7 +50,7 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
       label: "Amount",
       orderNumber: 4,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 25,
+      fixedWidth: isMobile ? 35 : 25,
     ),
     ColumnHeaderModel(
       id: 5,
@@ -52,14 +58,15 @@ ColumnWidgetModel getInvoiceColumnList(double effectiveScale) {
       label: "Status",
       orderNumber: 5,
       columnType: RowFieldWidgetType.textWidget,
-      fixedWidth: 20,
+      fixedWidth: isMobile ? 25 : 20,
     ),
     ColumnHeaderModel(
       slug: "actions",
-      label: '',
+      label: 'Actions',
       orderNumber: 6,
       columnType: RowFieldWidgetType.customWidget,
-      fixedWidth: 20,
+      // REVISI: Width Desktop diperkecil (dari 25 jadi 30) tapi cukup untuk 3 ikon rapat
+      fixedWidth: isMobile ? 20 : 20,
     ),
   ];
 
@@ -86,7 +93,8 @@ List<RowWidgetModel> getInvoiceTableData({
   Function(Map<String, dynamic>)? onGeneratePdf,
   Function(Map<String, dynamic>, String)? onStatusChange,
 }) {
-  final columnWidgetModel = getInvoiceColumnList(effectiveScale);
+  final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+  final columnWidgetModel = getInvoiceColumnList(context, effectiveScale);
   List<RowWidgetModel> rows = [];
   final dataToUse = invoiceData ?? [];
 
@@ -98,7 +106,7 @@ List<RowWidgetModel> getInvoiceTableData({
     if (statusText == 'DP') statusColor = Colors.orange;
     if (statusText == 'PENDING') statusColor = Colors.red;
 
-    // Tampilan Tanggal (Ambil issue date sbg tgl invoice)
+    // Tampilan Tanggal
     String dateDisplay = item['issue_date'] ?? '-';
 
     rows.add(
@@ -152,13 +160,14 @@ List<RowWidgetModel> getInvoiceTableData({
               fontWeight: FontWeight.bold,
             ),
           ),
-          // 6. Actions
+          // 6. Actions (Responsive)
           RowFieldWidgetModel(
             columnHeaderModel: columnWidgetModel.columnsList[5],
             value: _invoiceActionButtons(
               item,
               context,
               effectiveScale,
+              isMobile,
               onEdit: onEdit,
               onDelete: onDelete,
               onGeneratePdf: onGeneratePdf,
@@ -174,11 +183,75 @@ List<RowWidgetModel> getInvoiceTableData({
 Widget _invoiceActionButtons(
   Map<String, dynamic> item,
   BuildContext context,
-  double effectiveScale, {
+  double effectiveScale,
+  bool isMobile, {
   Function(Map<String, dynamic>)? onEdit,
   Function(Map<String, dynamic>)? onDelete,
   Function(Map<String, dynamic>)? onGeneratePdf,
 }) {
+  // --- MOBILE: POPUP MENU ---
+  if (isMobile) {
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      icon: FaIcon(
+        FontAwesomeIcons.ellipsisVertical,
+        size: 16 * effectiveScale,
+        color: Colors.grey,
+      ),
+      onSelected: (value) {
+        if (value == 'edit') onEdit?.call(item);
+        if (value == 'pdf') onGeneratePdf?.call(item);
+        if (value == 'delete') onDelete?.call(item);
+      },
+      itemBuilder: (context) {
+        return [
+          PopupMenuItem(
+            value: 'edit',
+            child: Row(
+              children: [
+                const Icon(Icons.edit, color: Colors.black, size: 20),
+                const SizedBox(width: 10),
+                Text("Edit", style: GoogleFonts.montserrat(fontSize: 12)),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 'pdf',
+            child: Row(
+              children: [
+                const Icon(Icons.picture_as_pdf, color: Colors.red, size: 20),
+                const SizedBox(width: 10),
+                Text(
+                  "Download PDF",
+                  style: GoogleFonts.montserrat(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                const Icon(Icons.delete, color: Color(0xffDE6060), size: 20),
+                const SizedBox(width: 10),
+                Text(
+                  "Delete",
+                  style: GoogleFonts.montserrat(
+                    fontSize: 12,
+                    color: const Color(0xffDE6060),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+      },
+    );
+  }
+
+  // --- DESKTOP: ROW ICONS (JARAK RAPAT) ---
   return Row(
     mainAxisSize: MainAxisSize.min,
     mainAxisAlignment: MainAxisAlignment.center,
@@ -194,7 +267,8 @@ Widget _invoiceActionButtons(
         onPressed: () => onEdit?.call(item),
         tooltip: "Edit Invoice",
       ),
-      SizedBox(width: 8 * effectiveScale),
+      // REVISI: Jarak diperkecil (4) agar rapat seperti di Task
+      SizedBox(width: 4 * effectiveScale),
       IconButton(
         icon: FaIcon(
           FontAwesomeIcons.filePdf,
@@ -206,7 +280,8 @@ Widget _invoiceActionButtons(
         onPressed: () => onGeneratePdf?.call(item),
         tooltip: "Download PDF",
       ),
-      SizedBox(width: 8 * effectiveScale),
+      // REVISI: Jarak diperkecil (4)
+      SizedBox(width: 4 * effectiveScale),
       IconButton(
         icon: FaIcon(
           FontAwesomeIcons.trash,

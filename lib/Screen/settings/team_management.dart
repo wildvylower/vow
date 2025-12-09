@@ -4,8 +4,8 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:date_field/date_field.dart';
-import 'package:http/http.dart' as http; // Import HTTP
-import 'dart:convert'; // Import Json Codec
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 class TeamManagement extends StatefulWidget {
   const TeamManagement({super.key});
@@ -27,7 +27,7 @@ class _TeamManagementState extends State<TeamManagement> {
     _fetchOwnerId();
   }
 
-  // --- 1. LOGIKA UTAMA ---
+  // --- LOGIKA UTAMA (TIDAK DIUBAH) ---
   Future<void> _fetchOwnerId() async {
     try {
       final user = supabase.auth.currentUser;
@@ -55,7 +55,6 @@ class _TeamManagementState extends State<TeamManagement> {
   }
 
   // --- ACTIONS: SYSTEM ACCOUNTS ---
-
   Future<void> _addSystemAccount({
     required String email,
     required String password,
@@ -63,14 +62,11 @@ class _TeamManagementState extends State<TeamManagement> {
   }) async {
     if (currentOwnerId == null) return;
 
-    // Supabase Config
     const String mySupabaseUrl = 'https://hpzufhjbywxnkzcgjpsr.supabase.co';
     const String mySupabaseKey =
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU';
 
     try {
-      // 1. Sign Up User Baru via HTTP (Anti-Logout)
-      // Kita menembak langsung API Auth Supabase agar tidak menyentuh LocalStorage browser/HP.
       final url = Uri.parse('$mySupabaseUrl/auth/v1/signup');
       final response = await http.post(
         url,
@@ -78,7 +74,6 @@ class _TeamManagementState extends State<TeamManagement> {
         body: jsonEncode({'email': email, 'password': password}),
       );
 
-      // Cek error dari API Auth
       if (response.statusCode != 200) {
         final errorData = jsonDecode(response.body);
         throw errorData['msg'] ??
@@ -87,34 +82,26 @@ class _TeamManagementState extends State<TeamManagement> {
       }
 
       final responseData = jsonDecode(response.body);
-
-      // Ambil ID dan Token user baru
       final newUserId = responseData['id'] ?? responseData['user']?['id'];
       final newUserToken = responseData['access_token'];
 
       if (newUserId == null) throw "Failed to retrieve User ID.";
-
-      // Jika token null, berarti butuh konfirmasi email (pastikan setting confirm email OFF di Supabase)
       if (newUserToken == null) {
         throw "Account created but verify email is required. Please disable 'Confirm Email' in Supabase Auth settings.";
       }
 
-      // 2. Insert Profile (Menggunakan PostgrestClient Isolated)
-      // Kita menggunakan client DB yang terisolasi dengan token user baru
       final tempRestClient = PostgrestClient(
         '$mySupabaseUrl/rest/v1',
         headers: {
           'apikey': mySupabaseKey,
-          'Authorization':
-              'Bearer $newUserToken', // Login sebagai user baru SEMENTARA
+          'Authorization': 'Bearer $newUserToken',
         },
       );
 
-      // Insert data ke tabel profiles
       await tempRestClient.from('profiles').upsert({
         'id': newUserId,
         'full_name': fullName,
-        'role': 'TIM_INTERNAL_WO', // Role untuk tim internal
+        'role': 'TIM_INTERNAL_WO',
         'manager_id': currentOwnerId,
         'is_active': true,
       });
@@ -128,15 +115,13 @@ class _TeamManagementState extends State<TeamManagement> {
           ),
         );
       }
-      setState(() {}); // Refresh UI
+      setState(() {});
     } catch (e) {
       if (mounted) {
         String message = e.toString();
-        // Bersihkan pesan error agar lebih user friendly
         if (message.contains("User already registered")) {
           message = "Email is already registered!";
         }
-
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text("Error: $message")));
@@ -146,9 +131,7 @@ class _TeamManagementState extends State<TeamManagement> {
 
   Future<void> _deleteSystemAccount(String id, String name) async {
     try {
-      // Gunakan RPC untuk menghapus user dari Auth & Profiles sekaligus
       await supabase.rpc('delete_team_user', params: {'target_user_id': id});
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -157,15 +140,13 @@ class _TeamManagementState extends State<TeamManagement> {
           ),
         );
       }
-      setState(() {}); // Refresh UI
+      setState(() {});
     } catch (e) {
       if (mounted) {
-        // Handle error spesifik
         String errorMessage = e.toString();
         if (errorMessage.contains("Unauthorized")) {
           errorMessage = "You are not authorized to delete this user.";
         }
-
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Error: $errorMessage"),
@@ -176,8 +157,7 @@ class _TeamManagementState extends State<TeamManagement> {
     }
   }
 
-  // --- ACTIONS: TEAM PROFILES (NON-LOGIN) ---
-
+  // --- ACTIONS: TEAM PROFILES ---
   Future<void> _addOrUpdateMember({
     String? id,
     required String name,
@@ -186,7 +166,6 @@ class _TeamManagementState extends State<TeamManagement> {
     required DateTime joinedDate,
   }) async {
     if (currentOwnerId == null) return;
-
     try {
       final data = {
         'manager_id': currentOwnerId,
@@ -195,7 +174,6 @@ class _TeamManagementState extends State<TeamManagement> {
         'status': status,
         'joined_date': joinedDate.toIso8601String(),
       };
-
       if (id == null) {
         await supabase.from('team_members').insert(data);
       } else {
@@ -224,8 +202,8 @@ class _TeamManagementState extends State<TeamManagement> {
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-    final isTablet = ResponsiveBreakpoints.of(context).isTablet;
-    final horizontalPadding = isMobile ? 20.0 : (isTablet ? 70.0 : 90.0);
+    // FIX 1: Mengurangi padding desktop agar tabel lebih lebar
+    final horizontalPadding = isMobile ? 20.0 : 40.0;
 
     if (isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -238,89 +216,146 @@ class _TeamManagementState extends State<TeamManagement> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,//INI BACKGROUND COLORNYA
-      
+      backgroundColor: Colors.white,
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Padding(padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!isMobile) ...[
-              Text(
-                "Team Management",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!isMobile) ...[
+                const Text(
+                  "Team Management",
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 30),
+                const SizedBox(height: 30),
+              ],
+
+              // --- SECTION 1: SYSTEM ACCOUNTS ---
+              if (isMobile)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionHeader(
+                      "System Accounts",
+                      "Users with login access",
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: _buildAddButton(
+                        label: "Add Account",
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder:
+                                (context) => SystemAccountDialog(
+                                  isMobile: isMobile,
+                                  onSave: _addSystemAccount,
+                                ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: _buildSectionHeader(
+                        "System Accounts",
+                        "Users with login access (Internal Team & Clients)",
+                      ),
+                    ),
+                    _buildAddButton(
+                      label: "Add Account",
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder:
+                              (context) => SystemAccountDialog(
+                                isMobile: isMobile,
+                                onSave: _addSystemAccount,
+                              ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+              const SizedBox(height: 15),
+              _buildSystemAccountsTable(isMobile),
+
+              const SizedBox(height: 40),
+
+              // --- SECTION 2: TEAM PROFILES ---
+              if (isMobile)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionHeader(
+                      "Team Profiles",
+                      "Staff members (Non-login)",
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: _buildAddButton(
+                        label: "Add Member",
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder:
+                                (context) => MemberDialog(
+                                  isMobile: isMobile,
+                                  onSave: _addOrUpdateMember,
+                                ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: _buildSectionHeader(
+                        "Team Profiles",
+                        "Staff members / Crew (Non-login)",
+                      ),
+                    ),
+                    _buildAddButton(
+                      label: "Add Member",
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder:
+                              (context) => MemberDialog(
+                                isMobile: isMobile,
+                                onSave: _addOrUpdateMember,
+                              ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+
+              const SizedBox(height: 15),
+              _buildTeamProfilesTable(isMobile),
+              if (isMobile) const SizedBox(height: 50),
             ],
-
-            // --- SECTION 1: SYSTEM ACCOUNTS ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: _buildSectionHeader(
-                    "System Accounts",
-                    "Users with login access (Internal Team & Clients)",
-                  ),
-                ),
-                _buildAddButton(
-                  label: "Add Account",
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder:
-                          (context) => SystemAccountDialog(
-                            isMobile: isMobile,
-                            onSave: _addSystemAccount,
-                          ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 15),
-            _buildSystemAccountsTable(isMobile),
-
-            const SizedBox(height: 40),
-
-            // --- SECTION 2: TEAM PROFILES ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: _buildSectionHeader(
-                    "Team Profiles",
-                    "Staff members / Crew (Non-login)",
-                  ),
-                ),
-                _buildAddButton(
-                  label: "Add Member",
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder:
-                          (context) => MemberDialog(
-                            isMobile: isMobile,
-                            onSave: _addOrUpdateMember,
-                          ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 15),
-            _buildTeamProfilesTable(isMobile),
-          ],
+          ),
         ),
-      
-        ),
-        
-        ),
+      ),
     );
   }
 
@@ -330,7 +365,7 @@ class _TeamManagementState extends State<TeamManagement> {
       children: [
         Text(
           title,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
             color: Colors.black,
@@ -338,7 +373,7 @@ class _TeamManagementState extends State<TeamManagement> {
         ),
         Text(
           subtitle,
-          style: TextStyle(fontSize: 14, color: Colors.grey),
+          style: const TextStyle(fontSize: 14, color: Colors.grey),
         ),
       ],
     );
@@ -371,7 +406,6 @@ class _TeamManagementState extends State<TeamManagement> {
         }
 
         final allUsers = snapshot.data as List<dynamic>;
-        // Filter Client Side
         final users =
             allUsers.where((u) {
               final id = u['id'];
@@ -381,15 +415,57 @@ class _TeamManagementState extends State<TeamManagement> {
 
         if (users.isEmpty) return _emptyState("No system accounts found.");
 
+        if (isMobile) {
+          return Column(
+            children:
+                users.map((user) {
+                  return _buildMobileCard(
+                    context: context,
+                    name: user['full_name'] ?? 'System User',
+                    subtitle: 'ID: ${user['id'].toString().substring(0, 8)}...',
+                    role: user['role'] ?? '-',
+                    status: (user['is_active'] ?? true) ? "Active" : "Inactive",
+                    isActive: user['is_active'] ?? true,
+                    roleBadgeBg:
+                        user['role'] == 'MANAJEMEN_WO'
+                            ? const Color(0xffEFE8F3)
+                            : (user['role'] == 'CLIENT'
+                                ? const Color(0xffF9ECE8)
+                                : const Color(0xffE6F7ED)),
+                    roleBadgeTxt:
+                        user['role'] == 'MANAJEMEN_WO'
+                            ? const Color(0xff917492)
+                            : (user['role'] == 'CLIENT'
+                                ? const Color(0xffD7ADAD)
+                                : const Color(0xff68B3A2)),
+                    isMe: user['id'] == supabase.auth.currentUser?.id,
+                    onDelete: () {
+                      _showDeleteDialog(
+                        title: "Delete Account?",
+                        content:
+                            "Are you sure you want to remove ${user['full_name']}?",
+                        onConfirm: () {
+                          _deleteSystemAccount(
+                            user['id'],
+                            user['full_name'] ?? 'User',
+                          );
+                        },
+                      );
+                    },
+                  );
+                }).toList(),
+          );
+        }
+
         return _tableContainer(
           child: DataTable(
             horizontalMargin: 24,
-            columnSpacing: 20,
+            columnSpacing: 40, // Memberikan ruang lebih antar kolom
             columns: [
               _headerColumn("NAME / ID"),
               _headerColumn("ROLE"),
               _headerColumn("STATUS"),
-              const DataColumn(label: Text("")), // Action Column
+              const DataColumn(label: Text("")),
             ],
             rows:
                 users.map((user) {
@@ -397,25 +473,25 @@ class _TeamManagementState extends State<TeamManagement> {
                   final bool isActive = user['is_active'] ?? true;
                   final bool isMe = user['id'] == supabase.auth.currentUser?.id;
 
-                  // Styling Badge
                   Color badgeBg = Colors.blue.withOpacity(0.1);
                   Color badgeTxt = Colors.blue;
                   if (role == 'MANAJEMEN_WO') {
-                    badgeBg = Color(0xffEFE8F3);
-                    badgeTxt = Color(0xff917492);
+                    badgeBg = const Color(0xffEFE8F3);
+                    badgeTxt = const Color(0xff917492);
                   } else if (role == 'CLIENT') {
-                    badgeBg = Color(0xffF9ECE8);
-                    badgeTxt = Color(0xffD7ADAD);
+                    badgeBg = const Color(0xffF9ECE8);
+                    badgeTxt = const Color(0xffD7ADAD);
                   } else {
-                    badgeBg = Color(0xffE6F7ED);
-                    badgeTxt = Color(0xff68B3A2);
+                    badgeBg = const Color(0xffE6F7ED);
+                    badgeTxt = const Color(0xff68B3A2);
                   }
 
                   return DataRow(
                     cells: [
-                      // NAME
                       DataCell(
                         Row(
+                          mainAxisSize:
+                              MainAxisSize.min, // Agar tidak memaksa lebar
                           children: [
                             CircleAvatar(
                               backgroundColor: const Color(0xFFEEDAE5),
@@ -425,48 +501,44 @@ class _TeamManagementState extends State<TeamManagement> {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    user['full_name'] ?? 'System User',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                            // Jangan gunakan Expanded di sini jika menyebabkan error layout di DataTable
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  user['full_name'] ?? 'System User',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
                                   ),
-                                  Text(
-                                    'ID: ${user['id'].toString().substring(0, 8)}...',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey,
-                                    ),
+                                ),
+                                Text(
+                                  'ID: ${user['id'].toString().substring(0, 8)}...',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                      // ROLE
                       DataCell(
                         _statusBadge(role.toString(), badgeBg, badgeTxt),
                       ),
-                      // STATUS
                       DataCell(
                         _statusBadge(
                           isActive ? "Active" : "Inactive",
                           isActive
                               ? const Color(0xffE6F7ED)
                               : const Color(0xffFEEBEB),
-                          isActive ? Color(0xff68B3A2) : Colors.red,
+                          isActive ? const Color(0xff68B3A2) : Colors.red,
                         ),
                       ),
-                      // ACTIONS (DELETE)
                       DataCell(
                         isMe
-                            ? const SizedBox.shrink() // Cannot delete self here
+                            ? const SizedBox.shrink()
                             : IconButton(
                               icon: const Icon(
                                 Icons.delete,
@@ -497,7 +569,7 @@ class _TeamManagementState extends State<TeamManagement> {
     );
   }
 
-  // --- TABEL 2: TEAM PROFILES (Dari tabel team_members) ---
+  // --- TABEL 2: TEAM PROFILES ---
   Widget _buildTeamProfilesTable(bool isMobile) {
     return StreamBuilder(
       stream: supabase
@@ -510,30 +582,72 @@ class _TeamManagementState extends State<TeamManagement> {
           return const Center(child: CircularProgressIndicator());
         }
         final members = snapshot.data!;
-
         if (members.isEmpty) return _emptyState("No team profiles added yet.");
+
+        if (isMobile) {
+          return Column(
+            children:
+                members.map((member) {
+                  final bool isActive =
+                      (member['status'] ?? 'Active') == 'Active';
+                  return _buildMobileCard(
+                    context: context,
+                    name: member['name'],
+                    photoUrl: member['photo_url'],
+                    role: member['role'],
+                    status: isActive ? "Active" : "Inactive",
+                    isActive: isActive,
+                    subtitle:
+                        member['joined_date'] != null
+                            ? 'Joined: ${dateFormat.format(DateTime.parse(member['joined_date']))}'
+                            : '-',
+                    roleBadgeBg: Colors.grey[100]!,
+                    roleBadgeTxt: Colors.black87,
+                    isMe: false,
+                    onEdit: () {
+                      showDialog(
+                        context: context,
+                        builder:
+                            (context) => MemberDialog(
+                              isMobile: isMobile,
+                              initialData: member,
+                              onSave: _addOrUpdateMember,
+                            ),
+                      );
+                    },
+                    onDelete: () {
+                      _showDeleteDialog(
+                        title: "Remove Profile?",
+                        content:
+                            "Are you sure you want to remove ${member['name']}?",
+                        onConfirm: () => _deleteMember(member['id']),
+                      );
+                    },
+                  );
+                }).toList(),
+          );
+        }
 
         return _tableContainer(
           child: DataTable(
             horizontalMargin: 24,
-            columnSpacing: 20,
+            columnSpacing: 40,
             columns: [
               _headerColumn("NAME"),
               _headerColumn("ROLE"),
               _headerColumn("JOINED"),
               _headerColumn("STATUS"),
-              const DataColumn(label: Text("")), // Actions
+              const DataColumn(label: Text("")),
             ],
             rows:
                 members.map((member) {
                   final bool isActive =
                       (member['status'] ?? 'Active') == 'Active';
-
                   return DataRow(
                     cells: [
-                      // NAME
                       DataCell(
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             CircleAvatar(
                               backgroundColor: Colors.grey[200],
@@ -555,22 +669,20 @@ class _TeamManagementState extends State<TeamManagement> {
                             const SizedBox(width: 12),
                             Text(
                               member['name'],
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF000000),
+                                color: Color(0xFF000000),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      // ROLE
                       DataCell(
                         Text(
                           member['role'],
-                          style: TextStyle(color: Colors.black),
+                          style: const TextStyle(color: Colors.black),
                         ),
                       ),
-                      // JOINED
                       DataCell(
                         Text(
                           member['joined_date'] != null
@@ -578,20 +690,18 @@ class _TeamManagementState extends State<TeamManagement> {
                                 DateTime.parse(member['joined_date']),
                               )
                               : '-',
-                          style: TextStyle(color: Colors.black),
+                          style: const TextStyle(color: Colors.black),
                         ),
                       ),
-                      // STATUS
                       DataCell(
                         _statusBadge(
                           isActive ? "Active" : "Inactive",
                           isActive
                               ? const Color(0xffE6F7ED)
                               : const Color(0xffFEEBEB),
-                          isActive ? Color(0xff68B3A2) : Colors.red,
+                          isActive ? const Color(0xff68B3A2) : Colors.red,
                         ),
                       ),
-                      // ACTIONS (EDIT & DELETE)
                       DataCell(
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -636,23 +746,147 @@ class _TeamManagementState extends State<TeamManagement> {
     );
   }
 
-  // --- HELPER WIDGETS ---
+  Widget _buildMobileCard({
+    required BuildContext context,
+    required String name,
+    required String role,
+    required String status,
+    required bool isActive,
+    required String subtitle,
+    required Color roleBadgeBg,
+    required Color roleBadgeTxt,
+    required bool isMe,
+    String? photoUrl,
+    VoidCallback? onEdit,
+    required VoidCallback onDelete,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor:
+                    photoUrl == null ? const Color(0xFFEEDAE5) : Colors.grey,
+                backgroundImage:
+                    photoUrl != null ? NetworkImage(photoUrl) : null,
+                child:
+                    photoUrl == null
+                        ? const Icon(Icons.person, color: Color(0xffE673B2))
+                        : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              _statusBadge(
+                status,
+                isActive ? const Color(0xffE6F7ED) : const Color(0xffFEEBEB),
+                isActive ? const Color(0xff68B3A2) : Colors.red,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _statusBadge(role, roleBadgeBg, roleBadgeTxt),
+              Row(
+                children: [
+                  if (onEdit != null)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.edit,
+                        size: 20,
+                        color: Colors.grey,
+                      ),
+                      onPressed: onEdit,
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(8),
+                    ),
+                  if (!isMe)
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete,
+                        size: 20,
+                        color: Color(0xffDE6060),
+                      ),
+                      onPressed: onDelete,
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(8),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-  Container _tableContainer({required Widget child}) {
+  // --- HELPER WIDGETS ---
+  // FIX 2: Menggunakan LayoutBuilder & ConstrainedBox agar background tabel FULL WIDTH
+  Widget _tableContainer({required Widget child}) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: const Color(0x12332C2C),
+            color: Color(0x12332C2C),
             blurRadius: 10,
-            offset: const Offset(0, 5),
+            offset: Offset(0, 5),
           ),
         ],
       ),
-      child: child,
+      // LayoutBuilder allows us to know the parent width
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              // Forces the table background to be at least the width of the screen
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: child,
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -660,10 +894,7 @@ class _TeamManagementState extends State<TeamManagement> {
     return DataColumn(
       label: Text(
         label,
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          color: Colors.grey,
-        ),
+        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
       ),
     );
   }
@@ -695,7 +926,7 @@ class _TeamManagementState extends State<TeamManagement> {
         borderRadius: BorderRadius.circular(15),
       ),
       child: Center(
-        child: Text(message, style: TextStyle(color: Colors.grey)),
+        child: Text(message, style: const TextStyle(color: Colors.grey)),
       ),
     );
   }
@@ -709,8 +940,8 @@ class _TeamManagementState extends State<TeamManagement> {
       context: context,
       builder:
           (ctx) => AlertDialog(
-            title: Text(title, style: TextStyle()),
-            content: Text(content, style: TextStyle()),
+            title: Text(title),
+            content: Text(content),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -732,7 +963,7 @@ class _TeamManagementState extends State<TeamManagement> {
   }
 }
 
-// --- DIALOGS ---
+// --- DIALOGS (SAMA SEPERTI SEBELUMNYA) ---
 
 class SystemAccountDialog extends StatefulWidget {
   final bool isMobile;
@@ -765,9 +996,9 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
       backgroundColor: Colors.transparent,
       insetPadding:
           widget.isMobile
-              ? EdgeInsets.zero
+              ? const EdgeInsets.symmetric(horizontal: 20, vertical: 24)
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-          
+
       child: Container(
         padding: const EdgeInsets.all(24),
         width: widget.isMobile ? double.infinity : 500,
@@ -775,78 +1006,81 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Add System Account",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Add System Account",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-              ),
-              const SizedBox(height: 25),
-              _buildLabel("FULL NAME"),
-              TextFormField(
-                controller: _nameController,
-                decoration: _inputDeco("e.g. Staff Internal"),
-                validator: (v) => v!.isEmpty ? "Required" : null,
-              ),
-              const SizedBox(height: 15),
-              _buildLabel("EMAIL"),
-              TextFormField(
-                controller: _emailController,
-                decoration: _inputDeco("e.g. staff@company.com"),
-                validator: (v) => v!.isEmpty ? "Required" : null,
-              ),
-              const SizedBox(height: 15),
-              _buildLabel("PASSWORD"),
-              TextFormField(
-                controller: _passwordController,
-                decoration: _inputDeco("******"),
-                validator: (v) => v!.isEmpty ? "Required" : null,
-              ),
-              const SizedBox(height: 30),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  _cancelButton(context),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        widget.onSave(
-                          email: _emailController.text,
-                          password: _passwordController.text,
-                          fullName: _nameController.text,
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xffE673B2),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
+                const SizedBox(height: 25),
+                _buildLabel("FULL NAME"),
+                TextFormField(
+                  controller: _nameController,
+                  decoration: _inputDeco("e.g. Staff Internal"),
+                  validator: (v) => v!.isEmpty ? "Required" : null,
+                ),
+                const SizedBox(height: 15),
+                _buildLabel("EMAIL"),
+                TextFormField(
+                  controller: _emailController,
+                  decoration: _inputDeco("e.g. staff@company.com"),
+                  validator: (v) => v!.isEmpty ? "Required" : null,
+                ),
+                const SizedBox(height: 15),
+                _buildLabel("PASSWORD"),
+                TextFormField(
+                  controller: _passwordController,
+                  decoration: _inputDeco("******"),
+                  validator: (v) => v!.isEmpty ? "Required" : null,
+                ),
+                const SizedBox(height: 30),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _cancelButton(context),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: widget.isMobile ? 1 : 0,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (_formKey.currentState!.validate()) {
+                            widget.onSave(
+                              email: _emailController.text,
+                              password: _passwordController.text,
+                              fullName: _nameController.text,
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xffE673B2),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 20,
+                          ),
+                        ),
+                        child: const Text(
+                          "CREATE",
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      "CREATE ACCOUNT",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -857,7 +1091,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
     padding: const EdgeInsets.only(bottom: 5),
     child: Text(
       label,
-      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -881,12 +1115,9 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       ),
-      child: Text(
+      child: const Text(
         "CANCEL",
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-        ),
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
       ),
     );
   }
@@ -947,7 +1178,7 @@ class _MemberDialogState extends State<MemberDialog> {
       backgroundColor: Colors.transparent,
       insetPadding:
           widget.isMobile
-              ? EdgeInsets.zero
+              ? const EdgeInsets.symmetric(horizontal: 20, vertical: 24)
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       child: Container(
         padding: const EdgeInsets.all(24),
@@ -956,133 +1187,153 @@ class _MemberDialogState extends State<MemberDialog> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.initialData == null
-                    ? "Add New Member"
-                    : "Edit Member Profile",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.initialData == null
+                      ? "Add New Member"
+                      : "Edit Member Profile",
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 25),
-              _buildLabel("FULL NAME"),
-              TextFormField(
-                controller: _nameController,
-                decoration: _inputDeco("e.g. Budi Santoso"),
-                validator: (v) => v!.isEmpty ? "Required" : null,
-              ),
-              const SizedBox(height: 15),
-              _buildLabel("ROLE / JOB TITLE"),
-              TextFormField(
-                controller: _roleController,
-                decoration: _inputDeco("e.g. Photographer, Driver"),
-                validator: (v) => v!.isEmpty ? "Required" : null,
-              ),
-              const SizedBox(height: 15),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel("JOINED DATE"),
-                        DateTimeFormField(
-                          initialValue: _joinedDate,
-                          decoration: _inputDeco("Select Date").copyWith(
-                            suffixIcon: const Icon(
-                              Icons.calendar_today,
-                              size: 18,
-                              color: Color(0xffE673B2),
-                            ),
-                          ),
-                          mode: DateTimeFieldPickerMode.date,
-                          onChanged: (dt) {
-                            if (dt != null) setState(() => _joinedDate = dt);
-                          },
+                const SizedBox(height: 25),
+                _buildLabel("FULL NAME"),
+                TextFormField(
+                  controller: _nameController,
+                  decoration: _inputDeco("e.g. Budi Santoso"),
+                  validator: (v) => v!.isEmpty ? "Required" : null,
+                ),
+                const SizedBox(height: 15),
+                _buildLabel("ROLE / JOB TITLE"),
+                TextFormField(
+                  controller: _roleController,
+                  decoration: _inputDeco("e.g. Photographer, Driver"),
+                  validator: (v) => v!.isEmpty ? "Required" : null,
+                ),
+                const SizedBox(height: 15),
+
+                if (widget.isMobile) ...[
+                  _buildLabel("JOINED DATE"),
+                  _buildDateField(),
+                  const SizedBox(height: 15),
+                  _buildLabel("STATUS"),
+                  _buildStatusDropdown(),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLabel("JOINED DATE"),
+                            _buildDateField(),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 15),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildLabel("STATUS"),
+                            _buildStatusDropdown(),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 15),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel("STATUS"),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xffEFE8F3),
-                            borderRadius: BorderRadius.circular(8),
+
+                const SizedBox(height: 30),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    _cancelButton(context),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: widget.isMobile ? 1 : 0,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (_formKey.currentState!.validate()) {
+                            widget.onSave(
+                              id: widget.initialData?['id'],
+                              name: _nameController.text,
+                              role: _roleController.text,
+                              status: _status,
+                              joinedDate: _joinedDate,
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xffE673B2),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(5),
                           ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _status,
-                              isExpanded: true,
-                              items:
-                                  ['Active', 'Inactive'].map((s) {
-                                    return DropdownMenuItem(
-                                      value: s,
-                                      child: Text(s),
-                                    );
-                                  }).toList(),
-                              onChanged: (v) => setState(() => _status = v!),
-                            ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 20,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  _cancelButton(context),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        widget.onSave(
-                          id: widget.initialData?['id'],
-                          name: _nameController.text,
-                          role: _roleController.text,
-                          status: _status,
-                          joinedDate: _joinedDate,
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xffE673B2),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
+                        child: const Text(
+                          "SAVE",
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                    child: Text(
-                      "SAVE PROFILE",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateField() {
+    return DateTimeFormField(
+      initialValue: _joinedDate,
+      decoration: _inputDeco("Select Date").copyWith(
+        suffixIcon: const Icon(
+          Icons.calendar_today,
+          size: 18,
+          color: Color(0xffE673B2),
+        ),
+      ),
+      mode: DateTimeFieldPickerMode.date,
+      onChanged: (dt) {
+        if (dt != null) setState(() => _joinedDate = dt);
+      },
+    );
+  }
+
+  Widget _buildStatusDropdown() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xffEFE8F3),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: _status,
+          isExpanded: true,
+          items:
+              ['Active', 'Inactive'].map((s) {
+                return DropdownMenuItem(value: s, child: Text(s));
+              }).toList(),
+          onChanged: (v) => setState(() => _status = v!),
         ),
       ),
     );
@@ -1092,7 +1343,7 @@ class _MemberDialogState extends State<MemberDialog> {
     padding: const EdgeInsets.only(bottom: 5),
     child: Text(
       label,
-      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -1116,12 +1367,9 @@ class _MemberDialogState extends State<MemberDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       ),
-      child: Text(
+      child: const Text(
         "CANCEL",
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
-        ),
+        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
       ),
     );
   }

@@ -637,7 +637,7 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
                         _buildLabel('CLIENT PHONE', effectiveScale),
                         Container(
                           decoration: BoxDecoration(
-                            color: Color(0xffEFE8F3),
+                            color: Color.fromARGB(255, 255, 255, 255),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: PhoneFormField(

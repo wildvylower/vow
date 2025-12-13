@@ -735,6 +735,11 @@ class _TaskDialogState extends State<TaskDialog> {
     final isEdit = widget.initialData != null;
     final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
 
+    bool isFormValid =
+        taskName.text.isNotEmpty &&
+        taskDescription.text.isNotEmpty &&
+        selectedDate != null;
+
     return Dialog(
       insetPadding:
           widget.isMobile
@@ -771,6 +776,7 @@ class _TaskDialogState extends State<TaskDialog> {
               TextFormField(
                 controller: taskDescription,
                 maxLines: 3,
+                onChanged: (v) => setState(() {}),
                 decoration: InputDecoration(
                   hintText: 'Enter task description',
                   filled: true,
@@ -827,7 +833,7 @@ class _TaskDialogState extends State<TaskDialog> {
                     ),
                   ),
                   mode: DateTimeFieldPickerMode.date,
-                  onChanged: (dt) => selectedDate = dt,
+                  onChanged: (dt) => setState(() => selectedDate = dt),
                 ),
               ),
 
@@ -924,9 +930,15 @@ class _TaskDialogState extends State<TaskDialog> {
                   ),
                   const SizedBox(width: 10),
                   ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: isFormValid ? _submit : null,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xffE673B2),
+                      disabledBackgroundColor: const Color(
+                        0xffE673B2,
+                      ).withValues(alpha: 0.5),
+                      disabledForegroundColor: Colors.white.withValues(
+                        alpha: 0.7,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(5),
                       ),

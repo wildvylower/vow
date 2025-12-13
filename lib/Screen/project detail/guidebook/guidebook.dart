@@ -478,53 +478,57 @@ class GuidebookEditState extends State<GuidebookEdit> {
             .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
 
         fullHtml.write('<div class="pdf-page">');
-        
+
         if (page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
           fullHtml.write(
-              '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>');
+            '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>',
+          );
         }
-        
+
         // --- CONTENT WRAPPER ---
         fullHtml.write('<div class="page-content">$cleanContent</div>');
-        fullHtml.write('</div>'); 
+        fullHtml.write('</div>');
       }
       fullHtml.write("</div></body></html>");
 
-      final element = html.DivElement()
-        ..id = 'print-container'
-        ..style.position = 'absolute'
-        ..style.top = '-10000px'
-        ..style.left = '0' 
-        // --- FIX PENTING: PAKSA LEBAR CONTAINER A4 (210mm) ---
-        // Ini agar html2pdf tidak merender melebar ke samping (browser width)
-        ..style.width = '210mm' 
-        ..innerHtml = fullHtml.toString();
+      final element =
+          html.DivElement()
+            ..id = 'print-container'
+            ..style.position = 'absolute'
+            ..style.top = '-10000px'
+            ..style.left = '0'
+            // --- FIX PENTING: PAKSA LEBAR CONTAINER A4 (210mm) ---
+            // Ini agar html2pdf tidak merender melebar ke samping (browser width)
+            ..style.width = '210mm'
+            ..innerHtml = fullHtml.toString();
 
       html.document.body!.append(element);
 
-      js_util.callMethod(
-        html.window,
-        'downloadPdfFromHtml',
-        [fullHtml.toString(), 'Guidebook_${widget.projectId}.pdf'],
-      );
+      js_util.callMethod(html.window, 'downloadPdfFromHtml', [
+        fullHtml.toString(),
+        'Guidebook_${widget.projectId}.pdf',
+      ]);
 
       Future.delayed(const Duration(seconds: 3), () {
         element.remove();
         if (mounted) {
           setState(() => _isSaving = false);
-          ScaffoldMessenger.of(context)
-              .showSnackBar(const SnackBar(content: Text("PDF Downloaded!")));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text("PDF Downloaded!")));
         }
       });
     } catch (e) {
       setState(() => _isSaving = false);
       debugPrint("JS Error: $e");
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text("Gagal Download: $e")));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Gagal Download: $e")));
       }
     }
   }
+
   // --- SAVE KE DB (TEXT ONLY) ---
   Future<void> _saveProjectToDb({bool silent = false}) async {
     try {
@@ -1347,31 +1351,35 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                   _buildHeader("Page Background", scaleFactor),
                                   Row(
                                     children: [
-                                       Expanded(
+                                      Expanded(
                                         child: ElevatedButton.icon(
                                           onPressed: _pickPageBackground,
-                                          icon: const Icon(Icons.wallpaper, size: 16),
+                                          icon: const Icon(
+                                            Icons.wallpaper,
+                                            size: 16,
+                                          ),
                                           label: const Text("Set Background"),
                                           style: ElevatedButton.styleFrom(
-                                                  backgroundColor: const Color(
-                                                    0xffF0F0F0,
-                                                  ),
-                                                  foregroundColor: Colors.black87,
-                                                  padding: const EdgeInsets.symmetric(
-                                                    vertical: 16,
-                                                  ),
-                                                  elevation: 0,
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(5),
-                                                  ),
-                                                  side: BorderSide(
-                                                    color: Colors.grey.shade300,
-                                                  ),
-                                                ),)
+                                            backgroundColor: const Color(
+                                              0xffF0F0F0,
+                                            ),
+                                            foregroundColor: Colors.black87,
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 16,
+                                            ),
+                                            elevation: 0,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                            ),
+                                            side: BorderSide(
+                                              color: Colors.grey.shade300,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                       const SizedBox(width: 5),
-                                     
+
                                       IconButton(
                                         onPressed: _removePageBackground,
                                         icon: const Icon(
@@ -1642,6 +1650,38 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                         ),
                                       ),
                                       child: Text("Save Project"),
+                                    ),
+                                  ),
+
+                                  // --- TAMBAHKAN KODE INI DI BAWAHNYA ---
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton(
+                                      onPressed: () {
+                                        // Ini akan bekerja karena kita sudah pakai Navigator.push di halaman sebelumnya
+                                        Navigator.pop(context);
+                                      },
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xffF0F0F0,
+                                        ), // Abu muda
+                                        foregroundColor:
+                                            Colors.black87, // Teks hitam
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                        ),
+                                        side: BorderSide(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                      ),
+                                      child: const Text("Back"),
                                     ),
                                   ),
                                 ],

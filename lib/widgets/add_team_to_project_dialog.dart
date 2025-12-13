@@ -30,16 +30,33 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
       return;
     }
 
-    final res = await Supabase.instance.client
+    // 1. Ambil semua staff milik Manager ini
+    final allStaffRes = await Supabase.instance.client
         .from('team_members')
         .select('id, name')
         .eq('manager_id', managerId)
         .eq('status', 'Active')
         .order('name');
 
+    // 2. Ambil daftar member yang SUDAH ada di project ini
+    final existingRes = await Supabase.instance.client
+        .from('project_members')
+        .select('member_id')
+        .eq('project_id', widget.projectId);
+
+    // Konversi hasil existingRes ke dalam Set ID agar mudah dicek
+    final existingMemberIds =
+        (existingRes as List).map((e) => e['member_id']).toSet();
+
+    // 3. Filter: Hanya ambil staff yang ID-nya TIDAK ADA di existingMemberIds
+    final availableStaff =
+        (allStaffRes as List<Map<String, dynamic>>)
+            .where((staff) => !existingMemberIds.contains(staff['id']))
+            .toList();
+
     if (mounted) {
       setState(() {
-        allTeamMembers = List<Map<String, dynamic>>.from(res);
+        allTeamMembers = availableStaff;
         isLoading = false;
       });
     }
@@ -56,6 +73,7 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       debugPrint("Error adding team: $e");
+      // Opsional: Tampilkan snackbar jika terjadi error database (misal constraint)
       if (mounted) Navigator.pop(context, true);
     }
   }
@@ -115,29 +133,37 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
                 isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : DropdownButtonFormField<String>(
+                      // Jika list kosong (semua staff sudah masuk project), ubah hint
                       hint: Text(
-                        "Select Crew / Staff",
+                        allTeamMembers.isEmpty
+                            ? "All staff already added"
+                            : "Select Crew / Staff",
                         style: GoogleFonts.montserrat(
                           fontSize: 14 * effectiveScale,
                           color: const Color(0xffCBC5CF),
                         ),
                       ),
+                      // Reset value jika item terpilih tidak ada di list baru
                       value: selectedMemberId,
                       items:
-                          allTeamMembers.map((m) {
-                            return DropdownMenuItem(
-                              value: m['id'] as String,
-                              child: Text(
-                                m['name'] ?? 'Unknown',
-                                style: GoogleFonts.montserrat(
-                                  fontSize: 14 * effectiveScale,
-                                  color: Colors.black,
-                                ),
-                              ),
-                            );
-                          }).toList(),
+                          allTeamMembers.isEmpty
+                              ? [] // Kosongkan item jika tidak ada staff tersisa
+                              : allTeamMembers.map((m) {
+                                return DropdownMenuItem(
+                                  value: m['id'] as String,
+                                  child: Text(
+                                    m['name'] ?? 'Unknown',
+                                    style: GoogleFonts.montserrat(
+                                      fontSize: 14 * effectiveScale,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
                       onChanged:
-                          (val) => setState(() => selectedMemberId = val),
+                          allTeamMembers.isEmpty
+                              ? null // Matikan dropdown jika kosong
+                              : (val) => setState(() => selectedMemberId = val),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xffEFE8F3),
@@ -183,10 +209,15 @@ class _AddTeamToProjectDialogState extends State<AddTeamToProjectDialog> {
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton(
-                      onPressed: _save,
+                      // Validasi: Tombol mati jika selectedMemberId null
+                      onPressed: selectedMemberId == null ? null : _save,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xffE673B2),
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(
+                          0xffE673B2,
+                        ).withOpacity(0.5),
+                        disabledForegroundColor: Colors.white.withOpacity(0.7),
                         elevation: 0,
                         padding: EdgeInsets.symmetric(
                           horizontal: 24,

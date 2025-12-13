@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/widgets/addButton.dart';
 import 'package:vow_web/widgets/vendorPopUp.dart';
+import 'package:phone_form_field/phone_form_field.dart';
 
 class VendorsScreen extends StatefulWidget {
   const VendorsScreen({super.key});
@@ -569,7 +570,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
 
   late TextEditingController nameController;
   late TextEditingController cpController;
-  late TextEditingController phoneController;
+  late PhoneController phoneController;
   late TextEditingController emailController;
   late TextEditingController addressController;
   late TextEditingController notesController;
@@ -579,6 +580,11 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   bool _loadingCategories = true;
   bool isSubmitting = false;
   bool get isEditing => widget.vendor != null;
+  bool get _isFormValid =>
+      nameController.text.isNotEmpty &&
+      _selectedCategory != null &&
+      cpController.text.isNotEmpty &&
+      phoneController.value.nsn.isNotEmpty;
 
   @override
   void initState() {
@@ -588,7 +594,19 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
     cpController = TextEditingController(
       text: widget.vendor?['contact_person'],
     );
-    phoneController = TextEditingController(text: widget.vendor?['phone']);
+    PhoneNumber initialPhone;
+    if (widget.vendor?['phone'] != null &&
+        widget.vendor!['phone'].toString().isNotEmpty) {
+      try {
+        initialPhone = PhoneNumber.parse(widget.vendor!['phone']);
+      } catch (e) {
+        initialPhone = const PhoneNumber(isoCode: IsoCode.ID, nsn: '');
+      }
+    } else {
+      initialPhone = const PhoneNumber(isoCode: IsoCode.ID, nsn: '');
+    }
+
+    phoneController = PhoneController(initialValue: initialPhone);
     emailController = TextEditingController(text: widget.vendor?['email']);
     addressController = TextEditingController(text: widget.vendor?['address']);
     notesController = TextEditingController(text: widget.vendor?['notes']);
@@ -650,13 +668,8 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
   }
 
   Future<void> _saveVendor() async {
-    if (nameController.text.isEmpty) return;
-    if (_selectedCategory == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Please select a category")));
-      return;
-    }
+    if (!_isFormValid) return;
+
     setState(() => isSubmitting = true);
     try {
       final user = _supabase.auth.currentUser;
@@ -675,7 +688,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
       final dataToSave = {
         'name': nameController.text,
         'contact_person': cpController.text,
-        'phone': phoneController.text,
+        'phone': phoneController.value.international,
         'category': _selectedCategory,
         'email': emailController.text,
         'address': addressController.text,
@@ -770,10 +783,8 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                       ),
                     ),
                     isExpanded: true,
-                    // --- REVISI: Background Putih & Rounded ---
                     dropdownColor: Colors.white,
                     borderRadius: BorderRadius.circular(8),
-                    // ------------------------------------------
                     icon: const Icon(
                       Icons.arrow_drop_down,
                       color: Color(0xff917492),
@@ -805,7 +816,59 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                 children: [
                   Expanded(child: _inputText(emailController, "Email", scale)),
                   SizedBox(width: 10),
-                  Expanded(child: _inputText(phoneController, "Phone", scale)),
+                  Expanded(
+                    child: Theme(
+                      data: Theme.of(context).copyWith(
+                        dialogTheme: const DialogTheme(
+                          backgroundColor: Colors.white,
+                          surfaceTintColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
+                        ),
+                        inputDecorationTheme: const InputDecorationTheme(
+                          filled: true,
+                          fillColor: Color(0xffEFE8F3),
+                        ),
+                      ),
+                      child: PhoneFormField(
+                        controller: phoneController,
+                        onChanged: (_) => setState(() {}),
+                        countrySelectorNavigator:
+                            const CountrySelectorNavigator.dialog(),
+                        isCountryButtonPersistent: true,
+                        decoration: InputDecoration(
+                          hintText: "81234567890",
+                          hintStyle: TextStyle(
+                            fontSize: 14 * scale,
+                            color: const Color(0xffCBC5CF),
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xffEFE8F3),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide.none,
+                          ),
+                          errorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: Colors.red),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               SizedBox(height: 20),
@@ -844,11 +907,16 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                   ),
                   SizedBox(width: 10),
                   ElevatedButton(
-                    onPressed: isSubmitting ? null : _saveVendor,
+                    onPressed:
+                        (isSubmitting || !_isFormValid) ? null : _saveVendor,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xffE673B2),
+                      disabledBackgroundColor: const Color(
+                        0xffE673B2,
+                      ).withOpacity(0.5),
+                      disabledForegroundColor: Colors.white.withOpacity(0.7),
                       elevation: 0,
-                      padding: EdgeInsets.symmetric(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 24,
                         vertical: 20,
                       ),

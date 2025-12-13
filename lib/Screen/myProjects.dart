@@ -13,6 +13,7 @@ import 'package:vow_web/widgets/projectNavigator.dart';
 import 'package:vow_web/main.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:phone_form_field/phone_form_field.dart';
 
 class Event extends StatefulWidget {
   final Function(Widget, {int? menuIndex})? onNavigate;
@@ -325,10 +326,13 @@ class _EventState extends State<Event> {
       label: 'New Project',
       icon: FontAwesomeIcons.plus,
       onPressed: () async {
-        await showDialog(
+        final result = await showDialog<bool>(
           context: context,
           builder: (context) => const CreateProjectModal(),
         );
+        if (result == true) {
+          _initStream();
+        }
       },
       scale: scale,
       isMobile: isMobile,
@@ -540,14 +544,32 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
   final _projectNameController = TextEditingController();
   final _venueController = TextEditingController();
   final _dateController = TextEditingController();
-  final _phoneController = TextEditingController();
+  late PhoneController _phoneController;
 
   final _clientNameController = TextEditingController();
   final _clientEmailController = TextEditingController();
-  final _clientPasswordController = TextEditingController(text: 'vow12345');
+  final _clientPasswordController = TextEditingController();
 
   bool _isLoading = false;
   DateTime? _selectedDate;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneController = PhoneController(
+      initialValue: const PhoneNumber(isoCode: IsoCode.ID, nsn: ''),
+    );
+  }
+
+  // --- LOGIKA VALIDASI: Cek apakah semua field terisi ---
+  bool get _isFormValid =>
+      _projectNameController.text.isNotEmpty &&
+      _venueController.text.isNotEmpty &&
+      _selectedDate != null && // Pastikan tanggal dipilih
+      _clientNameController.text.isNotEmpty &&
+      _clientEmailController.text.isNotEmpty &&
+      _clientPasswordController.text.isNotEmpty &&
+      _phoneController.value.nsn.isNotEmpty;
 
   @override
   void dispose() {
@@ -639,7 +661,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                 : null,
         'client_name': _clientNameController.text.trim(),
         'client_email': _clientEmailController.text.trim(),
-        'client_phone': _phoneController.text.trim(),
+        'client_phone': _phoneController.value.international,
         'linked_client_id': newUserId,
         'owner_id': managerId,
         'created_by': mainClient.auth.currentUser?.id,
@@ -647,6 +669,7 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
       });
 
       if (mounted) {
+        // Return true agar halaman depan tahu harus refresh
         Navigator.pop(context, true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -742,30 +765,22 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
 
                           _buildLabel("EVENT DATE", scaleFactor, isMobile),
 
-                          // --- REVISI: WRAP TEMA UNTUK KALENDER ---
                           Theme(
                             data: Theme.of(context).copyWith(
-                              // Mengatur Skema Warna (Pink & Putih)
                               colorScheme: const ColorScheme.light(
-                                primary: Color(0xffE673B2), // Header Pink
-                                onPrimary: Colors.white, // Teks Header Putih
-                                onSurface: Colors.black, // Teks Tanggal Hitam
-                                surface: Colors.white, // Background Putih
+                                primary: Color(0xffE673B2),
+                                onPrimary: Colors.white,
+                                onSurface: Colors.black,
+                                surface: Colors.white,
                               ),
-                              // Mengatur Bentuk Tombol (OK/Cancel) agar Kotak
                               textButtonTheme: TextButtonThemeData(
                                 style: TextButton.styleFrom(
-                                  foregroundColor: const Color(
-                                    0xffE673B2,
-                                  ), // Teks Pink
+                                  foregroundColor: const Color(0xffE673B2),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      5,
-                                    ), // Sedikit rounded tapi kotak
+                                    borderRadius: BorderRadius.circular(5),
                                   ),
                                 ),
                               ),
-                              // Mengatur Bentuk Dialog agar Kotak (Konsisten)
                               dialogTheme: DialogTheme(
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
@@ -798,11 +813,10 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                             ),
                           ),
 
-                          // ----------------------------------------
                           _buildLabel("VENUE LOCATION", scaleFactor, isMobile),
                           _buildTextField(
                             _venueController,
-                            "Ex: Gedung Serbaguna...",
+                            "e.g.: Gedung Serbaguna...",
                             scaleFactor,
                             isMobile,
                           ),
@@ -844,18 +858,55 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                           _buildLabel("PASSWORD", scaleFactor, isMobile),
                           _buildTextField(
                             _clientPasswordController,
-                            "Default: vow12345",
+                            "******",
                             scaleFactor,
                             isMobile,
                             isObscure: false,
                           ),
 
                           _buildLabel("PHONE NUMBER", scaleFactor, isMobile),
-                          _buildTextField(
-                            _phoneController,
-                            "+62 |",
-                            scaleFactor,
-                            isMobile,
+                          Theme(
+                            data: Theme.of(context).copyWith(
+                              dialogTheme: const DialogTheme(
+                                backgroundColor: Colors.white,
+                                surfaceTintColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(10),
+                                  ),
+                                ),
+                              ),
+                              inputDecorationTheme: const InputDecorationTheme(
+                                fillColor: Color(0xffEFE8F3),
+                                filled: true,
+                              ),
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xffEFE8F3),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: PhoneFormField(
+                                controller: _phoneController,
+                                onChanged: (_) => setState(() {}),
+                                countrySelectorNavigator:
+                                    const CountrySelectorNavigator.dialog(),
+                                isCountryButtonPersistent: true,
+                                decoration: InputDecoration(
+                                  hintText: "81234567890",
+                                  hintStyle: TextStyle(
+                                    fontSize:
+                                        14 * (isMobile ? 1.0 : scaleFactor),
+                                    color: const Color(0xffCBC5CF),
+                                  ),
+                                  border: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 20),
                         ],
@@ -890,10 +941,21 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
                       ),
                       const SizedBox(width: 10),
                       ElevatedButton(
-                        onPressed: _isLoading ? null : _saveProjectAndClient,
+                        // --- REVISI: Tombol mati jika form tidak valid ---
+                        onPressed:
+                            (_isLoading || !_isFormValid)
+                                ? null
+                                : _saveProjectAndClient,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xffE673B2),
                           foregroundColor: Colors.white,
+                          // Style saat disabled
+                          disabledBackgroundColor: const Color(
+                            0xffE673B2,
+                          ).withValues(alpha: 0.5),
+                          disabledForegroundColor: Colors.white.withValues(
+                            alpha: 0.7,
+                          ),
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 24,
@@ -957,6 +1019,8 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
       child: TextFormField(
         controller: controller,
         obscureText: isObscure,
+        // --- REVISI: Trigger setState saat ngetik agar tombol update ---
+        onChanged: (_) => setState(() {}),
         validator: (val) => val == null || val.isEmpty ? 'Required' : null,
         decoration: _inputDecoration(scaleFactor, isMobile, hint: hint),
       ),

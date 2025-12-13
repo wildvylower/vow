@@ -444,7 +444,7 @@ class _OverviewState extends State<Overview> {
 
                                 if (status == 'paid' || percentage >= 1.0) {
                                   statusLabel = "Fully Paid";
-                                  statusColor = Colors.green;
+                                  statusColor = const Color(0xff68B3A2);
                                   percentage = 1.0; // Paksa penuh visualnya
                                 } else if (paidAmount > 0) {
                                   statusLabel = "Partially Paid";

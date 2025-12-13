@@ -218,157 +218,152 @@ class _TeamManagementState extends State<TeamManagement> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child : Column(children: [
-          Container (
-          height:  80,
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!isMobile) ...[
-                const Text(
-                  "Team Management",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
+        child: Column(
+          children: [
+            Container(height: 80),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!isMobile) ...[
+                        const Text(
+                          "Team Management",
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black,
+                          ),
+                        ),
+                        const SizedBox(height: 30),
+                      ],
+
+                      // --- SECTION 1: SYSTEM ACCOUNTS ---
+                      if (isMobile)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSectionHeader(
+                              "System Accounts",
+                              "Users with login access",
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: _buildAddButton(
+                                label: "Add Account",
+                                onTap: () {
+                                  showDialog(
+                                    context: context,
+                                    builder:
+                                        (context) => SystemAccountDialog(
+                                          isMobile: isMobile,
+                                          onSave: _addSystemAccount,
+                                        ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: _buildSectionHeader(
+                                "System Accounts",
+                                "Users with login access (Internal Team & Clients)",
+                              ),
+                            ),
+                            _buildAddButton(
+                              label: "Add Account",
+                              onTap: () {
+                                showDialog(
+                                  context: context,
+                                  builder:
+                                      (context) => SystemAccountDialog(
+                                        isMobile: isMobile,
+                                        onSave: _addSystemAccount,
+                                      ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+
+                      const SizedBox(height: 15),
+                      _buildSystemAccountsTable(isMobile),
+
+                      const SizedBox(height: 40),
+
+                      // --- SECTION 2: TEAM PROFILES ---
+                      if (isMobile)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSectionHeader(
+                              "Team Profiles",
+                              "Staff members (Non-login)",
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: _buildAddButton(
+                                label: "Add Member",
+                                onTap: () {
+                                  showDialog(
+                                    context: context,
+                                    builder:
+                                        (context) => MemberDialog(
+                                          isMobile: isMobile,
+                                          onSave: _addOrUpdateMember,
+                                        ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: _buildSectionHeader(
+                                "Team Profiles",
+                                "Staff members / Crew (Non-login)",
+                              ),
+                            ),
+                            _buildAddButton(
+                              label: "Add Member",
+                              onTap: () {
+                                showDialog(
+                                  context: context,
+                                  builder:
+                                      (context) => MemberDialog(
+                                        isMobile: isMobile,
+                                        onSave: _addOrUpdateMember,
+                                      ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+
+                      const SizedBox(height: 15),
+                      _buildTeamProfilesTable(isMobile),
+                      if (isMobile) const SizedBox(height: 50),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 30),
-              ],
-
-              // --- SECTION 1: SYSTEM ACCOUNTS ---
-              if (isMobile)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSectionHeader(
-                      "System Accounts",
-                      "Users with login access",
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: _buildAddButton(
-                        label: "Add Account",
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder:
-                                (context) => SystemAccountDialog(
-                                  isMobile: isMobile,
-                                  onSave: _addSystemAccount,
-                                ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: _buildSectionHeader(
-                        "System Accounts",
-                        "Users with login access (Internal Team & Clients)",
-                      ),
-                    ),
-                    _buildAddButton(
-                      label: "Add Account",
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder:
-                              (context) => SystemAccountDialog(
-                                isMobile: isMobile,
-                                onSave: _addSystemAccount,
-                              ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-
-              const SizedBox(height: 15),
-              _buildSystemAccountsTable(isMobile),
-
-              const SizedBox(height: 40),
-
-              // --- SECTION 2: TEAM PROFILES ---
-              if (isMobile)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSectionHeader(
-                      "Team Profiles",
-                      "Staff members (Non-login)",
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: _buildAddButton(
-                        label: "Add Member",
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder:
-                                (context) => MemberDialog(
-                                  isMobile: isMobile,
-                                  onSave: _addOrUpdateMember,
-                                ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: _buildSectionHeader(
-                        "Team Profiles",
-                        "Staff members / Crew (Non-login)",
-                      ),
-                    ),
-                    _buildAddButton(
-                      label: "Add Member",
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder:
-                              (context) => MemberDialog(
-                                isMobile: isMobile,
-                                onSave: _addOrUpdateMember,
-                              ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-
-              const SizedBox(height: 15),
-              _buildTeamProfilesTable(isMobile),
-              if (isMobile) const SizedBox(height: 50),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
-          )
-         
-          
-        ],)
-        
-       
-      )
-      
     );
   }
 
@@ -944,34 +939,94 @@ class _TeamManagementState extends State<TeamManagement> {
     );
   }
 
-  void _showDeleteDialog({
+  Future<void> _showDeleteDialog({
     required String title,
     required String content,
     required VoidCallback onConfirm,
-  }) {
-    showDialog(
+  }) async {
+    await showDialog(
       context: context,
-      builder:
-          (ctx) => AlertDialog(
-            title: Text(title),
-            content: Text(content),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text("Cancel"),
-              ),
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onConfirm();
-                },
-                child: const Text(
-                  "Delete",
-                  style: TextStyle(color: Colors.red),
+      builder: (context) {
+        final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding:
+              isMobile
+                  ? const EdgeInsets.symmetric(horizontal: 20, vertical: 24)
+                  : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            width: 400,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.montserrat(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 20),
+                Text(
+                  content,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.montserrat(fontSize: 14),
+                ),
+                const SizedBox(height: 30),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffD5D4DF),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "CANCEL",
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xff5E5757),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        onConfirm();
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xffDE6060),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      child: Text(
+                        "DELETE",
+                        style: GoogleFonts.montserrat(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
+        );
+      },
     );
   }
 }
@@ -1002,6 +1057,11 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+
+  bool get _isFormValid =>
+      _nameController.text.isNotEmpty &&
+      _emailController.text.isNotEmpty &&
+      _passwordController.text.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -1034,6 +1094,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
                 _buildLabel("FULL NAME"),
                 TextFormField(
                   controller: _nameController,
+                  onChanged: (_) => setState(() {}),
                   decoration: _inputDeco("e.g. Staff Internal"),
                   validator: (v) => v!.isEmpty ? "Required" : null,
                 ),
@@ -1041,6 +1102,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
                 _buildLabel("EMAIL"),
                 TextFormField(
                   controller: _emailController,
+                  onChanged: (_) => setState(() {}),
                   decoration: _inputDeco("e.g. staff@company.com"),
                   validator: (v) => v!.isEmpty ? "Required" : null,
                 ),
@@ -1048,6 +1110,7 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
                 _buildLabel("PASSWORD"),
                 TextFormField(
                   controller: _passwordController,
+                  onChanged: (_) => setState(() {}),
                   decoration: _inputDeco("******"),
                   validator: (v) => v!.isEmpty ? "Required" : null,
                 ),
@@ -1060,18 +1123,27 @@ class _SystemAccountDialogState extends State<SystemAccountDialog> {
                     Expanded(
                       flex: widget.isMobile ? 1 : 0,
                       child: ElevatedButton(
-                        onPressed: () {
-                          if (_formKey.currentState!.validate()) {
-                            widget.onSave(
-                              email: _emailController.text,
-                              password: _passwordController.text,
-                              fullName: _nameController.text,
-                            );
-                          }
-                        },
+                        onPressed:
+                            _isFormValid
+                                ? () {
+                                  if (_formKey.currentState!.validate()) {
+                                    widget.onSave(
+                                      email: _emailController.text,
+                                      password: _passwordController.text,
+                                      fullName: _nameController.text,
+                                    );
+                                  }
+                                }
+                                : null,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xffE673B2),
                           foregroundColor: Colors.white,
+                          disabledBackgroundColor: const Color(
+                            0xffE673B2,
+                          ).withValues(alpha: 0.5),
+                          disabledForegroundColor: Colors.white.withValues(
+                            alpha: 0.7,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(5),
                           ),

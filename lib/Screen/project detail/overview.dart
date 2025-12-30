@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:flutter/services.dart'; // Untuk Input Formatter
+import 'package:flutter/services.dart';
 
 // Import Widget Eksternal
 import 'package:vow_web/widgets/add_team_to_project_dialog.dart';
@@ -45,7 +45,8 @@ class _OverviewState extends State<Overview> {
     }
   }
 
-  // --- HELPER: Fetch Team ---
+  // --- HELPER: Fetch Team Details ---
+  // Fungsi ini tetap Future karena melakukan JOIN yang kompleks
   Future<List<Map<String, dynamic>>> _fetchActiveTeam(String projectId) async {
     try {
       final response = await supabase
@@ -117,6 +118,9 @@ class _OverviewState extends State<Overview> {
       return const Center(child: Text("No project selected"));
     }
 
+    // --- STREAM UTAMA: PROJECT DATA (Event, Client, Payment) ---
+    // Karena menggunakan StreamBuilder pada 'projects', setiap perubahan data
+    // Event, Client, atau Payment di DB akan langsung merefresh UI di bawahnya.
     return StreamBuilder(
       stream: supabase
           .from('projects')
@@ -140,6 +144,7 @@ class _OverviewState extends State<Overview> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // --- BARIS 1: EVENT DETAILS & CLIENT INFO ---
                   IntrinsicHeight(
                     child: ResponsiveRowColumn(
                       layout:
@@ -150,6 +155,7 @@ class _OverviewState extends State<Overview> {
                       columnSpacing: 10,
                       rowSpacing: 20,
                       children: [
+                        // EVENT DETAILS
                         ResponsiveRowColumnItem(
                           rowFlex: 1,
                           child: _buildCard(
@@ -186,6 +192,7 @@ class _OverviewState extends State<Overview> {
                             ),
                           ),
                         ),
+                        // CLIENT INFORMATION
                         ResponsiveRowColumnItem(
                           rowFlex: 1,
                           child: _buildCard(
@@ -228,7 +235,7 @@ class _OverviewState extends State<Overview> {
 
                   const SizedBox(height: 20),
 
-                  // --- BARIS 2: PROGRESS & PAYMENT STATUS (UPDATED) ---
+                  // --- BARIS 2: PROGRESS & PAYMENT STATUS ---
                   IntrinsicHeight(
                     child: ResponsiveRowColumn(
                       layout:
@@ -400,7 +407,7 @@ class _OverviewState extends State<Overview> {
                           ),
                         ),
 
-                        // --- NEW: PAYMENT STATUS CARD (REPLACED BUDGET SUMMARY) ---
+                        // PAYMENT STATUS
                         ResponsiveRowColumnItem(
                           rowFlex: 1,
                           child: _buildCard(
@@ -421,7 +428,8 @@ class _OverviewState extends State<Overview> {
                                     : null,
                             content: Builder(
                               builder: (context) {
-                                // Ambil data dari Project Stream
+                                // Data diambil langsung dari 'project' snapshot,
+                                // jadi otomatis update jika Stream utama update.
                                 double totalPayment =
                                     (project['total_payment'] ?? 0).toDouble();
                                 double paidAmount =
@@ -437,7 +445,6 @@ class _OverviewState extends State<Overview> {
                                           1.0,
                                         );
 
-                                // Logic Label Status
                                 String statusLabel =
                                     "${(percentage * 100).toStringAsFixed(0)}% Paid";
                                 Color statusColor = const Color(0xffF799BB);
@@ -445,7 +452,7 @@ class _OverviewState extends State<Overview> {
                                 if (status == 'paid' || percentage >= 1.0) {
                                   statusLabel = "Fully Paid";
                                   statusColor = const Color(0xff68B3A2);
-                                  percentage = 1.0; // Paksa penuh visualnya
+                                  percentage = 1.0;
                                 } else if (paidAmount > 0) {
                                   statusLabel = "Partially Paid";
                                   statusColor = const Color(0xffE673B2);
@@ -465,7 +472,6 @@ class _OverviewState extends State<Overview> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      // Label Nominal
                                       Text(
                                         "${formatter.format(paidAmount)} / ${formatter.format(totalPayment)}",
                                         style: GoogleFonts.montserrat(
@@ -475,8 +481,6 @@ class _OverviewState extends State<Overview> {
                                         ),
                                       ),
                                       const SizedBox(height: 15),
-
-                                      // Progress Bar
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
                                         child: LinearProgressIndicator(
@@ -490,8 +494,6 @@ class _OverviewState extends State<Overview> {
                                         ),
                                       ),
                                       const SizedBox(height: 15),
-
-                                      // Status Text
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12,
@@ -544,7 +546,7 @@ class _OverviewState extends State<Overview> {
 
                   const SizedBox(height: 20),
 
-                  // --- BARIS 4: ACTIVE TEAM ---
+                  // --- BARIS 4: ACTIVE TEAM (AUTO UPDATE) ---
                   _buildActiveTeamSection(
                     widget.projectId!,
                     isMobile,
@@ -561,6 +563,8 @@ class _OverviewState extends State<Overview> {
       },
     );
   }
+
+  // --- WIDGET SECTIONS ---
 
   Widget _buildLatestActivitySection(
     String projectId,
@@ -629,93 +633,123 @@ class _OverviewState extends State<Overview> {
     );
   }
 
+  // REVISI: Menggunakan Stream pada project_members agar auto update
   Widget _buildActiveTeamSection(
     String projectId,
     bool isMobile,
     double scale,
     bool canEdit,
   ) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _fetchActiveTeam(projectId),
+    // 1. Dengarkan perubahan di tabel project_members (Add/Delete/Update)
+    return StreamBuilder(
+      stream: supabase
+          .from('project_members')
+          .stream(primaryKey: ['id'])
+          .eq('project_id', projectId),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) return const SizedBox();
+        // 2. Setiap kali ada perubahan di stream (atau load awal),
+        // panggil _fetchActiveTeam untuk mengambil data detail (JOIN).
+        // Ini memastikan UI selalu sync dengan member terbaru.
+        return FutureBuilder<List<Map<String, dynamic>>>(
+          future: _fetchActiveTeam(projectId),
+          builder: (context, teamSnapshot) {
+            final teamMembers = teamSnapshot.data ?? [];
 
-        final teamMembers = snapshot.data!;
-        return _buildCard(
-          title: "Active Team",
-          scaleFactor: scale,
-          isMobile: isMobile,
-          extraAction:
-              canEdit
-                  ? IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () async {
-                      await showDialog(
-                        context: context,
-                        builder:
-                            (_) => AddTeamToProjectDialog(projectId: projectId),
-                      );
-                      setState(() {});
-                    },
-                  )
-                  : null,
-          content:
-              teamMembers.isEmpty
-                  ? Text(
-                    "- No team members yet -",
-                    style: TextStyle(color: Colors.grey, fontSize: 14 * scale),
-                  )
-                  : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children:
-                        teamMembers.map((member) {
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4.0),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "• ",
-                                  style: TextStyle(
-                                    fontSize: 16 * scale,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xff2B3674),
-                                  ),
+            return _buildCard(
+              title: "Active Team",
+              scaleFactor: scale,
+              isMobile: isMobile,
+              extraAction:
+                  canEdit
+                      ? IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        onPressed: () async {
+                          await showDialog(
+                            context: context,
+                            builder:
+                                (_) => AddTeamToProjectDialog(
+                                  projectId: projectId,
                                 ),
-                                Expanded(
-                                  child: RichText(
-                                    text: TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: "${member['name']} ",
-                                          style: TextStyle(
-                                            fontSize: 14 * scale,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.black87,
-                                            fontFamily:
-                                                GoogleFonts.montserrat()
-                                                    .fontFamily,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: "(${member['role']})",
-                                          style: TextStyle(
-                                            fontSize: 12 * scale,
-                                            color: Colors.grey,
-                                            fontFamily:
-                                                GoogleFonts.montserrat()
-                                                    .fontFamily,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
                           );
-                        }).toList(),
-                  ),
+                          // Stream akan menghandle refresh, tapi setState kosong
+                          // tetap baik untuk trigger UI lokal jika stream delay.
+                          setState(() {});
+                        },
+                      )
+                      : null,
+              content:
+                  // Tampilkan loading jika sedang fetch ulang data join
+                  (teamSnapshot.connectionState == ConnectionState.waiting &&
+                          !teamSnapshot.hasData)
+                      ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(10),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                      : teamMembers.isEmpty
+                      ? Text(
+                        "- No team members yet -",
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 14 * scale,
+                        ),
+                      )
+                      : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children:
+                            teamMembers.map((member) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4.0,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      "• ",
+                                      style: TextStyle(
+                                        fontSize: 16 * scale,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xff2B3674),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: RichText(
+                                        text: TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text: "${member['name']} ",
+                                              style: TextStyle(
+                                                fontSize: 14 * scale,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.black87,
+                                                fontFamily:
+                                                    GoogleFonts.montserrat()
+                                                        .fontFamily,
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text: "(${member['role']})",
+                                              style: TextStyle(
+                                                fontSize: 12 * scale,
+                                                color: Colors.grey,
+                                                fontFamily:
+                                                    GoogleFonts.montserrat()
+                                                        .fontFamily,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                      ),
+            );
+          },
         );
       },
     );
@@ -801,7 +835,7 @@ class _OverviewState extends State<Overview> {
   }
 }
 
-// --- EDIT PAYMENT DIALOG (NEW) ---
+// --- EDIT PAYMENT DIALOG ---
 class EditPaymentDialog extends StatefulWidget {
   final Map<String, dynamic> projectData;
   final double scale;
@@ -911,7 +945,6 @@ class _EditPaymentDialogState extends State<EditPaymentDialog> {
 
               SizedBox(height: 30),
 
-              // Tombol Mark Full Paid (Cepat)
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
@@ -1090,7 +1123,6 @@ class _editEventState extends State<editEvent> {
 
   @override
   Widget build(BuildContext context) {
-    // Gunakan effectiveScale agar konsisten
     final effectiveScale = widget.isMobile ? 1.0 : widget.scale;
 
     return Dialog(
@@ -1100,7 +1132,6 @@ class _editEventState extends State<editEvent> {
               : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       child: Container(
         padding: EdgeInsets.all(20 * effectiveScale),
-        // Ukuran lebar diatur sama dengan referensi (600 * scale)
         width: widget.isMobile ? double.infinity : 600 * widget.scale,
         decoration: BoxDecoration(
           color: Colors.white,

@@ -30,20 +30,41 @@ class BudgetsState extends State<Budgets> {
     decimalDigits: 0,
   );
 
+  // --- 1. State Stream ---
+  Stream<List<Map<String, dynamic>>>? _budgetListStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStream();
+  }
+
+  // --- 2. Fungsi Init Stream (Refresh) ---
+  void _initStream() {
+    setState(() {
+      _budgetListStream = Supabase.instance.client
+          .from('budgets')
+          .stream(primaryKey: ['id'])
+          .eq('project_id', widget.projectId)
+          .order('created_at');
+    });
+  }
+
   Future<void> _duplicateBudget(Map<String, dynamic> item) async {
     try {
-      // PERBAIKAN: Sesuaikan format Duplicate dengan Database
       await Supabase.instance.client.from('budgets').insert({
         'project_id': widget.projectId,
         'item_name': "${item['item']} (Copy)",
-        // Description disamakan dengan item name (sesuai pola contoh) atau ambil dari data asli
         'description': "${item['item']} (Copy)",
         'estimated_cost': item['estimatedCost'],
         'actual_cost': item['actualCost'],
-        'status': 'pending', // Status lowercase
-        // Category Uppercase ('OTHERS', 'VENUE', dll)
+        'status': 'pending',
         'category': item['category'].toString().toUpperCase(),
       });
+
+      // Refresh setelah duplicate
+      _initStream();
+
       if (mounted)
         ScaffoldMessenger.of(
           context,
@@ -59,6 +80,10 @@ class BudgetsState extends State<Budgets> {
   Future<void> _deleteBudget(String id) async {
     try {
       await Supabase.instance.client.from('budgets').delete().eq('id', id);
+
+      // Refresh setelah delete
+      _initStream();
+
       if (mounted)
         ScaffoldMessenger.of(
           context,
@@ -75,8 +100,11 @@ class BudgetsState extends State<Budgets> {
     try {
       await Supabase.instance.client
           .from('budgets')
-          .update({'status': newStatus.toLowerCase()}) // Status lowercase
+          .update({'status': newStatus.toLowerCase()})
           .eq('id', id);
+      // Status update biasanya otomatis via stream realtime,
+      // tapi _initStream() menjamin konsistensi jika realtime lag.
+      _initStream();
     } catch (e) {
       debugPrint("Error updating status: $e");
     }
@@ -87,11 +115,7 @@ class BudgetsState extends State<Budgets> {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
     return StreamBuilder(
-      stream: Supabase.instance.client
-          .from('budgets')
-          .stream(primaryKey: ['id'])
-          .eq('project_id', widget.projectId)
-          .order('created_at'),
+      stream: _budgetListStream, // Menggunakan variabel stream
       builder: (context, snapshotBudgets) {
         List<Map<String, dynamic>> rawList = [];
         if (snapshotBudgets.hasData) {
@@ -157,8 +181,9 @@ class BudgetsState extends State<Budgets> {
       effectiveScale: scale,
       context: context,
       budgetData: data,
-      onEdit: (item) {
-        showDialog(
+      onEdit: (item) async {
+        // --- REVISI: Tunggu Dialog, lalu refresh ---
+        final result = await showDialog(
           context: context,
           builder:
               (context) => EditBudgetDialog(
@@ -174,6 +199,9 @@ class BudgetsState extends State<Budgets> {
                 },
               ),
         );
+        if (result == true) {
+          _initStream();
+        }
       },
       onDuplicate: (item) => _duplicateBudget(item),
       onDelete: (item) {
@@ -337,6 +365,7 @@ class DeleteBudgetDialog extends StatelessWidget {
 }
 
 // --- 1. CLASS ADD BUDGET DIALOG ---
+// --- 1. CLASS ADD BUDGET DIALOG ---
 class AddBudgetDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -355,6 +384,7 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
   Category _selectedCategory = Category.others;
   budgetStatus _selectedBudgetStatus = budgetStatus.pending;
   final _formKey = GlobalKey<FormState>();
+
   late TextEditingController _itemName;
   late TextEditingController _estimatedCost;
   late TextEditingController _actualCost;
@@ -363,9 +393,16 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
   void initState() {
     super.initState();
     _itemName = TextEditingController();
-    _estimatedCost = TextEditingController(text: '0');
-    _actualCost = TextEditingController(text: '0');
+    // REVISI 1: Jangan diisi '0' (biarkan kosong agar hint muncul)
+    _estimatedCost = TextEditingController();
+    _actualCost = TextEditingController();
   }
+
+  // REVISI 2: Getter untuk mengecek apakah form valid (semua terisi)
+  bool get _isFormValid =>
+      _itemName.text.isNotEmpty &&
+      _estimatedCost.text.isNotEmpty &&
+      _actualCost.text.isNotEmpty;
 
   @override
   void dispose() {
@@ -386,12 +423,9 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
       'actual_cost': double.parse(
         _actualCost.text.replaceAll(RegExp(r'[^0-9]'), ''),
       ),
-      // PERBAIKAN: Mengisi description dengan item_name (sesuai contoh insert)
       'description': _itemName.text,
-      // PERBAIKAN: Category harus UPPERCASE (OTHERS, VENUE, dll)
       'category':
           getCategoryDBValue(_selectedCategory).toString().toUpperCase(),
-      // PERBAIKAN: Status harus lowercase (paid, pending, dll)
       'status': _selectedBudgetStatus.name.toLowerCase(),
     };
 
@@ -430,15 +464,21 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                   ),
                 ),
                 SizedBox(height: 30),
+
+                // --- ITEM NAME ---
                 _buildLabel('ITEM NAME', widget.scale),
                 TextFormField(
                   controller: _itemName,
+                  // REVISI 3: Trigger setState saat mengetik agar tombol Save update
+                  onChanged: (_) => setState(() {}),
                   decoration: _inputDeco('Enter item name', widget.scale),
                   validator: (v) => v!.isEmpty ? 'Required' : null,
                 ),
                 SizedBox(height: 20),
+
                 Row(
                   children: [
+                    // --- ESTIMATED COST ---
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -450,12 +490,18 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                             ],
+                            // REVISI 3: Trigger setState
+                            onChanged: (_) => setState(() {}),
+                            // Hint text ditampilkan sebagai '0' atau 'Rp 0'
                             decoration: _inputDeco('0', widget.scale),
+                            validator: (v) => v!.isEmpty ? 'Required' : null,
                           ),
                         ],
                       ),
                     ),
                     SizedBox(width: 20),
+
+                    // --- ACTUAL COST ---
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +513,10 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
                             ],
+                            // REVISI 3: Trigger setState
+                            onChanged: (_) => setState(() {}),
                             decoration: _inputDeco('0', widget.scale),
+                            validator: (v) => v!.isEmpty ? 'Required' : null,
                           ),
                         ],
                       ),
@@ -475,8 +524,10 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                   ],
                 ),
                 SizedBox(height: 20),
+
                 Row(
                   children: [
+                    // --- CATEGORY ---
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,6 +564,8 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                       ),
                     ),
                     SizedBox(width: 20),
+
+                    // --- STATUS ---
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -552,6 +605,8 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                   ],
                 ),
                 SizedBox(height: 30),
+
+                // --- BUTTONS ---
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -578,10 +633,19 @@ class _AddBudgetDialogState extends State<AddBudgetDialog> {
                       ),
                     ),
                     SizedBox(width: 10),
+
+                    // REVISI 4: Tombol Save logic (Disabled jika form tidak valid)
                     ElevatedButton(
-                      onPressed: _submit,
+                      onPressed: _isFormValid ? _submit : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xffE673B2),
+                        // Warna saat disabled
+                        disabledBackgroundColor: const Color(
+                          0xffE673B2,
+                        ).withValues(alpha: 0.5),
+                        disabledForegroundColor: Colors.white.withValues(
+                          alpha: 0.7,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(5),
                         ),

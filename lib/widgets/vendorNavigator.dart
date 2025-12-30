@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 import 'package:vow_web/Screen/project detail/vendor/vendor.dart';
 import 'package:vow_web/Screen/project detail/vendor/documents.dart';
 import 'package:vow_web/widgets/addButton.dart';
-import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/widgets/searchBar.dart';
 import 'package:linear_progress_bar/linear_progress_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -21,30 +20,18 @@ class Vendornavigator extends StatefulWidget {
 
 enum VendorStatus { DP, paid, pending }
 
+// Enum filter tetap ada jika dibutuhkan logika internal, tapi UI tombolnya dihapus
 enum filterVendor { noFilter, venue, catering, decoration, others }
 
 enum category { venue, catering, decoration, others }
 
-String getFilterText(filterVendor option) {
-  switch (option) {
-    case filterVendor.noFilter:
-      return 'No Filter';
-    case filterVendor.catering:
-      return 'Catering';
-    case filterVendor.decoration:
-      return 'Decoration';
-    case filterVendor.venue:
-      return 'Venue';
-    case filterVendor.others:
-      return 'Others';
-  }
-}
-
 class VendorState extends State<Vendornavigator> {
-  filterVendor selectedCategory = filterVendor.noFilter;
   String searchQuery = "";
   int Vendor_index = 0;
   String _userRole = 'TIM_INTERNAL_WO';
+
+  // 1. Key untuk Auto Refresh halaman Vendor
+  int _refreshKey = 0;
 
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Project Documents', 'index': 0},
@@ -80,10 +67,12 @@ class VendorState extends State<Vendornavigator> {
       case 0:
         return DocumentsPage(projectId: widget.projectId);
       case 1:
+        // 2. Pasang Key disini. Saat _refreshKey berubah, VendorPage akan di-rebuild (init ulang)
         return VendorPage(
+          key: ValueKey("vendor_$_refreshKey"),
           projectId: widget.projectId,
           searchQuery: searchQuery,
-          filter: selectedCategory,
+          filter: filterVendor.noFilter, // Default
         );
       default:
         return Container();
@@ -165,9 +154,10 @@ class VendorState extends State<Vendornavigator> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          filterButton(scaleFactor, isMobile),
-                          if (!isMobile) ...[
-                            SizedBox(width: 10),
+                          // --- TOMBOL FILTER DIHAPUS ---
+
+                          // Search Bar (Expanded jika desktop)
+                          if (!isMobile)
                             Expanded(
                               child: searchBar(
                                 decoration: BoxDecoration(
@@ -187,10 +177,11 @@ class VendorState extends State<Vendornavigator> {
                                 },
                               ),
                             ),
-                          ],
-                          SizedBox(width: 10),
-                          if (_userRole == 'MANAJEMEN_WO')
+
+                          if (_userRole == 'MANAJEMEN_WO') ...[
+                            SizedBox(width: 10),
                             addButton(scaleFactor, isMobile, Vendor_index),
+                          ],
                         ],
                       ),
                     ),
@@ -239,20 +230,6 @@ class VendorState extends State<Vendornavigator> {
     );
   }
 
-  Widget filterButton(double scale, bool isMobile) {
-    return FilterDropdown<filterVendor>(
-      selectedValue: selectedCategory,
-      scale: scale,
-      isMobile: isMobile,
-      getDisplayText: getFilterText,
-      options:
-          filterVendor.values
-              .map((e) => FilterOption(label: e.name, value: e))
-              .toList(),
-      onChanged: (value) => setState(() => selectedCategory = value),
-    );
-  }
-
   Widget addButton(double scale, bool isMobile, int Vendor_index) {
     final effectiveScale = isMobile ? 1.0 : scale;
     final isDetailsPage = Vendor_index == 1;
@@ -260,9 +237,9 @@ class VendorState extends State<Vendornavigator> {
     return CustomButton(
       label: 'Add New',
       icon: FontAwesomeIcons.plus,
-      onPressed: () {
+      onPressed: () async {
         if (isDetailsPage) {
-          showDialog(
+          final result = await showDialog(
             context: context,
             barrierDismissible: true,
             builder:
@@ -272,6 +249,13 @@ class VendorState extends State<Vendornavigator> {
                   projectId: widget.projectId,
                 ),
           );
+
+          // 3. Trigger Refresh jika Add Sukses
+          if (result == true) {
+            setState(() {
+              _refreshKey++;
+            });
+          }
         }
       },
       scale: effectiveScale,
@@ -306,15 +290,16 @@ class _addVendorState extends State<addVendor> {
     _fetchGlobalVendors();
   }
 
-  // --- PERBAIKAN: Fetch berdasarkan owner_id ---
+  // REVISI: Fetch Vendor dengan Logika Exclude (Jangan tampilkan yang sudah ada)
   Future<void> _fetchGlobalVendors() async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
       if (user == null) return;
 
-      // 1. Ambil Data Profile untuk dapatkan Manager ID
+      // 1. Ambil Manager ID
       final profileData =
-          await Supabase.instance.client
+          await client
               .from('profiles')
               .select('id, role, manager_id')
               .eq('id', user.id)
@@ -325,16 +310,31 @@ class _addVendorState extends State<addVendor> {
               ? profileData['id']
               : profileData['manager_id'];
 
-      // 2. Ambil Vendor yang owner_id-nya sesuai
-      final res = await Supabase.instance.client
+      // 2. Ambil Vendor yang SUDAH ada di Project ini
+      final existingVendorsRes = await client
+          .from('project_vendors')
+          .select('vendor_id')
+          .eq('project_id', widget.projectId);
+
+      final Set<String> existingVendorIds =
+          existingVendorsRes.map((e) => e['vendor_id'] as String).toSet();
+
+      // 3. Ambil SEMUA Vendor milik Manager
+      final allVendorsRes = await client
           .from('vendors')
           .select('id, name, category')
-          .eq('owner_id', managerId) // FILTER PENTING
+          .eq('owner_id', managerId)
           .order('name');
+
+      // 4. FILTER: Hanya tampilkan vendor yang BELUM ada di project
+      final filteredVendors =
+          List<Map<String, dynamic>>.from(allVendorsRes).where((v) {
+            return !existingVendorIds.contains(v['id']);
+          }).toList();
 
       if (mounted) {
         setState(() {
-          availableVendors = List<Map<String, dynamic>>.from(res);
+          availableVendors = filteredVendors;
           isLoading = false;
         });
       }
@@ -352,7 +352,7 @@ class _addVendorState extends State<addVendor> {
         'vendor_id': selectedVendorId,
       });
       if (mounted) {
-        Navigator.pop(context, true);
+        Navigator.pop(context, true); // Return true untuk refresh parent
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Vendor added!")));
@@ -388,14 +388,22 @@ class _addVendorState extends State<addVendor> {
                   isLoading
                       ? Center(child: CircularProgressIndicator())
                       : availableVendors.isEmpty
-                      ? Center(child: Text("No vendors available."))
+                      ? Center(
+                        child: Text(
+                          "No available vendors to add.\n(All vendors are already in this project)",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
                       : ListView.builder(
                         itemCount: availableVendors.length,
                         itemBuilder: (ctx, i) {
                           final v = availableVendors[i];
                           return ListTile(
                             title: Text(v['name']),
-                            subtitle: Text(v['category'] ?? '-'),
+                            subtitle: Text(
+                              (v['category'] ?? '-').toString().toUpperCase(),
+                            ),
                             trailing: ElevatedButton(
                               onPressed: () {
                                 setState(() => selectedVendorId = v['id']);

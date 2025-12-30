@@ -39,6 +39,26 @@ class _InvoicesState extends State<Invoices> {
   );
   final dateFormat = DateFormat('dd MMM yyyy');
 
+  // 1. Variabel Stream
+  Stream<List<Map<String, dynamic>>>? _invoiceStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStream(); // Init awal
+  }
+
+  // 2. Fungsi Refresh Stream
+  void _initStream() {
+    setState(() {
+      _invoiceStream = Supabase.instance.client
+          .from('invoices')
+          .stream(primaryKey: ['id'])
+          .eq('project_id', widget.projectId)
+          .order('created_at', ascending: false);
+    });
+  }
+
   Future<void> _deleteInvoice(String id) async {
     try {
       await Supabase.instance.client.from('invoices').delete().eq('id', id);
@@ -46,6 +66,9 @@ class _InvoicesState extends State<Invoices> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Invoice deleted!")));
+
+      // Refresh setelah delete
+      _initStream();
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(
@@ -60,6 +83,9 @@ class _InvoicesState extends State<Invoices> {
           .from('invoices')
           .update({'status': newStatus.toLowerCase()})
           .eq('id', id);
+
+      // Refresh setelah update status
+      _initStream();
     } catch (e) {
       debugPrint("Error updating status: $e");
     }
@@ -109,11 +135,7 @@ class _InvoicesState extends State<Invoices> {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
     return StreamBuilder(
-      stream: Supabase.instance.client
-          .from('invoices')
-          .stream(primaryKey: ['id'])
-          .eq('project_id', widget.projectId)
-          .order('created_at', ascending: false),
+      stream: _invoiceStream, // Gunakan variable stream
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -216,8 +238,9 @@ class _InvoicesState extends State<Invoices> {
       context: context,
       effectiveScale: effectiveScale,
       invoiceData: data,
-      onEdit: (item) {
-        showDialog(
+      onEdit: (item) async {
+        // 3. Await Dialog lalu Refresh
+        await showDialog(
           context: context,
           barrierDismissible: true,
           builder:
@@ -228,6 +251,7 @@ class _InvoicesState extends State<Invoices> {
                 initialData: item['full_data'],
               ),
         );
+        _initStream(); // Refresh setelah Edit
       },
       onGeneratePdf: (item) => _generatePdf(item['full_data']),
       onDelete: (item) {
@@ -405,8 +429,8 @@ class InvoiceDialog extends StatefulWidget {
 
 class _InvoiceDialogState extends State<InvoiceDialog> {
   final _invoiceNumber = TextEditingController();
-  final _discount = TextEditingController(text: '0');
-  final _taxRate = TextEditingController(text: '0');
+  final _discount = TextEditingController();
+  final _taxRate = TextEditingController();
 
   DateTime? _invoiceDate;
   paymentStatus _selectedStatus = paymentStatus.DP;
@@ -427,8 +451,11 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
 
     if (data != null) {
       _invoiceNumber.text = data['invoice_number'] ?? '';
-      _discount.text = (data['discount'] ?? 0).toString();
-      _taxRate.text = (data['tax_rate'] ?? 0).toString();
+      num dbDisc = data['discount'] ?? 0;
+      _discount.text = dbDisc == 0 ? '' : dbDisc.toString();
+
+      num dbTax = data['tax_rate'] ?? 0;
+      _taxRate.text = dbTax == 0 ? '' : dbTax.toString();
 
       if (data['issue_date'] != null) {
         _invoiceDate = DateTime.parse(data['issue_date']);
@@ -456,16 +483,24 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
           });
         }
       } catch (e) {
-        _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
+        // Initialize empty strings for manual correction/hint visibility
+        _items.add({'name': '', 'desc': '', 'qty': '', 'price': ''});
       }
     } else {
-      _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
+      // New Invoice: Initialize empty strings so hints show up
+      _items.add({'name': '', 'desc': '', 'qty': '', 'price': ''});
       _invoiceDate = DateTime.now();
     }
 
     _calculate();
     _discount.addListener(_calculate);
     _taxRate.addListener(_calculate);
+  }
+
+  void _addItem() {
+    setState(() {
+      _items.add({'name': '', 'desc': '', 'qty': '', 'price': ''});
+    });
   }
 
   void _calculate() {
@@ -491,12 +526,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       _subtotalVal = tempSubtotal;
       _taxVal = taxAmount;
       _totalVal = total;
-    });
-  }
-
-  void _addItem() {
-    setState(() {
-      _items.add({'name': '', 'desc': '', 'qty': '1', 'price': '0'});
     });
   }
 
@@ -739,7 +768,6 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
                         ],
                       ),
                       SizedBox(height: 5),
-                      // --- UPDATED: MULTILINE DESCRIPTION ---
                       TextFormField(
                         initialValue: item['desc'],
                         onChanged: (v) => item['desc'] = v,

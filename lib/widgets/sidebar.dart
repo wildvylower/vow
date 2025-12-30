@@ -175,8 +175,6 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // --- BAGIAN INI YANG DIBENARKAN LOGIKANYA ---
-  // Ganti method _buildOpenSidebar dengan ini:
   Widget _buildOpenSidebar(bool isMobile, bool isTablet) {
     return ColoredBox(
       color: const Color(0xffF799BB),
@@ -184,8 +182,7 @@ class _SidebarState extends State<Sidebar> {
         child: Container(
           color: const Color(0xffF799BB),
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start, // PENTING: Agar item menempel ke kiri
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
               Padding(
@@ -194,20 +191,17 @@ class _SidebarState extends State<Sidebar> {
                   children: [
                     CircleAvatar(
                       radius: isMobile ? 16 : (isTablet ? 16 : 18),
-                      backgroundImage: const AssetImage('images/app_logo.png'),
+                      backgroundImage: const AssetImage('images/vowlogo.jpg'),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 30),
 
-              // GANTI ListView DENGAN SingleChildScrollView + Column
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment
-                            .start, // PENTING: Agar lebar container dipatuhi
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children:
                         _navItems.map((item) {
                           bool hasChildren = item.containsKey('children');
@@ -221,11 +215,8 @@ class _SidebarState extends State<Sidebar> {
 
                           if (hasChildren) {
                             return Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment
-                                      .start, // Pastikan sub-column juga rata kiri
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // 1. TOMBOL INDUK (SETTINGS)
                                 GestureDetector(
                                   onTap: () {
                                     setState(() {
@@ -252,7 +243,6 @@ class _SidebarState extends State<Sidebar> {
                                   ),
                                 ),
 
-                                // 2. ANAK-ANAK MENU
                                 if (_isSettingsExpanded)
                                   ...(item['children'] as List).map((child) {
                                     bool isChildActive =
@@ -267,7 +257,6 @@ class _SidebarState extends State<Sidebar> {
                                         });
                                       },
                                       child: Container(
-                                        // Lebar container child manual
                                         width: isMobile ? 160 : 200,
                                         padding: const EdgeInsets.symmetric(
                                           vertical: 8,
@@ -323,7 +312,6 @@ class _SidebarState extends State<Sidebar> {
                               ],
                             );
                           } else {
-                            // MENU BIASA
                             return GestureDetector(
                               onTap: () {
                                 setState(() {
@@ -364,7 +352,6 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // Helper Widget agar UI konsisten dan kode lebih rapi
   Widget _buildMenuItem({
     required bool isMobile,
     required bool isTablet,
@@ -384,8 +371,7 @@ class _SidebarState extends State<Sidebar> {
         ),
       ),
       child: Row(
-        mainAxisAlignment:
-            MainAxisAlignment.spaceBetween, // Agar suffix (panah) di kanan
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
             child: Row(
@@ -417,7 +403,6 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
-  // Sidebar dalam keadaan tertutup
   Widget _buildClosedSidebar(bool isMobile, bool isTablet) {
     return SafeArea(
       child:
@@ -438,13 +423,12 @@ class _SidebarState extends State<Sidebar> {
                       padding: const EdgeInsets.symmetric(horizontal: 15),
                       child: CircleAvatar(
                         radius: isMobile ? 16 : (isTablet ? 16 : 18),
-                        backgroundImage: const AssetImage('images/profile.jpg'),
+                        backgroundImage: const AssetImage('images/vowlogo.jpg'),
                       ),
                     ),
                     const SizedBox(height: 30),
                     ..._navItems.map((item) {
                       bool hasChildren = item.containsKey('children');
-                      // Cek jika salah satu anak aktif, maka parent (Settings) terlihat aktif
                       bool isActive =
                           hasChildren
                               ? (item['children'] as List).any(
@@ -456,10 +440,8 @@ class _SidebarState extends State<Sidebar> {
                       return GestureDetector(
                         onTap: () {
                           setState(() {
-                            // Jika sidebar tertutup diklik: Buka sidebar
                             menuIsOpen = true;
                             if (hasChildren) {
-                              // Jika settings, otomatis expand dropdownnya
                               _isSettingsExpanded = true;
                             } else {
                               _customScreen = null;

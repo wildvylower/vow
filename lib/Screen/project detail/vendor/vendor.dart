@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:vow_web/widgets/vendorNavigator.dart'; // Import untuk akses enum filterVendor
+import 'package:vow_web/widgets/vendorNavigator.dart'; // Import untuk enum
 import 'package:vow_web/widgets/vendorPopUp.dart'; // Import Pop Up
 
 class VendorPage extends StatefulWidget {
@@ -25,12 +25,26 @@ class VendorPage extends StatefulWidget {
 
 class _VendorPageState extends State<VendorPage> {
   final supabase = Supabase.instance.client;
-  String _userRole = 'TIM_INTERNAL_WO'; // Default role
+  String _userRole = 'TIM_INTERNAL_WO';
+
+  // 1. Variable Stream
+  Stream<List<Map<String, dynamic>>>? _vendorStream;
 
   @override
   void initState() {
     super.initState();
     _fetchUserRole();
+    _initStream(); // 2. Init Stream
+  }
+
+  // 3. Fungsi Init Stream (Refresh Logic)
+  void _initStream() {
+    setState(() {
+      _vendorStream = supabase
+          .from('project_vendors')
+          .stream(primaryKey: ['project_id', 'vendor_id'])
+          .eq('project_id', widget.projectId);
+    });
   }
 
   Future<void> _fetchUserRole() async {
@@ -57,6 +71,9 @@ class _VendorPageState extends State<VendorPage> {
         'project_id': widget.projectId,
         'vendor_id': vendorId,
       });
+
+      // 4. Refresh Stream setelah delete
+      _initStream();
 
       if (mounted) {
         ScaffoldMessenger.of(
@@ -107,10 +124,8 @@ class _VendorPageState extends State<VendorPage> {
     final bool isManager = _userRole == 'MANAJEMEN_WO';
 
     return StreamBuilder(
-      stream: supabase
-          .from('project_vendors')
-          .stream(primaryKey: ['project_id', 'vendor_id'])
-          .eq('project_id', widget.projectId),
+      stream:
+          _vendorStream, // 5. Menggunakan variable stream agar bisa di-refresh
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -298,8 +313,7 @@ class _VendorPageState extends State<VendorPage> {
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         crossAxisAlignment:
-                                            CrossAxisAlignment
-                                                .start, // Align kiri seperti referensi
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Center(
                                             child: Text(

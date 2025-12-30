@@ -8,8 +8,14 @@ import 'package:responsive_framework/responsive_framework.dart';
 late ColumnWidgetModel columnWidgetModel;
 final DateFormat dateFormatter = DateFormat('dd MMM yyyy');
 
-ColumnWidgetModel getColumnList(BuildContext context, double effectiveScale) {
+// REVISI: Tambahkan parameter optional userRole
+ColumnWidgetModel getColumnList(
+  BuildContext context,
+  double effectiveScale, {
+  String userRole = '',
+}) {
   final isMobile = ResponsiveBreakpoints.of(context).isMobile;
+  final bool isClient = userRole.toLowerCase() == 'client';
 
   List<ColumnHeaderModel> columnList = [
     ColumnHeaderModel(
@@ -61,16 +67,21 @@ ColumnWidgetModel getColumnList(BuildContext context, double effectiveScale) {
       columnType: RowFieldWidgetType.textWidget,
       fixedWidth: isMobile ? 30 : 25,
     ),
-    ColumnHeaderModel(
-      slug: "more",
-      label: 'Actions',
-      orderNumber: 7,
-      columnType: RowFieldWidgetType.customWidget,
-      // REVISI: Kembalikan ke 22 (tadi 30, awalnya 20).
-      // Dengan merapatkan jarak icon, 22 sudah cukup dan tidak overflow.
-      fixedWidth: isMobile ? 20 : 22,
-    ),
   ];
+
+  // LOGIC: Hanya tambahkan kolom Actions jika BUKAN Client
+  if (!isClient) {
+    columnList.add(
+      ColumnHeaderModel(
+        slug: "more",
+        label: 'Actions',
+        orderNumber: 7,
+        columnType: RowFieldWidgetType.customWidget,
+        // REVISI: Kembalikan ke 22 (tadi 30, awalnya 20).
+        fixedWidth: isMobile ? 20 : 22,
+      ),
+    );
+  }
 
   return ColumnWidgetModel(
     columnsList: columnList,
@@ -96,7 +107,14 @@ List<RowWidgetModel> getTaskTableData({
   Function(Map<String, dynamic>)? onComplete,
 }) {
   final isMobile = ResponsiveBreakpoints.of(context).isMobile;
-  final columnWidgetModel = getColumnList(context, effectiveScale);
+  final bool isClient = userRole.toLowerCase() == 'client';
+
+  // Pass userRole ke getColumnList agar sinkron
+  final columnWidgetModel = getColumnList(
+    context,
+    effectiveScale,
+    userRole: userRole,
+  );
   List<RowWidgetModel> rows = [];
 
   for (var item in taskData) {
@@ -125,6 +143,13 @@ List<RowWidgetModel> getTaskTableData({
               .toUpperCase();
     }
 
+    // Mengambil referensi kolom berdasarkan slug agar aman
+    final columns = columnWidgetModel.columnsList;
+
+    // Helper untuk ambil column model by slug
+    ColumnHeaderModel getCol(String slug) =>
+        columns.firstWhere((c) => c.slug == slug);
+
     List<RowFieldWidgetModel> fields = [
       RowFieldWidgetModel(
         style: GoogleFonts.montserrat(
@@ -132,11 +157,11 @@ List<RowWidgetModel> getTaskTableData({
           fontSize: 12 * effectiveScale,
           fontWeight: FontWeight.w600,
         ),
-        columnHeaderModel: columnWidgetModel.columnsList[0],
+        columnHeaderModel: getCol('task'),
         value: item['task'],
       ),
       RowFieldWidgetModel(
-        columnHeaderModel: columnWidgetModel.columnsList[1],
+        columnHeaderModel: getCol('description'),
         value: item['description'] ?? '-',
         style: GoogleFonts.montserrat(
           color: Colors.black,
@@ -144,7 +169,7 @@ List<RowWidgetModel> getTaskTableData({
         ),
       ),
       RowFieldWidgetModel(
-        columnHeaderModel: columnWidgetModel.columnsList[2],
+        columnHeaderModel: getCol('completedBy'),
         value: item['completed_by'] ?? '-',
         style: GoogleFonts.montserrat(
           color: Colors.black,
@@ -152,7 +177,7 @@ List<RowWidgetModel> getTaskTableData({
         ),
       ),
       RowFieldWidgetModel(
-        columnHeaderModel: columnWidgetModel.columnsList[3],
+        columnHeaderModel: getCol('deadline'),
         value: deadlineStr,
         style: GoogleFonts.montserrat(
           color: Colors.black,
@@ -164,7 +189,7 @@ List<RowWidgetModel> getTaskTableData({
     if (!isMobile) {
       fields.add(
         RowFieldWidgetModel(
-          columnHeaderModel: columnWidgetModel.columnsList[4],
+          columnHeaderModel: getCol('priority'),
           value: item['priority'] ?? 'High',
           style: GoogleFonts.montserrat(
             color: Colors.black,
@@ -176,10 +201,7 @@ List<RowWidgetModel> getTaskTableData({
 
     fields.add(
       RowFieldWidgetModel(
-        columnHeaderModel:
-            isMobile
-                ? columnWidgetModel.columnsList[4]
-                : columnWidgetModel.columnsList[5],
+        columnHeaderModel: getCol('status'),
         value: displayStatus,
         style: GoogleFonts.montserrat(
           color: _getStatusColor(rawStatus),
@@ -189,25 +211,27 @@ List<RowWidgetModel> getTaskTableData({
       ),
     );
 
-    fields.add(
-      RowFieldWidgetModel(
-        columnHeaderModel:
-            isMobile
-                ? columnWidgetModel.columnsList[5]
-                : columnWidgetModel.columnsList[6],
-        value: _buildActionButtons(
-          context,
-          item,
-          effectiveScale,
-          userRole,
-          isMobile,
-          onEdit,
-          onDuplicate,
-          onDelete,
-          onComplete,
+    // LOGIC: Hanya tambahkan row field Actions jika BUKAN Client
+    if (!isClient) {
+      fields.add(
+        RowFieldWidgetModel(
+          columnHeaderModel: getCol(
+            'more',
+          ), // Pastikan slug sesuai dengan di getColumnList
+          value: _buildActionButtons(
+            context,
+            item,
+            effectiveScale,
+            userRole,
+            isMobile,
+            onEdit,
+            onDuplicate,
+            onDelete,
+            onComplete,
+          ),
         ),
-      ),
-    );
+      );
+    }
 
     rows.add(RowWidgetModel(rowFieldList: fields));
   }
@@ -238,17 +262,18 @@ Widget _buildActionButtons(
   Function(Map<String, dynamic>)? onDelete,
   Function(Map<String, dynamic>)? onComplete,
 ) {
+  // Double check, meskipun sudah dihandle di kolom
+  bool isClient = userRole.toLowerCase() == 'client';
+  if (isClient) return const SizedBox();
+
   bool isManager = userRole == 'MANAJEMEN_WO';
   bool isInternalTeam = userRole == 'TIM_INTERNAL_WO';
-  bool isClient = userRole.toLowerCase() == 'client';
 
   bool canExecute = isManager || isInternalTeam;
   bool canManage = isManager;
 
   String status = (item['status'] ?? '').toString().toLowerCase();
   bool isCompleted = status == 'completed' || status == 'done';
-
-  if (isClient) return const SizedBox();
 
   // --- MOBILE: POPUP MENU ---
   if (isMobile) {
@@ -365,7 +390,6 @@ Widget _buildActionButtons(
           constraints: const BoxConstraints(),
           onPressed: () => onComplete?.call(item),
         ),
-        // REVISI: Jarak diperkecil dari 8 ke 4 agar muat
         SizedBox(width: 4 * scale),
       ],
 
@@ -380,7 +404,6 @@ Widget _buildActionButtons(
           constraints: const BoxConstraints(),
           onPressed: () => onEdit?.call(item),
         ),
-        // REVISI: Jarak diperkecil dari 8 ke 4
         SizedBox(width: 4 * scale),
 
         IconButton(
@@ -393,7 +416,6 @@ Widget _buildActionButtons(
           constraints: const BoxConstraints(),
           onPressed: () => onDuplicate?.call(item),
         ),
-        // REVISI: Jarak diperkecil dari 8 ke 4
         SizedBox(width: 4 * scale),
 
         IconButton(

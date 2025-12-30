@@ -28,14 +28,29 @@ enum statusOptions { toDo, inProgress, completed, overdue }
 class _TaskTabState extends State<TaskTab> {
   filterOptions selectedSort = filterOptions.all;
   String searchQuery = "";
-  String currentUserRole = 'TIM_INTERNAL_WO';
+  String currentUserRole = 'TIM_INTERNAL_WO'; // Default role
 
   final supabase = Supabase.instance.client;
+
+  // 1. Variabel Stream untuk menyimpan state koneksi data
+  Stream<List<Map<String, dynamic>>>? _taskStream;
 
   @override
   void initState() {
     super.initState();
     _fetchUserRole();
+    _initStream(); // Load stream pertama kali
+  }
+
+  // 2. Fungsi Init Stream (Refresh Logic)
+  void _initStream() {
+    setState(() {
+      _taskStream = supabase
+          .from('tasks')
+          .stream(primaryKey: ['id'])
+          .eq('project_id', widget.projectId)
+          .order('created_at');
+    });
   }
 
   Future<void> _fetchUserRole() async {
@@ -55,7 +70,7 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
-  // --- CRUD ACTIONS ---
+  // --- CRUD ACTIONS (Updated with _initStream() for Auto Refresh) ---
 
   Future<void> _saveTask({
     String? id,
@@ -89,6 +104,8 @@ class _TaskTabState extends State<TaskTab> {
           ).showSnackBar(const SnackBar(content: Text("Task updated!")));
         }
       }
+      // REFRESH SETELAH SAVE
+      _initStream();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -106,6 +123,8 @@ class _TaskTabState extends State<TaskTab> {
           context,
         ).showSnackBar(const SnackBar(content: Text("Task deleted!")));
       }
+      // REFRESH SETELAH DELETE
+      _initStream();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -129,6 +148,8 @@ class _TaskTabState extends State<TaskTab> {
           context,
         ).showSnackBar(const SnackBar(content: Text("Task duplicated!")));
       }
+      // REFRESH SETELAH DUPLICATE
+      _initStream();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -157,6 +178,8 @@ class _TaskTabState extends State<TaskTab> {
           ),
         );
       }
+      // REFRESH SETELAH START
+      _initStream();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -184,6 +207,8 @@ class _TaskTabState extends State<TaskTab> {
           ),
         );
       }
+      // REFRESH SETELAH COMPLETE
+      _initStream();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -262,6 +287,7 @@ class _TaskTabState extends State<TaskTab> {
                       ),
                     ),
                   },
+                  // Tombol New Task hanya untuk Manager
                   if (isManager) ...[
                     const SizedBox(width: 10),
                     addButton(scaleFactor, isMobile),
@@ -273,11 +299,7 @@ class _TaskTabState extends State<TaskTab> {
               // TABLE CONTENT
               Expanded(
                 child: StreamBuilder(
-                  stream: supabase
-                      .from('tasks')
-                      .stream(primaryKey: ['id'])
-                      .eq('project_id', widget.projectId)
-                      .order('created_at'),
+                  stream: _taskStream, // Menggunakan variabel stream
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -297,7 +319,7 @@ class _TaskTabState extends State<TaskTab> {
                               'dd MMM yyyy',
                             ).format(DateTime.parse(dateRaw));
 
-                            // Check Overdue
+                            // Check Overdue (Logic visual saja)
                             if (currentStatusDb == 'todo') {
                               final due = DateTime.parse(dateRaw);
                               if (due.isBefore(
@@ -333,7 +355,6 @@ class _TaskTabState extends State<TaskTab> {
 
                           bool matchFilter = true;
                           final st = item['status'];
-                          // PERBAIKAN: Filter juga harus mencocokkan All Caps
                           if (selectedSort == filterOptions.todo) {
                             matchFilter = st == 'TO DO';
                           }
@@ -368,15 +389,15 @@ class _TaskTabState extends State<TaskTab> {
   String getFilterText(filterOptions option) {
     switch (option) {
       case filterOptions.all:
-        return 'Filter : All Tasks';
+        return 'Filter : ALL TASK';
       case filterOptions.todo:
-        return 'Filter : To Do';
+        return 'Filter : TO DO';
       case filterOptions.inProgress:
-        return 'Filter : On-Going';
+        return 'Filter : IN PROGRESS';
       case filterOptions.completed:
-        return 'Filter : Completed';
+        return 'Filter : COMPLETED';
       case filterOptions.overdue:
-        return 'Filter : Overdue';
+        return 'Filter : OVERDUE';
     }
   }
 
@@ -387,11 +408,11 @@ class _TaskTabState extends State<TaskTab> {
       isMobile: isMobile,
       getDisplayText: getFilterText,
       options: const [
-        FilterOption(label: 'All Tasks', value: filterOptions.all),
-        FilterOption(label: 'To Do', value: filterOptions.todo),
-        FilterOption(label: 'On Going', value: filterOptions.inProgress),
-        FilterOption(label: 'Completed', value: filterOptions.completed),
-        FilterOption(label: 'Overdue', value: filterOptions.overdue),
+        FilterOption(label: 'ALL TASK', value: filterOptions.all),
+        FilterOption(label: 'TO DO', value: filterOptions.todo),
+        FilterOption(label: 'IN PROGRESS', value: filterOptions.inProgress),
+        FilterOption(label: 'COMPLETED', value: filterOptions.completed),
+        FilterOption(label: 'OVERDUE', value: filterOptions.overdue),
       ],
       onChanged: (value) => setState(() => selectedSort = value),
     );
@@ -423,9 +444,18 @@ class _TaskTabState extends State<TaskTab> {
     List<Map<String, dynamic>> data,
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
-    // Panggil getColumnList dengan context
-    final columnModel = getColumnList(context, effectiveScale);
 
+    // 3. PENTING: Pass currentUserRole ke getColumnList
+    // Ini memastikan logic di projectTaskTable.dart berjalan:
+    // jika userRole == 'client', kolom 'Actions' TIDAK ditambahkan.
+    final columnModel = getColumnList(
+      context,
+      effectiveScale,
+      userRole: currentUserRole,
+    );
+
+    // 3. PENTING: Pass currentUserRole ke getTaskTableData
+    // Ini memastikan baris data juga tidak merender tombol action untuk client.
     final rowData = getTaskTableData(
       context: context,
       effectiveScale: effectiveScale,
@@ -458,8 +488,6 @@ class _TaskTabState extends State<TaskTab> {
       },
       onComplete: (item) {
         final String status = item['status'];
-
-        // PERBAIKAN: Cek status dengan ALL CAPS
         if (status == 'TO DO' || status == 'OVERDUE') {
           showDialog(
             context: context,
@@ -503,7 +531,7 @@ class _TaskTabState extends State<TaskTab> {
   }
 }
 
-// --- DIALOGS ---
+// --- DIALOGS (TIDAK ADA PERUBAHAN) ---
 class StartTaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -692,7 +720,6 @@ class _TaskDialogState extends State<TaskDialog> {
         selectedDate = DateTime.tryParse(widget.initialData!['deadline_raw']);
       }
       String st = widget.initialData!['status'] ?? 'To Do';
-      // MAPPING INIT STATE (Handle All Caps)
       if (st.toUpperCase() == 'IN PROGRESS') {
         selectedStatus = statusOptions.inProgress;
       } else if (st.toUpperCase() == 'COMPLETED') {
@@ -713,7 +740,6 @@ class _TaskDialogState extends State<TaskDialog> {
   void _submit() {
     if (taskName.text.isEmpty) return;
 
-    // UBAH JADI ALL CAPS
     String statusStr = 'TO DO';
     if (selectedStatus == statusOptions.inProgress) statusStr = 'IN PROGRESS';
     if (selectedStatus == statusOptions.completed) statusStr = 'COMPLETED';
@@ -880,8 +906,7 @@ class _TaskDialogState extends State<TaskDialog> {
                             child: DropdownButton<statusOptions>(
                               value: selectedStatus,
                               isExpanded: true,
-                              dropdownColor:
-                                  Colors.white, // --- TAMBAHAN: WARNA PUTIH ---
+                              dropdownColor: Colors.white,
                               borderRadius: BorderRadius.circular(8),
                               items:
                                   statusOptions.values

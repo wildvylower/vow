@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:flutter_data_table/flutter_data_table.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:vow_web/widgets/filterDropdown.dart';
 import 'package:vow_web/main.dart';
+
+// Import model tabel yang baru dipisahkan
+import 'package:vow_web/models/taskTable.dart';
 
 class Progress extends StatefulWidget {
   const Progress({super.key});
@@ -268,7 +269,7 @@ class _ProgressState extends State<Progress> {
                               padding: EdgeInsets.symmetric(
                                 horizontal: horizontalPadding,
                               ),
-                              child: _buildTaskTable(scaleFactor),
+                              child: _buildDataTable(scaleFactor),
                             ),
                   ),
                   const SizedBox(height: 20),
@@ -318,136 +319,10 @@ class _ProgressState extends State<Progress> {
     );
   }
 
-  Widget _buildTaskTable(double scale) {
-    List<ColumnHeaderModel> columnList = [
-      ColumnHeaderModel(
-        id: 1,
-        slug: "project",
-        label: "Project",
-        orderNumber: 1,
-        columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 40,
-      ),
-      ColumnHeaderModel(
-        id: 2,
-        slug: "task",
-        label: "Task",
-        orderNumber: 2,
-        columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 55,
-      ),
-      ColumnHeaderModel(
-        id: 3,
-        slug: "deadline",
-        label: "Deadline",
-        orderNumber: 3,
-        columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 25,
-      ),
-      ColumnHeaderModel(
-        id: 4,
-        slug: "status",
-        label: "Status",
-        orderNumber: 4,
-        columnType: RowFieldWidgetType.textWidget,
-        fixedWidth: 22,
-      ),
-    ];
-
-    ColumnWidgetModel columnWidgetModel = ColumnWidgetModel(
-      columnsList: columnList,
-      backgroundColor: const Color(0xffF799BB),
-      headerBorder: true,
-      headerBorderColor: Colors.black,
-      style: GoogleFonts.montserrat(
-        color: Colors.white,
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-
-    List<RowWidgetModel> rows =
-        _filteredTasks.map((task) {
-          // --- LOGIC DISPLAY TEXT ---
-          String rawStatus = (task['status'] ?? '-').toString();
-          String displayStatus;
-
-          // REVISI: Cek Overdue
-          // Jika status to do DAN tanggal sudah lewat kemarin
-          if (rawStatus.toLowerCase() == 'todo' && task['due_date'] != null) {
-            final due = DateTime.parse(task['due_date']);
-            if (due.isBefore(
-              DateTime.now().subtract(const Duration(days: 1)),
-            )) {
-              displayStatus = 'OVERDUE';
-              rawStatus = 'overdue'; // Override agar warna berubah
-            } else {
-              displayStatus = 'TO DO';
-            }
-          } else if (rawStatus.toLowerCase() == 'todo') {
-            displayStatus = 'TO DO';
-          } else {
-            displayStatus =
-                rawStatus
-                    .replaceAll('-', ' ')
-                    .replaceAll('_', ' ')
-                    .toUpperCase();
-          }
-
-          final dueDateStr =
-              task['due_date'] != null
-                  ? DateFormat(
-                    'dd MMM yyyy',
-                  ).format(DateTime.parse(task['due_date']))
-                  : '-';
-
-          return RowWidgetModel(
-            rowFieldList: [
-              // 1. Project Name
-              RowFieldWidgetModel(
-                columnHeaderModel: columnList[0],
-                value: task['project_name'] ?? '-',
-                style: GoogleFonts.montserrat(
-                  color: Colors.black,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              // 2. Task Name
-              RowFieldWidgetModel(
-                columnHeaderModel: columnList[1],
-                value: task['title'] ?? 'Untitled',
-                style: GoogleFonts.montserrat(
-                  color: Colors.black,
-                  fontSize: 12,
-                ),
-              ),
-
-              // 3. Deadline
-              RowFieldWidgetModel(
-                columnHeaderModel: columnList[2],
-                value: dueDateStr,
-                style: GoogleFonts.montserrat(
-                  color: Colors.black,
-                  fontSize: 12,
-                ),
-              ),
-
-              // 4. Status (Updated Logic & Colors)
-              RowFieldWidgetModel(
-                columnHeaderModel: columnList[3],
-                value: displayStatus,
-                style: GoogleFonts.montserrat(
-                  // Warna disamakan dengan projectTaskTable
-                  color: _getStatusColor(rawStatus, task['due_date']),
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          );
-        }).toList();
+  // Fungsi ini sekarang jauh lebih sederhana karena mengambil logic dari taskTable.dart
+  Widget _buildDataTable(double scale) {
+    // Ambil rows dari taskTable.dart
+    final rows = getTaskRows(_filteredTasks);
 
     if (rows.isEmpty) {
       return Container(
@@ -473,7 +348,8 @@ class _ProgressState extends State<Progress> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: FlutterDataTable(
-          columnModel: columnWidgetModel,
+          // Ambil column model dari taskTable.dart
+          columnModel: getTaskColumnModel(),
           headerHeight: 50,
           tableDecoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -483,36 +359,5 @@ class _ProgressState extends State<Progress> {
         ),
       ),
     );
-  }
-
-  // --- LOGIC WARNA STATUS (KONSISTEN dengan projectTaskTable) ---
-  Color _getStatusColor(String status, String? dueDateStr) {
-    // Normalisasi string status
-    String st =
-        status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
-
-    // 1. Cek Status Eksplisit
-    if (st == 'completed' || st == 'done') return const Color(0xffE673B2);
-    if (st == 'cancelled') return Colors.grey;
-    if (st == 'in progress' || st == 'on going' || st == 'on progress') {
-      return const Color(0xffAF9FC1);
-    }
-
-    // PERBAIKAN: Jika status sudah di-override jadi 'overdue' atau logic tanggal
-    if (st == 'overdue') return const Color(0xffDB6978);
-
-    // 2. Cek Overdue Berdasarkan Tanggal (Jika status belum Done)
-    if (dueDateStr != null) {
-      final due = DateTime.parse(dueDateStr);
-      // Jika deadline sudah lewat kemarin (H-1 dari sekarang)
-      if (due.isBefore(DateTime.now().subtract(const Duration(days: 1)))) {
-        return const Color(0xffDB6978); // Merah untuk Overdue
-      }
-    }
-
-    // 3. Default (TO DO) -> Warna GREY sesuai permintaan
-    if (st == 'to do' || st == 'todo') return const Color(0xffDDC1C1);
-
-    return Colors.black;
   }
 }

@@ -15,7 +15,7 @@ import 'package:vow_web/widgets/budgetNavigator.dart';
 import 'package:vow_web/widgets/vendorNavigator.dart';
 import 'package:vow_web/Screen/project detail/guidebookpreview.dart';
 
-// --- TAMBAHKAN IMPORT INI (Sesuaikan path file myProjects.dart Anda) ---
+// Import Screen MyProjects untuk navigasi balik
 import 'package:vow_web/Screen/myProjects.dart';
 
 class Projectnavigator extends StatefulWidget {
@@ -32,7 +32,6 @@ class Projectnavigator extends StatefulWidget {
   State<Projectnavigator> createState() => ProjectState();
 }
 
-// UPDATE: Hapus 'duplicate' dari enum
 enum menuMore { edit_detail, delete }
 
 class ProjectState extends State<Projectnavigator> {
@@ -105,7 +104,6 @@ class ProjectState extends State<Projectnavigator> {
     }
   }
 
-  // --- REVISI LOGIC DELETE: Redirect ke Dashboard ---
   Future<void> _deleteProject() async {
     try {
       await supabase.from('projects').delete().eq('id', widget.selectedEvent!);
@@ -115,13 +113,10 @@ class ProjectState extends State<Projectnavigator> {
           const SnackBar(content: Text("Project deleted successfully!")),
         );
 
-        // JANGAN PAKAI Navigator.pop(context);
-        // Panggil onNavigate untuk kembali ke halaman List Project (Event Class)
         if (widget.onNavigate != null) {
           widget.onNavigate!(
-            // Pastikan class Event diimport dari myProjects.dart
             Event(onNavigate: widget.onNavigate),
-            menuIndex: 1, // Opsional: sesuaikan index menu sidebar jika perlu
+            menuIndex: 1,
           );
         }
       }
@@ -134,10 +129,6 @@ class ProjectState extends State<Projectnavigator> {
     }
   }
 
-  Future<void> _duplicateProject(Map<String, dynamic> originalData) async {
-    // Logic duplicate (disimpan jika butuh nanti)
-  }
-
   Future<void> _updateProject(Map<String, dynamic> updatedData) async {
     try {
       await supabase
@@ -145,7 +136,9 @@ class ProjectState extends State<Projectnavigator> {
           .update(updatedData)
           .eq('id', widget.selectedEvent!);
 
+      // Refresh UI Manual untuk memastikan header update
       if (mounted) {
+        setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Project details updated!")),
         );
@@ -179,8 +172,6 @@ class ProjectState extends State<Projectnavigator> {
         }
 
         if (snapshot.data!.isEmpty) {
-          // Jika data kosong (misal baru saja didelete tapi stream belum putus)
-          // Tampilkan loading atau container kosong agar tidak error
           return const Scaffold(backgroundColor: Colors.white);
         }
 
@@ -398,6 +389,7 @@ class ProjectState extends State<Projectnavigator> {
     );
   }
 
+  // --- REVISI: POPUP MENU KONSISTEN & RAPI ---
   Widget _buildPopupMenu(
     double scale,
     bool isMobile,
@@ -406,21 +398,44 @@ class ProjectState extends State<Projectnavigator> {
     final effectiveScale = isMobile ? 1.0 : scale;
 
     return PopupMenuButton<menuMore>(
+      // Style agar mirip documents.dart (background putih, no padding default)
+      padding: EdgeInsets.zero,
+      surfaceTintColor: Colors.white,
+      color: Colors.white,
+      shadowColor: Colors.grey,
+      offset: const Offset(0, 40),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      icon: FaIcon(
+        FontAwesomeIcons.ellipsis,
+        size: 24 * effectiveScale,
+        color: Colors.black,
+      ),
       itemBuilder:
           (context) => <PopupMenuEntry<menuMore>>[
-            // 1. Edit Detail
+            // 1. Edit Detail (Pakai Icon + Row)
             PopupMenuItem<menuMore>(
               value: menuMore.edit_detail,
-              child: Text(
-                "Edit Project's Detail",
-                style: GoogleFonts.montserrat(
-                  fontSize: 12 * effectiveScale,
-                  color: Colors.black,
-                ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.edit,
+                    size: 16 * effectiveScale,
+                    color: Colors.black,
+                  ),
+                  SizedBox(width: 10 * effectiveScale),
+                  Text(
+                    "Edit Project Details",
+                    style: GoogleFonts.montserrat(
+                      fontSize: 12 * effectiveScale,
+                      color: Colors.black,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
               onTap: () {
-                Future.delayed(const Duration(milliseconds: 100), () {
-                  showDialog(
+                Future.delayed(const Duration(milliseconds: 100), () async {
+                  await showDialog(
                     context: context,
                     barrierDismissible: true,
                     builder: (context) {
@@ -432,26 +447,46 @@ class ProjectState extends State<Projectnavigator> {
                       );
                     },
                   );
+                  // Refresh setelah dialog tutup
+                  setState(() {});
                 });
               },
             ),
 
-            // 2. Delete Project (Desain Fixed)
+            // 2. Delete Project (Background Merah Full + Icon)
             PopupMenuItem<menuMore>(
               value: menuMore.delete,
               padding: EdgeInsets.zero,
-              child: Container(
-                color: Color(0xffDB6978),
-                width: double.infinity,
-                height: kMinInteractiveDimension,
-                alignment: Alignment.centerLeft,
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  "Delete Project",
-                  style: GoogleFonts.montserrat(
-                    fontSize: 12 * effectiveScale,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
+              // Matikan enabled di level item agar container bisa handle tap area penuh
+              // (Atau gunakan logic default tapi isi container full)
+              child: ClipRRect(
+                // BorderRadius bawah mengikuti shape menu
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(10),
+                ),
+                child: Container(
+                  color: const Color(0xffDB6978), // Merah
+                  width: double.infinity,
+                  height: kMinInteractiveDimension, // Tinggi standar menu item
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.delete,
+                        size: 16 * effectiveScale,
+                        color: Colors.white,
+                      ),
+                      SizedBox(width: 10 * effectiveScale),
+                      Text(
+                        "Delete Project",
+                        style: GoogleFonts.montserrat(
+                          fontSize: 12 * effectiveScale,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -471,16 +506,11 @@ class ProjectState extends State<Projectnavigator> {
               },
             ),
           ],
-      color: Colors.white,
-      shadowColor: Colors.grey,
-      offset: Offset(0, 40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: FaIcon(FontAwesomeIcons.ellipsis, size: 24 * effectiveScale),
     );
   }
 }
 
-// --- DIALOGS (Tetap Sama) ---
+// --- DIALOGS ---
 
 class EditProjectDialog extends StatefulWidget {
   final double scale;
@@ -635,9 +665,10 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildLabel('CLIENT PHONE', effectiveScale),
+                        // REVISI: Field Phone seragam dengan lainnya
                         Container(
                           decoration: BoxDecoration(
-                            color: Color.fromARGB(255, 255, 255, 255),
+                            color: const Color(0xffEFE8F3), // Warna seragam
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: PhoneFormField(
@@ -647,10 +678,15 @@ class _EditProjectDialogState extends State<EditProjectDialog> {
                             isCountryButtonPersistent: true,
                             decoration: InputDecoration(
                               border: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              errorBorder: InputBorder.none,
+                              disabledBorder: InputBorder.none,
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 14,
                               ),
+                              isDense: true,
                             ),
                           ),
                         ),
@@ -906,8 +942,8 @@ class DeleteProjectDialog extends StatelessWidget {
                 const SizedBox(width: 10),
                 ElevatedButton(
                   onPressed: () {
-                    Navigator.pop(context); // Tutup dialog dulu
-                    onConfirm(); // Jalankan delete & redirect
+                    Navigator.pop(context);
+                    onConfirm();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xffDE6060),

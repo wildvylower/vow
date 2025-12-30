@@ -227,8 +227,19 @@ class _DocumentsPageState extends State<DocumentsPage> {
               ? const Center(child: CircularProgressIndicator())
               : Column(
                 children: [
-                  // --- HEADER ---
-                  Padding(
+                  // --- HEADER (Diberi Container Putih & Shadow Tipis agar tegas) ---
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      // Opsional: Tambah shadow bawah header agar terpisah dari konten scroll
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.03),
+                          offset: Offset(0, 2),
+                          blurRadius: 5,
+                        ),
+                      ],
+                    ),
                     padding: const EdgeInsets.all(20),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -240,7 +251,6 @@ class _DocumentsPageState extends State<DocumentsPage> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        // REVISI: Menggunakan CustomButton agar konsisten
                         if (canAdd)
                           CustomButton(
                             label: "Add New File",
@@ -253,7 +263,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
                     ),
                   ),
 
-                  // --- GRID FILES ---
+                  // --- GRID FILES (DIBUNGKUS CLIPRECT) ---
                   Expanded(
                     child:
                         _documents.isEmpty
@@ -276,23 +286,27 @@ class _DocumentsPageState extends State<DocumentsPage> {
                                 ],
                               ),
                             )
-                            : GridView.builder(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 10,
+                            // PERBAIKAN: ClipRect mencegah shadow tembus ke header
+                            : ClipRect(
+                              child: GridView.builder(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical:
+                                      20, // Beri jarak atas agar shadow card row 1 tidak terpotong jelek
+                                ),
+                                gridDelegate:
+                                    SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 200,
+                                      childAspectRatio: 0.8,
+                                      crossAxisSpacing: 20,
+                                      mainAxisSpacing: 20,
+                                    ),
+                                itemCount: _documents.length,
+                                itemBuilder: (context, index) {
+                                  final item = _documents[index];
+                                  return _buildFileCard(item, scaleFactor);
+                                },
                               ),
-                              gridDelegate:
-                                  SliverGridDelegateWithMaxCrossAxisExtent(
-                                    maxCrossAxisExtent: 200,
-                                    childAspectRatio: 0.8,
-                                    crossAxisSpacing: 20,
-                                    mainAxisSpacing: 20,
-                                  ),
-                              itemCount: _documents.length,
-                              itemBuilder: (context, index) {
-                                final item = _documents[index];
-                                return _buildFileCard(item, scaleFactor);
-                              },
                             ),
                   ),
                 ],
@@ -403,10 +417,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
                   if (canEdit)
                     PopupMenuButton<String>(
                       padding: EdgeInsets.zero,
-                      // --- PERBAIKAN: Set Warna Background Putih ---
                       color: Colors.white,
                       surfaceTintColor: Colors.white,
-                      // ---------------------------------------------
                       icon: Icon(
                         Icons.more_vert,
                         size: 18 * scale,

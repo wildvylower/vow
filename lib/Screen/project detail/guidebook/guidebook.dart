@@ -81,6 +81,11 @@ class GuidebookEditState extends State<GuidebookEdit> {
   final HtmlEditorController _controller = HtmlEditorController();
   final ScrollController _pageScrollController = ScrollController();
 
+  // --- LOGIC DATABASE: STREAM SUBSCRIPTIONS ---
+  StreamSubscription? _projectSubscription; // Untuk data pengantin
+  StreamSubscription? _vendorSubscription; // Untuk data vendor
+  StreamSubscription? _memberSubscription; // Untuk data petugas
+
   // Data State
   List<GuidePageModel> _pages = [];
   int _currentPageIndex = 0;
@@ -117,6 +122,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
   // Editor Logic
   bool _isEditorVisible = true;
 
+  // CSS Editor (Original)
   final String _antiFreezeCss = """
     <style>
       ::-webkit-scrollbar { display: none; width: 0px; background: transparent; }
@@ -177,7 +183,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
     </style>
   """;
 
-  // --- CSS PDF (Agar Rapi saat dikirim ke JS) ---
+  // CSS PDF (Original)
   final String _pdfCss = """
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Arial&display=swap');
@@ -235,13 +241,232 @@ class GuidebookEditState extends State<GuidebookEdit> {
   @override
   void initState() {
     super.initState();
-    _initializeData();
+    _initializeData().then((_) {
+      // --- AKTIFKAN LISTENER DATABASE SETELAH DATA AWAL SIAP ---
+      _setupRealtimeListeners();
+    });
   }
 
   @override
   void dispose() {
+    // --- MATIKAN LISTENER AGAR TIDAK ERROR ---
+    _projectSubscription?.cancel();
+    _vendorSubscription?.cancel();
+    _memberSubscription?.cancel();
     _pageScrollController.dispose();
     super.dispose();
+  }
+
+  // --- LOGIC DATABASE: SETUP REALTIME UPDATE ---
+  void _setupRealtimeListeners() {
+    // 1. Listen Tabel PROJECT (Untuk Data Pengantin, Tanggal, dll)
+    _projectSubscription = Supabase.instance.client
+        .from('projects')
+        .stream(primaryKey: ['id'])
+        .eq('id', widget.projectId)
+        .listen((List<Map<String, dynamic>> data) {
+          if (data.isNotEmpty && mounted) {
+            final projectData = data.first;
+            setState(() {
+              // A. Update Variabel
+              _projectName = projectData['project_name'] ?? "Wedding Guidebook";
+              _groomName = projectData['groom_name'] ?? "Groom";
+              _brideName = projectData['bride_name'] ?? "Bride";
+              _groomParents = projectData['groom_parents'] ?? "...";
+              _brideParents = projectData['bride_parents'] ?? "...";
+              _ceremonyVenue = projectData['ceremony_venue'] ?? "...";
+              _receptionVenue = projectData['reception_venue'] ?? "...";
+              _ceremonyTime = projectData['ceremony_time'] ?? "...";
+              _receptionTime = projectData['reception_time'] ?? "...";
+              _phone = projectData['client_phone'] ?? "...";
+              _email = projectData['client_email'] ?? "...";
+
+              if (projectData['event_date'] != null) {
+                try {
+                  DateTime dt = DateTime.parse(projectData['event_date']);
+                  _formattedDate = DateFormat(
+                    'EEEE, d MMMM yyyy',
+                    'id_ID',
+                  ).format(dt);
+                } catch (e) {
+                  _formattedDate = projectData['event_date'];
+                }
+              }
+
+              // B. Update Halaman 1 (Sampul) jika ditemukan
+              int sampulIndex = _pages.indexWhere((p) => p.id == '1');
+              if (sampulIndex != -1) {
+                _pages[sampulIndex].htmlContent = """
+              <div style="height: 900px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+                <h2 style="font-size: 32px; margin-bottom: 10px;">$_groomName & $_brideName</h2>
+                <hr style="width: 50%; border: 1px solid #E673B2; margin: 20px auto;">
+                <h3 style="font-size: 24px; color: #666;">WEDDING GUIDEBOOK</h3>
+              </div>
+            """;
+                // Jika sedang membuka halaman ini, refresh editor
+                if (_currentPageIndex == sampulIndex)
+                  _reloadEditorContent(_pages[sampulIndex]);
+              }
+
+              // C. Update Halaman 2 (Overview) jika ditemukan
+              int overviewIndex = _pages.indexWhere((p) => p.id == '2');
+              if (overviewIndex != -1) {
+                _pages[overviewIndex].htmlContent = """
+              <div style="text-align: center; padding-top: 20px;">
+                <h2 style="color: #E673B2; font-size: 28px; margin-bottom: 30px;">THE WEDDING OF</h2>
+                <h3 style="font-size: 24px; margin-bottom: 5px;">$_groomName</h3>
+                <p>Putra dari $_groomParents</p>
+                <h2 style="font-size: 36px;">&</h2>
+                <h3 style="font-size: 24px; margin-bottom: 5px;">$_brideName</h3>
+                <p>Putri dari $_brideParents</p>
+                <h3 style="color: #333; margin-bottom: 20px;">$_formattedDate</h3>
+                <hr style="width: 60%; border-top: 1px dashed #ccc; margin: 40px auto;">
+                <p> Pemberkatan </p><br>
+                <p>Pukul : $_ceremonyTime</p><br>
+                <p>Tempat : $_ceremonyVenue</p><br>
+                <p> Resepsi </p><br>
+                <p>Pukul : $_receptionTime</p><br>
+                <p> Tempat :$_receptionVenue </p><br>
+              </div>
+            """;
+                if (_currentPageIndex == overviewIndex)
+                  _reloadEditorContent(_pages[overviewIndex]);
+              }
+
+              // D. Update Halaman 3 (Data) jika ditemukan
+              int dataIndex = _pages.indexWhere((p) => p.id == '3');
+              if (dataIndex != -1) {
+                _pages[dataIndex].htmlContent = """
+              <div>
+                <h2 style="font-size: 28px; margin-bottom: 30px;">DATA LENGKAP</h2>
+                <h3 style="font-size: 24px;">Mempelai Pria</h3>
+                <p>Nama: $_groomName</p>
+                <p>Orang Tua Mempelai Pria: $_groomParents</p><br>
+                <h3>Mempelai Wanita</h3>
+                <p>Nama: $_brideName</p>
+                <p>Orang Tua Mempelai Wanita: $_brideParents</p><br>
+                <h3>Kontak</h3>
+                <p>HP: $_phone</p>
+                <p>Email: $_email</p>
+              </div>
+            """;
+                if (_currentPageIndex == dataIndex)
+                  _reloadEditorContent(_pages[dataIndex]);
+              }
+            });
+          }
+        });
+
+    // 2. Listen Tabel VENDOR
+    _vendorSubscription = Supabase.instance.client
+        .from('project_vendors')
+        .stream(primaryKey: ['id'])
+        .eq('project_id', widget.projectId)
+        .listen((List<Map<String, dynamic>> data) async {
+          // Ambil data lengkap (join) karena stream default tdk include join
+          final fullData = await Supabase.instance.client
+              .from('project_vendors')
+              .select('*, vendors(*)')
+              .eq('project_id', widget.projectId);
+
+          final List<Map<String, dynamic>> newData =
+              List<Map<String, dynamic>>.from(fullData);
+
+          if (mounted) {
+            setState(() {
+              _vendorList = newData;
+              // Cari halaman Vendor (Biasanya ID '4')
+              int vendorPageIndex = _pages.indexWhere((p) => p.id == '4');
+              if (vendorPageIndex != -1) {
+                _pages[vendorPageIndex].htmlContent = _buildVendorTableHtml(
+                  _vendorList,
+                );
+                if (_currentPageIndex == vendorPageIndex)
+                  _reloadEditorContent(_pages[vendorPageIndex]);
+              }
+            });
+          }
+        });
+
+    // 3. Listen Tabel PETUGAS (MEMBERS)
+    _memberSubscription = Supabase.instance.client
+        .from('project_members')
+        .stream(primaryKey: ['id'])
+        .eq('project_id', widget.projectId)
+        .listen((List<Map<String, dynamic>> data) async {
+          final fullData = await Supabase.instance.client
+              .from('project_members')
+              .select('*, team_members(*)')
+              .eq('project_id', widget.projectId);
+
+          final List<Map<String, dynamic>> newData =
+              List<Map<String, dynamic>>.from(fullData);
+
+          if (mounted) {
+            setState(() {
+              _memberList = newData;
+              // Cari halaman Petugas (Biasanya ID '5')
+              int memberPageIndex = _pages.indexWhere((p) => p.id == '5');
+              if (memberPageIndex != -1) {
+                _pages[memberPageIndex].htmlContent = _buildMemberTableHtml(
+                  _memberList,
+                );
+                if (_currentPageIndex == memberPageIndex)
+                  _reloadEditorContent(_pages[memberPageIndex]);
+              }
+            });
+          }
+        });
+  }
+
+  // --- LOGIC DATABASE: HELPER GENERATOR TABEL ---
+  String _buildVendorTableHtml(List<Map<String, dynamic>> vendors) {
+    StringBuffer rows = StringBuffer();
+    if (vendors.isEmpty) {
+      rows.write(
+        "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>",
+      );
+    } else {
+      for (var v in vendors) {
+        final d = v['vendors'] ?? {};
+        String cat = (d['vendor_category'] ?? d['category'] ?? '-');
+        String nam = (d['vendor_name'] ?? d['name'] ?? '-');
+        String con = (d['phone'] ?? d['contact'] ?? '-');
+        rows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
+      }
+    }
+    return """
+      <h2 style="text-align: center; color: #E673B2;">DAFTAR VENDOR</h2><br>
+      <table border="1" style="width: 100%; border-collapse: collapse;">
+        <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">KATEGORI</th><th width="40%">NAMA</th><th width="30%">KONTAK</th></tr></thead>
+        <tbody>$rows</tbody>
+      </table>
+      <p><br></p>
+    """;
+  }
+
+  String _buildMemberTableHtml(List<Map<String, dynamic>> members) {
+    StringBuffer rows = StringBuffer();
+    if (members.isEmpty) {
+      rows.write(
+        "<tr><td colspan='2' style='text-align:center;'>Belum ada data petugas</td></tr>",
+      );
+    } else {
+      for (var m in members) {
+        final d = m['team_members'] ?? m;
+        String rol = (d['member_role'] ?? d['role'] ?? '-');
+        String nam = (d['member_name'] ?? d['name'] ?? '-');
+        rows.write("<tr><td>$rol</td><td>$nam</td></tr>");
+      }
+    }
+    return """
+      <h2 style="text-align: center; color: #E673B2;">DAFTAR PETUGAS</h2><br>
+      <table border="1" style="width: 100%; border-collapse: collapse;">
+        <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">TUGAS</th><th width="60%">NAMA</th></tr></thead>
+        <tbody>$rows</tbody>
+      </table>
+      <p><br></p>
+    """;
   }
 
   Future<void> _initializeData() async {
@@ -329,35 +554,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
   }
 
   void _generateDefaultPages() {
-    StringBuffer vendorRows = StringBuffer();
-    if (_vendorList.isEmpty) {
-      vendorRows.write(
-        "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>",
-      );
-    } else {
-      for (var v in _vendorList) {
-        final d = v['vendors'] ?? {};
-        String cat = (d['vendor_category'] ?? d['category'] ?? '-');
-        String nam = (d['vendor_name'] ?? d['name'] ?? '-');
-        String con = (d['phone'] ?? d['contact'] ?? '-');
-        vendorRows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
-      }
-    }
-
-    StringBuffer teamRows = StringBuffer();
-    if (_memberList.isEmpty) {
-      teamRows.write(
-        "<tr><td colspan='2' style='text-align:center;'>Belum ada data petugas</td></tr>",
-      );
-    } else {
-      for (var m in _memberList) {
-        final d = m['team_members'] ?? m;
-        String rol = (d['member_role'] ?? d['role'] ?? '-');
-        String nam = (d['member_name'] ?? d['name'] ?? '-');
-        teamRows.write("<tr><td>$rol</td><td>$nam</td></tr>");
-      }
-    }
-
     _pages = [
       GuidePageModel(
         id: '1',
@@ -413,26 +609,14 @@ class GuidebookEditState extends State<GuidebookEdit> {
       GuidePageModel(
         id: '4',
         title: "4. Vendor",
-        htmlContent: """
-          <h2 style="text-align: center; color: #E673B2;">DAFTAR VENDOR</h2><br>
-          <table border="1" style="width: 100%; border-collapse: collapse;">
-            <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">KATEGORI</th><th width="40%">NAMA</th><th width="30%">KONTAK</th></tr></thead>
-            <tbody>$vendorRows</tbody>
-          </table>
-          <p><br></p>
-        """,
+        // Gunakan helper function di sini
+        htmlContent: _buildVendorTableHtml(_vendorList),
       ),
       GuidePageModel(
         id: '5',
         title: "5. Petugas",
-        htmlContent: """
-          <h2 style="text-align: center; color: #E673B2;">DAFTAR PETUGAS</h2><br>
-          <table border="1" style="width: 100%; border-collapse: collapse;">
-            <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">TUGAS</th><th width="60%">NAMA</th></tr></thead>
-            <tbody>$teamRows</tbody>
-          </table>
-          <p><br></p>
-        """,
+        // Gunakan helper function di sini
+        htmlContent: _buildMemberTableHtml(_memberList),
       ),
     ];
   }
@@ -777,7 +961,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
                   ),
                 ),
                 const SizedBox(height: 30),
-
                 Text(
                   "NUMBER OF ROWS",
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
@@ -800,9 +983,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
                 Text(
                   "NUMBER OF COLUMNS",
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
@@ -825,9 +1006,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 30),
-
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -1287,7 +1466,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                                           HtmlEditorOptions(
                                                             hint: "",
                                                             shouldEnsureVisible:
-                                                                true,
+                                                                false,
                                                             initialText:
                                                                 _antiFreezeCss +
                                                                 _pages[_currentPageIndex]
@@ -1298,9 +1477,12 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                                                 false,
                                                           ),
                                                       callbacks: Callbacks(
-                                                        onChangeContent:
-                                                            (content) =>
-                                                                _scrollToBottomIfNeeded(),
+                                                        onChangeContent: (
+                                                          content,
+                                                        ) {
+                                                          // DISINI PERUBAHANNYA:
+                                                          // Fungsi _scrollToBottomIfNeeded() dihapus agar tidak scroll otomatis saat mengetik
+                                                        },
                                                       ),
                                                       htmlToolbarOptions:
                                                           const HtmlToolbarOptions(
@@ -1653,7 +1835,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                     ),
                                   ),
 
-                                  // --- TAMBAHKAN KODE INI DI BAWAHNYA ---
+                                  // --- TOMBOL BACK ---
                                   const SizedBox(height: 10),
                                   SizedBox(
                                     width: double.infinity,

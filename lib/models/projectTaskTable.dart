@@ -395,38 +395,41 @@ Widget _buildActionButtons(
 
       if (canManage) ...[
         IconButton(
-          icon: FaIcon(
-            FontAwesomeIcons.pen,
+          icon: Icon(
+            Icons.edit,
             size: 12 * scale,
             color: Colors.black,
           ),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
           onPressed: () => onEdit?.call(item),
+          tooltip: 'Edit Task',
         ),
         SizedBox(width: 4 * scale),
 
         IconButton(
-          icon: FaIcon(
-            FontAwesomeIcons.copy,
+          icon: Icon(
+            Icons.copy,
             size: 12 * scale,
             color: Colors.black,
           ),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
           onPressed: () => onDuplicate?.call(item),
+          tooltip: 'Duplicate Task',
         ),
         SizedBox(width: 4 * scale),
 
         IconButton(
-          icon: FaIcon(
-            FontAwesomeIcons.trash,
+          icon: Icon(
+            Icons.delete,
             size: 12 * scale,
             color: const Color(0xffDE6060),
           ),
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(),
           onPressed: () => onDelete?.call(item),
+          tooltip: 'Delete Task',
         ),
       ],
     ],

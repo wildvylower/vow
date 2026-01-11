@@ -663,6 +663,7 @@ class _OverviewState extends State<Overview> {
                   canEdit
                       ? IconButton(
                         icon: const Icon(Icons.add_circle_outline),
+                        tooltip: "Add Team Member",
                         onPressed: () async {
                           await showDialog(
                             context: context,
@@ -795,6 +796,7 @@ class _OverviewState extends State<Overview> {
                   if (extraAction != null) extraAction,
                   if (onEdit != null)
                     IconButton(
+                      tooltip: "Edit $title",
                       icon: const Icon(
                         Icons.edit,
                         size: 18,

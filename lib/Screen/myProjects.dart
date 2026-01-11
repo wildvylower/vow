@@ -515,7 +515,7 @@ class GridItem extends StatelessWidget {
                   progressType: LinearProgressBar.progressTypeLinear,
                   progressColor:
                       progressValue > 0.9
-                          ? Colors.redAccent
+                          ? const Color(0xffDE6060)
                           : const Color(0xff917492),
                   backgroundColor: const Color(0xffEDEDED),
                   minHeight: 6 * scaleFactor,

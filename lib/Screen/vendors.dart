@@ -397,7 +397,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
           border: Border.all(color: const Color(0xffE0E0E0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Color(0x0D000000),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -406,6 +406,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // kiri
             Container(
               width: 100 * scale,
               height: 100 * scale,
@@ -419,6 +420,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
               ),
             ),
             SizedBox(width: 16 * scale),
+            // tengah
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,32 +440,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (canManage)
-                        Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () => _openVendorDialog(vendor: vendor),
-                              child: FaIcon(
-                                FontAwesomeIcons.pen,
-                                size: 14 * scale,
-                                color: Colors.grey,
-                              ),
-                            ),
-                            SizedBox(width: 10 * scale),
-                            GestureDetector(
-                              onTap:
-                                  () => _deleteVendor(
-                                    vendor['id'],
-                                    vendor['name'] ?? 'Vendor',
-                                  ),
-                              child: FaIcon(
-                                FontAwesomeIcons.trash,
-                                size: 14 * scale,
-                                color: Colors.redAccent.withOpacity(0.7),
-                              ),
-                            ),
-                          ],
-                        ),
+                     
                     ],
                   ),
                   SizedBox(height: 6 * scale),
@@ -507,10 +484,44 @@ class _VendorsScreenState extends State<VendorsScreen> {
                 ],
               ),
             ),
+            // kanan
             Column(
-              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                GestureDetector(
+                 if (canManage)
+                        Row(
+                          children: [
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints(),
+                              icon: const Icon(
+                                Icons.edit,
+                                color:  Colors.grey,
+                              ),
+                              tooltip: "Edit Vendor",
+                              onPressed: () => _openVendorDialog(vendor: vendor),
+                            ),
+                           
+                            SizedBox(width: 10 * scale),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: BoxConstraints(),
+                              icon: const Icon(
+                                Icons.delete,
+                                color: Color(0xffDE6060),
+                              ),
+                              tooltip: "Delete Vendor",
+                              onPressed: () => _deleteVendor(
+                                vendor['id'],
+                                vendor['name'] ?? 'Vendor',
+                              ),
+                            ),
+                           
+                          ],
+                        ),
+                Spacer(),
+                 GestureDetector(
                   onTap: () => _launchWA(vendor['phone']),
                   child: FaIcon(
                     FontAwesomeIcons.whatsapp,
@@ -518,6 +529,8 @@ class _VendorsScreenState extends State<VendorsScreen> {
                     color: const Color(0xFF25D366),
                   ),
                 ),
+                  
+                
                 SizedBox(height: 12 * scale),
                 GestureDetector(
                   onTap: () => _launchEmail(vendor['email']),

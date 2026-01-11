@@ -716,6 +716,7 @@ class _TeamManagementState extends State<TeamManagement> {
                           children: [
                             IconButton(
                               icon: const Icon(Icons.edit, color: Colors.grey),
+                              tooltip: "Edit Member",
                               onPressed: () {
                                 showDialog(
                                   context: context,
@@ -733,6 +734,7 @@ class _TeamManagementState extends State<TeamManagement> {
                                 Icons.delete,
                                 color: Color(0xffDE6060),
                               ),
+                              tooltip: "Remove Member",
                               onPressed: () {
                                 _showDeleteDialog(
                                   title: "Remove Profile?",
@@ -842,6 +844,7 @@ class _TeamManagementState extends State<TeamManagement> {
                         size: 20,
                         color: Colors.grey,
                       ),
+                      tooltip: "Edit Member",
                       onPressed: onEdit,
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsets.all(8),
@@ -853,6 +856,7 @@ class _TeamManagementState extends State<TeamManagement> {
                         size: 20,
                         color: Color(0xffDE6060),
                       ),
+                      tooltip: "Remove Member",
                       onPressed: onDelete,
                       constraints: const BoxConstraints(),
                       padding: const EdgeInsets.all(8),

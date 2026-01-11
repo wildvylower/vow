@@ -314,36 +314,38 @@ Widget _moreButton(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.pen,
-          size: 12 * effectiveScale,
+        icon:  Icon(
+          Icons.edit, 
           color: Colors.black,
-        ),
+          size: 12 * effectiveScale,),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(),
         onPressed: () => onEdit?.call(item),
+        tooltip: 'Edit',
       ),
       SizedBox(width: 8 * effectiveScale),
       IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.copy,
-          size: 12 * effectiveScale,
-          color: Colors.black,
-        ),
+        icon: Icon(
+            Icons.copy,
+            color: Colors.black,
+            size: 12 * effectiveScale,
+          ),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(),
         onPressed: () => onDuplicate?.call(item),
+        tooltip: 'Duplicate',
       ),
       SizedBox(width: 8 * effectiveScale),
       IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.trash,
-          size: 12 * effectiveScale,
-          color: const Color(0xffDE6060),
-        ),
+        icon:  Icon(
+            Icons.delete,
+            color: Color(0xffDE6060),
+            size: 12 * effectiveScale,
+          ),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(),
         onPressed: () => onDelete?.call(item),
+        tooltip: 'Delete',
       ),
     ],
   );

@@ -189,10 +189,10 @@ class _SidebarState extends State<Sidebar> {
                 padding: const EdgeInsets.symmetric(horizontal: 15),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: isMobile ? 16 : (isTablet ? 16 : 18),
-                      backgroundImage: const AssetImage('images/vowlogo.jpg'),
-                    ),
+                    Image.asset(
+                        'images/vowlogo.jpg',
+                        width: isMobile ? 32 : (isTablet ? 40 : 50),
+                        )
                   ],
                 ),
               ),
@@ -421,10 +421,10 @@ class _SidebarState extends State<Sidebar> {
                     const SizedBox(height: 20),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 15),
-                      child: CircleAvatar(
-                        radius: isMobile ? 16 : (isTablet ? 16 : 18),
-                        backgroundImage: const AssetImage('images/vowlogo.jpg'),
-                      ),
+                      child: Image.asset(
+                        'images/vowlogo.jpg',
+                        width: isMobile ? 32 : (isTablet ? 40 : 50),
+                        )
                     ),
                     const SizedBox(height: 30),
                     ..._navItems.map((item) {

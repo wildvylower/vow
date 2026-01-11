@@ -3,7 +3,6 @@ import 'package:responsive_framework/responsive_framework.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:date_field/date_field.dart';
 import 'package:flutter/services.dart';
 import 'package:vow_web/Screen/project detail/budget/budgetDetails.dart';
 import 'package:vow_web/Screen/project detail/budget/invoice.dart';
@@ -416,10 +415,11 @@ class _budgetSummary extends StatelessWidget {
                     onRefresh();
                   }
                 },
-                icon: FaIcon(
-                  FontAwesomeIcons.pencil,
+                icon: Icon(
+                  Icons.edit,
                   size: 14 * effectiveScale,
                 ),
+                tooltip: 'Edit Budget Limit',
               ),
             ],
           ),

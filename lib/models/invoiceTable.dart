@@ -257,8 +257,8 @@ Widget _invoiceActionButtons(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
       IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.pen,
+        icon: Icon(
+          Icons.edit,
           size: 12 * effectiveScale,
           color: Colors.black,
         ),
@@ -283,8 +283,8 @@ Widget _invoiceActionButtons(
       // REVISI: Jarak diperkecil (4)
       SizedBox(width: 4 * effectiveScale),
       IconButton(
-        icon: FaIcon(
-          FontAwesomeIcons.trash,
+        icon: Icon(
+          Icons.delete,
           size: 12 * effectiveScale,
           color: const Color(0xffDE6060),
         ),

@@ -460,10 +460,6 @@ class ProjectState extends State<Projectnavigator> {
               // Matikan enabled di level item agar container bisa handle tap area penuh
               // (Atau gunakan logic default tapi isi container full)
               child: ClipRRect(
-                // BorderRadius bawah mengikuti shape menu
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(10),
-                ),
                 child: Container(
                   color: const Color(0xffDB6978), // Merah
                   width: double.infinity,

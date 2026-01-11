@@ -290,10 +290,73 @@ class _VendorPageState extends State<VendorPage> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // HANYA MANAGER YANG BISA HAPUS
-                      if (isManager)
-                        GestureDetector(
-                          onTap: () {
+                      
+                    ],
+                  ),
+
+                  SizedBox(height: 6 * scale),
+
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xffE673B2).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      (vendorData['category'] ?? '-').toString().toUpperCase(),
+                      style: GoogleFonts.montserrat(
+                        fontSize: 10 * scale,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xffE673B2),
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(height: 10 * scale),
+
+                  _buildInfo(
+                    FontAwesomeIcons.user,
+                    vendorData['contact_person'],
+                    scale,
+                  ),
+                  SizedBox(height: 4 * scale),
+                  _buildInfo(
+                    FontAwesomeIcons.envelope,
+                    vendorData['email'],
+                    scale,
+                  ),
+
+                  SizedBox(height: 8 * scale),
+
+                  // Notes
+                  Text(
+                    vendorData['notes'] ?? 'No notes.',
+                    style: GoogleFonts.montserrat(
+                      fontSize: 11 * scale,
+                      color: Colors.grey,
+                      fontStyle: FontStyle.italic,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+
+            // 3. Contact Buttons
+            Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (isManager)
+                        IconButton(
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          icon: const Icon(Icons.delete, color: Color(0xffDE6060), size: 18),
+                          tooltip: "Remove Vendor",
+                          onPressed: () {
                             showDialog(
                               context: context,
                               builder:
@@ -429,71 +492,9 @@ class _VendorPageState extends State<VendorPage> {
                                   ),
                             );
                           },
-                          child: FaIcon(
-                            FontAwesomeIcons.trash,
-                            size: 14 * scale,
-                            color: Colors.grey[400],
-                          ),
+
                         ),
-                    ],
-                  ),
-
-                  SizedBox(height: 6 * scale),
-
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xffE673B2).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      (vendorData['category'] ?? '-').toString().toUpperCase(),
-                      style: GoogleFonts.montserrat(
-                        fontSize: 10 * scale,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xffE673B2),
-                      ),
-                    ),
-                  ),
-
-                  SizedBox(height: 10 * scale),
-
-                  _buildInfo(
-                    FontAwesomeIcons.user,
-                    vendorData['contact_person'],
-                    scale,
-                  ),
-                  SizedBox(height: 4 * scale),
-                  _buildInfo(
-                    FontAwesomeIcons.envelope,
-                    vendorData['email'],
-                    scale,
-                  ),
-
-                  SizedBox(height: 8 * scale),
-
-                  // Notes
-                  Text(
-                    vendorData['notes'] ?? 'No notes.',
-                    style: GoogleFonts.montserrat(
-                      fontSize: 11 * scale,
-                      color: Colors.grey,
-                      fontStyle: FontStyle.italic,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-
-            // 3. Contact Buttons
-            Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
+                Spacer(),
                 GestureDetector(
                   onTap: () => _launchWA(vendorData['phone']),
                   child: FaIcon(

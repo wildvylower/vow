@@ -21,11 +21,28 @@ class Overview extends StatefulWidget {
 class _OverviewState extends State<Overview> {
   final supabase = Supabase.instance.client;
   String _userRole = 'TIM_INTERNAL_WO';
+  late Stream<List<Map<String, dynamic>>> _projectStream;
 
   @override
   void initState() {
     super.initState();
     _fetchUserRole();
+    _initProjectStream();
+  }
+
+  void _initProjectStream() {
+    _projectStream = supabase
+        .from('projects')
+        .stream(primaryKey: ['id'])
+        .eq('id', widget.projectId ?? '');
+  }
+
+  Future<void> _refreshProjectData() async {
+    if (mounted) {
+      setState(() {
+        _initProjectStream();
+      });
+    }
   }
 
   Future<void> _fetchUserRole() async {
@@ -119,13 +136,9 @@ class _OverviewState extends State<Overview> {
     }
 
     // --- STREAM UTAMA: PROJECT DATA (Event, Client, Payment) ---
-    // Karena menggunakan StreamBuilder pada 'projects', setiap perubahan data
-    // Event, Client, atau Payment di DB akan langsung merefresh UI di bawahnya.
+    // Menggunakan _projectStream yang dapat di-refresh manual setelah update
     return StreamBuilder(
-      stream: supabase
-          .from('projects')
-          .stream(primaryKey: ['id'])
-          .eq('id', widget.projectId!),
+      stream: _projectStream,
       builder: (context, snapshot) {
         if (!snapshot.hasData)
           return const Center(child: CircularProgressIndicator());
@@ -171,6 +184,7 @@ class _OverviewState extends State<Overview> {
                                             projectData: project,
                                             scale: scaleFactor,
                                             isMobile: isMobile,
+                                            onSaveSuccess: _refreshProjectData,
                                           ),
                                     )
                                     : null,
@@ -208,6 +222,7 @@ class _OverviewState extends State<Overview> {
                                             projectData: project,
                                             scale: scaleFactor,
                                             isMobile: isMobile,
+                                            onSaveSuccess: _refreshProjectData,
                                           ),
                                     )
                                     : null,
@@ -423,6 +438,7 @@ class _OverviewState extends State<Overview> {
                                             projectData: project,
                                             scale: scaleFactor,
                                             isMobile: isMobile,
+                                            onSaveSuccess: _refreshProjectData,
                                           ),
                                     )
                                     : null,
@@ -842,12 +858,14 @@ class EditPaymentDialog extends StatefulWidget {
   final Map<String, dynamic> projectData;
   final double scale;
   final bool isMobile;
+  final VoidCallback? onSaveSuccess;
 
   const EditPaymentDialog({
     super.key,
     required this.projectData,
     required this.scale,
     required this.isMobile,
+    this.onSaveSuccess,
   });
 
   @override
@@ -901,7 +919,21 @@ class _EditPaymentDialogState extends State<EditPaymentDialog> {
           })
           .eq('id', widget.projectData['id']);
 
-      if (mounted) Navigator.pop(context, true);
+      // Small delay to ensure database write completes
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      if (mounted) {
+        // Call parent refresh callback
+        widget.onSaveSuccess?.call();
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Payment updated successfully!"),
+            duration: Duration(seconds: 1),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       ScaffoldMessenger.of(
         context,
@@ -1069,12 +1101,14 @@ class editEvent extends StatefulWidget {
   final Map<String, dynamic> projectData;
   final double scale;
   final bool isMobile;
+  final VoidCallback? onSaveSuccess;
 
   const editEvent({
     super.key,
     required this.projectData,
     required this.scale,
     required this.isMobile,
+    this.onSaveSuccess,
   });
 
   @override
@@ -1113,7 +1147,13 @@ class _editEventState extends State<editEvent> {
           })
           .eq('id', widget.projectData['id']);
 
-      if (mounted) Navigator.pop(context, true);
+      // Small delay to ensure database write completes
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      if (mounted) {
+        widget.onSaveSuccess?.call();
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       ScaffoldMessenger.of(
         context,
@@ -1255,12 +1295,14 @@ class clientInfo extends StatefulWidget {
   final Map<String, dynamic> projectData;
   final double scale;
   final bool isMobile;
+  final VoidCallback? onSaveSuccess;
 
   const clientInfo({
     super.key,
     required this.projectData,
     required this.scale,
     required this.isMobile,
+    this.onSaveSuccess,
   });
 
   @override
@@ -1295,7 +1337,14 @@ class _clientInfoState extends State<clientInfo> {
             'bride_parents': _brideParents.text,
           })
           .eq('id', widget.projectData['id']);
-      if (mounted) Navigator.pop(context, true);
+      
+      // Small delay to ensure database write completes
+      await Future.delayed(const Duration(milliseconds: 300));
+      
+      if (mounted) {
+        widget.onSaveSuccess?.call();
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       ScaffoldMessenger.of(
         context,

@@ -1085,21 +1085,27 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                                   ),
                                                 ),
                                               ),
-                                        trailing: IconButton(
-                                          icon: const Icon(Icons.close, size: 16, color: Colors.red),
-                                          onPressed: () {
-                                            if (_pages.length > 1) {
-                                              if (['1', '2', '3', '4', '5'].contains(_pages[index].id)) {
-                                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Cannot delete default pages")));
-                                                return;
+                                        trailing: GestureDetector(
+                                          onTap: () {
+                                            if (!(_pages.length > 1)) return;
+
+                                            if (index < _pages.length) {
+                                              int newPageIndex = index;
+                                              if (index >= _pages.length - 1) {
+                                                newPageIndex = _pages.length - 2;
                                               }
                                               setState(() {
                                                 _pages.removeAt(index);
-                                                if (_currentPageIndex >= _pages.length) _currentPageIndex = _pages.length - 1;
-                                                _changePage(_currentPageIndex);
+                                                _currentPageIndex = newPageIndex;
                                               });
+                                              _changePage(newPageIndex);
+                                              _saveProjectToDb(silent: true);
                                             }
                                           },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(8),
+                                            child: const Icon(Icons.close, size: 16, color: Colors.red),
+                                          ),
                                         ),
                                       ),
                                     );

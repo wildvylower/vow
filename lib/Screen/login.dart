@@ -17,7 +17,7 @@ class LoginState extends State<Login> {
   late TextEditingController emailController;
   late TextEditingController passwordController;
   bool _isLoading = false;
-  bool _isPasswordVisible = false; // State untuk visibility password
+  bool _isPasswordVisible = false;
 
   @override
   void initState() {
@@ -33,9 +33,8 @@ class LoginState extends State<Login> {
     super.dispose();
   }
 
-  // --- FUNGSI LOGIN UTAMA ---
+  // --- FUNGSI LOGIN UTAMA (TIDAK BERUBAH) ---
   Future<void> _signIn() async {
-    // 1. Validasi Input Kosong
     if (emailController.text.isEmpty || passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Harap isi email dan password')),
@@ -43,7 +42,6 @@ class LoginState extends State<Login> {
       return;
     }
 
-    // Trigger save autofill di browser saat tombol ditekan
     TextInput.finishAutofillContext();
 
     setState(() => _isLoading = true);
@@ -51,7 +49,6 @@ class LoginState extends State<Login> {
     try {
       final supabase = Supabase.instance.client;
 
-      // 2. Login ke Supabase Auth
       final AuthResponse res = await supabase.auth.signInWithPassword(
         email: emailController.text.trim(),
         password: passwordController.text.trim(),
@@ -60,7 +57,6 @@ class LoginState extends State<Login> {
       final User? user = res.user;
 
       if (user != null) {
-        // 3. Ambil Data Role dari Tabel 'profiles'
         final data =
             await supabase
                 .from('profiles')
@@ -71,7 +67,6 @@ class LoginState extends State<Login> {
         final String userRole = data?['role'] ?? 'client';
 
         if (mounted) {
-          // 4. Arahkan Berdasarkan Role
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -97,10 +92,12 @@ class LoginState extends State<Login> {
     }
   }
 
+  // --- REVISI: PESAN WHATSAPP LEBIH SPESIFIK ---
   Future<void> _launchWhatsApp() async {
     const String phoneNumber = '6281227670029';
+    // Diubah agar format pesannya jelas untuk pendaftaran Manajer WO baru
     const String message =
-        'Hello! I would like to request an account for the VOW system. \n Email: \n Name: \n Company:';
+        'Halo! Saya ingin mendaftarkan Wedding Organizer saya untuk menjadi mitra Vow.\n\nNama Bisnis: \nNama Manager: \nDetail Bisnis: \nEmail: ';
     final Uri url = Uri.parse(
       'https://wa.me/$phoneNumber?text=${Uri.encodeComponent(message)}',
     );
@@ -141,7 +138,7 @@ class LoginState extends State<Login> {
                       child: Column(
                         children: [
                           Text(
-                            'Welcome!',
+                            'Welcome Back!', // Sedikit diubah agar lebih ramah
                             style: TextStyle(
                               fontSize: isMobile ? 24 : 24 * scaleFactor,
                               fontWeight: FontWeight.bold,
@@ -150,7 +147,8 @@ class LoginState extends State<Login> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Please login to continue!',
+                            'Please login to access your dashboard.',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: isMobile ? 16 : 16 * scaleFactor,
                               color: Colors.black,
@@ -158,18 +156,14 @@ class LoginState extends State<Login> {
                           ),
                           const SizedBox(height: 20),
 
-                          // --- AUTOFILL GROUP ---
-                          // Membungkus input field agar browser mengenali ini sebagai satu kesatuan form login
+                          // --- FORM LOGIN (TIDAK BERUBAH) ---
                           AutofillGroup(
                             child: Column(
                               children: [
-                                // INPUT EMAIL
                                 TextFormField(
                                   controller: emailController,
                                   keyboardType: TextInputType.emailAddress,
-                                  autofillHints: const [
-                                    AutofillHints.email,
-                                  ], // Hint untuk browser
+                                  autofillHints: const [AutofillHints.email],
                                   decoration: InputDecoration(
                                     prefixIcon: Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -206,14 +200,10 @@ class LoginState extends State<Login> {
 
                                 SizedBox(height: 20 * scaleFactor),
 
-                                // INPUT PASSWORD
                                 TextFormField(
                                   controller: passwordController,
-                                  obscureText:
-                                      !_isPasswordVisible, // Toggle visibility
-                                  autofillHints: const [
-                                    AutofillHints.password,
-                                  ], // Hint untuk browser
+                                  obscureText: !_isPasswordVisible,
+                                  autofillHints: const [AutofillHints.password],
                                   decoration: InputDecoration(
                                     prefixIcon: Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -229,7 +219,6 @@ class LoginState extends State<Login> {
                                       minWidth: 40,
                                       minHeight: 20,
                                     ),
-                                    // Toggle Show/Hide Password Button
                                     suffixIcon: IconButton(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -279,7 +268,6 @@ class LoginState extends State<Login> {
 
                           SizedBox(height: 30 * scaleFactor),
 
-                          // TOMBOL LOGIN
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
@@ -326,16 +314,16 @@ class LoginState extends State<Login> {
 
                           const SizedBox(height: 20),
                           Text(
-                            'Don\'t have an account?',
+                            'Are you a Wedding Organizer Manager?',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: isMobile ? 14 : 14 * scaleFactor,
                               color: Colors.black,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
 
                           const SizedBox(height: 10),
-
-                          // TOMBOL REQUEST ACCOUNT
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
@@ -355,12 +343,22 @@ class LoginState extends State<Login> {
                                 ),
                               ),
                               child: Text(
-                                'Request Account',
+                                'Try Vow on your Business!',
                                 style: TextStyle(
                                   fontSize: isMobile ? 16 : 16 * scaleFactor,
                                   color: Colors.white,
                                 ),
                               ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '(Staff & Clients: Contact your Manager for access)',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: isMobile ? 10 : 10 * scaleFactor,
+                              color: Colors.grey,
+                              fontStyle: FontStyle.italic,
                             ),
                           ),
                         ],

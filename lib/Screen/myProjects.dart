@@ -530,7 +530,7 @@ class GridItem extends StatelessWidget {
   }
 }
 
-// --- MODAL CREATE PROJECT ---
+// modal untuk create project
 class CreateProjectModal extends StatefulWidget {
   const CreateProjectModal({super.key});
 
@@ -583,121 +583,61 @@ class _CreateProjectModalState extends State<CreateProjectModal> {
     super.dispose();
   }
 
+// function untuk save project dan client acc. 
   Future<void> _saveProjectAndClient() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _isLoading = true);
+  if (!_formKey.currentState!.validate()) return;
 
-    String managerId = "";
-    try {
-      managerId = await getActiveManagerId();
-      if (managerId.isEmpty) throw "Manager ID not found. Please re-login.";
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Error fetching manager ID: $e"),
-            backgroundColor: Colors.red,
-          ),
-        );
-        setState(() => _isLoading = false);
-      }
-      return;
-    }
+  setState(() => _isLoading = true);
 
-    const String mySupabaseUrl = 'https://hpzufhjbywxnkzcgjpsr.supabase.co';
-    const String mySupabaseKey =
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU';
+//panggil end function supabase untuk create client dan project
+  try {
+    final supabase = Supabase.instance.client;
 
-    try {
-      final url = Uri.parse('$mySupabaseUrl/auth/v1/signup');
-      final response = await http.post(
-        url,
-        headers: {'apikey': mySupabaseKey, 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'email': _clientEmailController.text.trim(),
-          'password': _clientPasswordController.text.trim(),
-        }),
-      );
-
-      if (response.statusCode != 200) {
-        final errorData = jsonDecode(response.body);
-        throw errorData['msg'] ??
-            errorData['error_description'] ??
-            "Failed to create account";
-      }
-
-      final responseData = jsonDecode(response.body);
-      final newUserId = responseData['id'] ?? responseData['user']?['id'];
-      final newUserToken = responseData['access_token'];
-
-      if (newUserId == null) throw "Failed to retrieve User ID.";
-      if (newUserToken == null) {
-        throw "Account created but verify email is required. Please disable 'Confirm Email' in Supabase Auth settings.";
-      }
-
-      final tempRestClient = PostgrestClient(
-        '$mySupabaseUrl/rest/v1',
-        headers: {
-          'apikey': mySupabaseKey,
-          'Authorization': 'Bearer $newUserToken',
-        },
-      );
-
-      await tempRestClient.from('profiles').upsert({
-        'id': newUserId,
-        'full_name': _clientNameController.text.trim(),
-        'role': 'CLIENT',
-        'is_active': true,
-        'manager_id': managerId,
-      });
-
-      final mainClient = Supabase.instance.client;
-      await mainClient.from('projects').insert({
-        'project_name': _projectNameController.text.trim(),
-        'venue_location': _venueController.text.trim(),
-        'event_date':
-            _dateController.text.trim().isNotEmpty
-                ? _dateController.text.trim()
-                : null,
-        'client_name': _clientNameController.text.trim(),
-        'client_email': _clientEmailController.text.trim(),
-        'client_phone': _phoneController.value.international,
-        'linked_client_id': newUserId,
-        'owner_id': managerId,
-        'created_by': mainClient.auth.currentUser?.id,
-        'status': 'on_going',
-      });
-
-      if (mounted) {
-        // Return true agar halaman depan tahu harus refresh
-        Navigator.pop(context, true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Success! Project created for ${_clientEmailController.text}',
-            ),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint("Error: $e");
-      if (mounted) {
-        String message = e.toString();
-        if (message.contains("429")) {
-          message = "Too many attempts! Please wait 30 seconds.";
-        } else if (message.contains("User already registered")) {
-          message = "Email is already registered!";
+    final response = await supabase.functions.invoke(
+      'create-client',
+      body: {
+        "email": _clientEmailController.text.trim(),
+        "password": _clientPasswordController.text.trim(),
+        "full_name": _clientNameController.text.trim(),
+        "project": {
+          "project_name": _projectNameController.text.trim(),
+          "venue_location": _venueController.text.trim(),
+          "event_date": _dateController.text.trim().isNotEmpty
+              ? _dateController.text.trim()
+              : null,
+          "client_name": _clientNameController.text.trim(),
+          "client_email": _clientEmailController.text.trim(),
+          "client_phone": _phoneController.value.international,
+          "created_by": supabase.auth.currentUser?.id,
         }
+      },
+    );
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    if (response.status != 200) {
+      throw response.data['error'] ?? "Failed to create data";
     }
+
+    if (mounted) {
+      Navigator.pop(context, true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Project & client created successfully!"),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+
+  } catch (e) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
+    }
+  } finally {
+    if (mounted) setState(() => _isLoading = false);
   }
+}
+
 
   @override
   Widget build(BuildContext context) {

@@ -33,18 +33,15 @@ class LoginState extends State<Login> {
     super.dispose();
   }
 
-  // --- FUNGSI LOGIN UTAMA ---
+// Untuk login 
   Future<void> _signIn() async {
-    // 1. Validasi Input Kosong
+    // valisdasi input kosong
     if (emailController.text.isEmpty || passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Harap isi email dan password')),
       );
       return;
     }
-
-    // Trigger save autofill di browser saat tombol ditekan
-    TextInput.finishAutofillContext();
 
     setState(() => _isLoading = true);
 

@@ -8,7 +8,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 late ColumnWidgetModel columnWidgetModel;
 final DateFormat dateFormatter = DateFormat('dd MMM yyyy');
 
-// REVISI: Tambahkan parameter optional userRole
+//parameter user role agar bs sesuaikan kolom action
 ColumnWidgetModel getColumnList(
   BuildContext context,
   double effectiveScale, {
@@ -69,7 +69,7 @@ ColumnWidgetModel getColumnList(
     ),
   ];
 
-  // LOGIC: Hanya tambahkan kolom Actions jika BUKAN Client
+  // kalo buka client tambahkan kolom actions
   if (!isClient) {
     columnList.add(
       ColumnHeaderModel(
@@ -77,12 +77,12 @@ ColumnWidgetModel getColumnList(
         label: 'Actions',
         orderNumber: 7,
         columnType: RowFieldWidgetType.customWidget,
-        // REVISI: Kembalikan ke 22 (tadi 30, awalnya 20).
         fixedWidth: isMobile ? 20 : 22,
       ),
     );
   }
 
+//styling column
   return ColumnWidgetModel(
     columnsList: columnList,
     backgroundColor: const Color(0xffF799BB),
@@ -96,6 +96,7 @@ ColumnWidgetModel getColumnList(
   );
 }
 
+//rows
 List<RowWidgetModel> getTaskTableData({
   required BuildContext context,
   required double effectiveScale,
@@ -109,7 +110,7 @@ List<RowWidgetModel> getTaskTableData({
   final isMobile = ResponsiveBreakpoints.of(context).isMobile;
   final bool isClient = userRole.toLowerCase() == 'client';
 
-  // Pass userRole ke getColumnList agar sinkron
+
   final columnWidgetModel = getColumnList(
     context,
     effectiveScale,
@@ -143,10 +144,8 @@ List<RowWidgetModel> getTaskTableData({
               .toUpperCase();
     }
 
-    // Mengambil referensi kolom berdasarkan slug agar aman
     final columns = columnWidgetModel.columnsList;
 
-    // Helper untuk ambil column model by slug
     ColumnHeaderModel getCol(String slug) =>
         columns.firstWhere((c) => c.slug == slug);
 
@@ -185,7 +184,7 @@ List<RowWidgetModel> getTaskTableData({
         ),
       ),
     ];
-
+//kl mobile gak ada priority
     if (!isMobile) {
       fields.add(
         RowFieldWidgetModel(
@@ -211,13 +210,13 @@ List<RowWidgetModel> getTaskTableData({
       ),
     );
 
-    // LOGIC: Hanya tambahkan row field Actions jika BUKAN Client
+   //actions kalo bukan client
     if (!isClient) {
       fields.add(
         RowFieldWidgetModel(
           columnHeaderModel: getCol(
             'more',
-          ), // Pastikan slug sesuai dengan di getColumnList
+          ), 
           value: _buildActionButtons(
             context,
             item,
@@ -237,7 +236,7 @@ List<RowWidgetModel> getTaskTableData({
   }
   return rows;
 }
-
+//warna status
 Color _getStatusColor(String status) {
   String st =
       status.toLowerCase().replaceAll('-', ' ').replaceAll('_', ' ').trim();
@@ -251,6 +250,7 @@ Color _getStatusColor(String status) {
   return Colors.black;
 }
 
+//action buttons
 Widget _buildActionButtons(
   BuildContext context,
   Map<String, dynamic> item,
@@ -262,7 +262,7 @@ Widget _buildActionButtons(
   Function(Map<String, dynamic>)? onDelete,
   Function(Map<String, dynamic>)? onComplete,
 ) {
-  // Double check, meskipun sudah dihandle di kolom
+  //double check role
   bool isClient = userRole.toLowerCase() == 'client';
   if (isClient) return const SizedBox();
 
@@ -275,7 +275,7 @@ Widget _buildActionButtons(
   String status = (item['status'] ?? '').toString().toLowerCase();
   bool isCompleted = status == 'completed' || status == 'done';
 
-  // --- MOBILE: POPUP MENU ---
+ //kl mobile pakenya popup menu
   if (isMobile) {
     return PopupMenuButton<String>(
       padding: EdgeInsets.zero,
@@ -370,7 +370,7 @@ Widget _buildActionButtons(
     );
   }
 
-  // --- DESKTOP: ROW ICON ---
+//kl resktop row icon
   return Row(
     mainAxisSize: MainAxisSize.min,
     mainAxisAlignment: MainAxisAlignment.center,

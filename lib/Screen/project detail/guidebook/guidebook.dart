@@ -79,11 +79,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
   final HtmlEditorController _controller = HtmlEditorController();
   final ScrollController _pageScrollController = ScrollController();
 
-  // --- STREAM SUBSCRIPTIONS ---
-  StreamSubscription? _projectSubscription;
-  StreamSubscription? _vendorSubscription;
-  StreamSubscription? _memberSubscription;
-
   // Data State
   List<GuidePageModel> _pages = [];
   int _currentPageIndex = 0;
@@ -184,7 +179,25 @@ class GuidebookEditState extends State<GuidebookEdit> {
   final String _pdfCss = """
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Arial&display=swap');
-      body { margin: 0; padding: 0; font-family: 'Arial', sans-serif; -webkit-print-color-adjust: exact; }
+      
+      @page {
+        size: A4;
+        margin: 0;
+      }
+      
+      html, body { 
+        margin: 0; 
+        padding: 0; 
+        font-family: 'Arial', sans-serif; 
+        -webkit-print-color-adjust: exact; 
+      }
+      
+      #pdf-root { 
+        margin: 0; 
+        padding: 0; 
+        display: block; 
+        width: 210mm;
+      }
       
       * {
         word-wrap: break-word;
@@ -195,34 +208,44 @@ class GuidebookEditState extends State<GuidebookEdit> {
       .pdf-page {
         position: relative;
         width: 210mm; 
-        min-height: 296mm; 
-        padding: 20mm; 
+        margin: 0;
+        padding: 0;
         box-sizing: border-box; 
-        page-break-after: always; 
-        overflow: hidden;
         background-color: white;
+        display: block;
+        page-break-after: always;
       }
       
       .page-bg {
         position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 0;
         background-size: cover; background-position: center; background-repeat: no-repeat;
+        width: 210mm;
+        height: 297mm;
       }
       
       .page-content { 
         position: relative; 
         z-index: 1; 
-        width: 100%; 
+        width: 100%;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        word-break: break-word;
+        padding: 25mm 30mm;
+        box-sizing: border-box;
+        display: block;
       }
 
-      h1 { text-align: center; color: #E673B2; margin-top: 0; font-size: 32px; }
-      h2 { text-align: center; color: #333; font-size: 24px; }
-      h3 { text-align: center; color: #666; font-size: 18px; }
-      p { text-align: center; margin: 5px 0; font-size: 14px; }
+      h1 { text-align: center; color: #E673B2; margin: 0 0 15px 0; font-size: 32px; }
+      h2 { text-align: center; color: #333; font-size: 24px; margin: 0 0 15px 0; }
+      h3 { text-align: center; color: #666; font-size: 18px; margin: 0 0 10px 0; }
+      p { text-align: center; margin: 10px 0; font-size: 14px; }
       
-      table { width: 100% !important; border-collapse: collapse; margin-top: 20px; background-color: rgba(255,255,255,0.9); margin-bottom: 30px !important;}
+      div { word-wrap: break-word; overflow-wrap: break-word; }
+      
+      table { width: 100% !important; border-collapse: collapse; margin: 15px 0 20px 0; background-color: rgba(255,255,255,0.9); }
       th, td { border: 1px solid #E673B2; padding: 10px; text-align: left; font-size: 14px; vertical-align: top; word-wrap: break-word; }
       th { background-color: #FFF2F7 !important; color: #333; font-weight: bold; text-align: center; }
-      img { max-width: 100%; }
+      img { max-width: 100%; height: auto; }
     </style>
   """;
 
@@ -234,200 +257,14 @@ class GuidebookEditState extends State<GuidebookEdit> {
   void initState() {
     super.initState();
     _initializeData().then((_) {
-      _setupRealtimeListeners();
+     
     });
   }
 
   @override
   void dispose() {
-    _projectSubscription?.cancel();
-    _vendorSubscription?.cancel();
-    _memberSubscription?.cancel();
     _pageScrollController.dispose();
     super.dispose();
-  }
-
-  // --- SETUP REALTIME LISTENERS ---
-  void _setupRealtimeListeners() {
-    _projectSubscription = Supabase.instance.client
-        .from('projects')
-        .stream(primaryKey: ['id'])
-        .eq('id', widget.projectId)
-        .listen((List<Map<String, dynamic>> data) {
-      if (data.isNotEmpty && mounted) {
-        final projectData = data.first;
-        setState(() {
-          _projectName = projectData['project_name'] ?? "Wedding Guidebook";
-          _groomName = projectData['groom_name'] ?? "Groom";
-          _brideName = projectData['bride_name'] ?? "Bride";
-          _groomParents = projectData['groom_parents'] ?? "...";
-          _brideParents = projectData['bride_parents'] ?? "...";
-          _ceremonyVenue = projectData['ceremony_venue'] ?? "...";
-          _receptionVenue = projectData['reception_venue'] ?? "...";
-          _ceremonyTime = projectData['ceremony_time'] ?? "...";
-          _receptionTime = projectData['reception_time'] ?? "...";
-          _phone = projectData['client_phone'] ?? "...";
-          _email = projectData['client_email'] ?? "...";
-
-          if (projectData['event_date'] != null) {
-            try {
-              DateTime dt = DateTime.parse(projectData['event_date']);
-              _formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(dt);
-            } catch (e) {
-              _formattedDate = projectData['event_date'];
-            }
-          }
-
-          int coverIndex = _pages.indexWhere((p) => p.id == '1');
-          if (coverIndex != -1) {
-            _pages[coverIndex].htmlContent = """
-              <div style="height: 900px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
-                <h2 style="font-size: 32px; margin-bottom: 10px;">$_groomName & $_brideName</h2>
-                <hr style="width: 50%; border: 1px solid #E673B2; margin: 20px auto;">
-                <h3 style="font-size: 24px; color: #666;">WEDDING GUIDEBOOK</h3>
-              </div>
-            """;
-            if (_currentPageIndex == coverIndex) _reloadEditorContent(_pages[coverIndex]);
-          }
-
-          int overviewIndex = _pages.indexWhere((p) => p.id == '2');
-          if (overviewIndex != -1) {
-            _pages[overviewIndex].htmlContent = """
-              <div style="text-align: center; padding-top: 20px;">
-                <h2 style="color: #E673B2; font-size: 28px; margin-bottom: 30px;">THE WEDDING OF</h2>
-                <h3 style="font-size: 24px; margin-bottom: 5px;">$_groomName</h3>
-                <p>Putra dari $_groomParents</p>
-                <h2 style="font-size: 36px;">&</h2>
-                <h3 style="font-size: 24px; margin-bottom: 5px;">$_brideName</h3>
-                <p>Putri dari $_brideParents</p>
-                <h3 style="color: #333; margin-bottom: 20px;">$_formattedDate</h3>
-                <hr style="width: 60%; border-top: 1px dashed #ccc; margin: 40px auto;">
-                <p> Pemberkatan </p><br>
-                <p>Pukul : $_ceremonyTime</p><br>
-                <p>Tempat : $_ceremonyVenue</p><br>
-                <p> Resepsi </p><br>
-                <p>Pukul : $_receptionTime</p><br>
-                <p> Tempat :$_receptionVenue </p><br>
-              </div>
-            """;
-            if (_currentPageIndex == overviewIndex) _reloadEditorContent(_pages[overviewIndex]);
-          }
-
-          int dataIndex = _pages.indexWhere((p) => p.id == '3');
-          if (dataIndex != -1) {
-            _pages[dataIndex].htmlContent = """
-              <div>
-                <h2 style="font-size: 28px; margin-bottom: 30px;">DATA LENGKAP</h2>
-                <h3 style="font-size: 24px;">Mempelai Pria</h3>
-                <p>Nama: $_groomName</p>
-                <p>Orang Tua Mempelai Pria: $_groomParents</p><br>
-                <h3>Mempelai Wanita</h3>
-                <p>Nama: $_brideName</p>
-                <p>Orang Tua Mempelai Wanita: $_brideParents</p><br>
-                <h3>Kontak</h3>
-                <p>HP: $_phone</p>
-                <p>Email: $_email</p>
-              </div>
-            """;
-            if (_currentPageIndex == dataIndex) _reloadEditorContent(_pages[dataIndex]);
-          }
-        });
-      }
-    });
-
-    _vendorSubscription = Supabase.instance.client
-        .from('project_vendors')
-        .stream(primaryKey: ['id'])
-        .eq('project_id', widget.projectId)
-        .listen((List<Map<String, dynamic>> data) async {
-      final fullData = await Supabase.instance.client
-          .from('project_vendors')
-          .select('*, vendors(*)')
-          .eq('project_id', widget.projectId);
-
-      final List<Map<String, dynamic>> newData = List<Map<String, dynamic>>.from(fullData);
-
-      if (mounted) {
-        setState(() {
-          _vendorList = newData;
-          int vendorPageIndex = _pages.indexWhere((p) => p.id == '4');
-          if (vendorPageIndex != -1) {
-            _pages[vendorPageIndex].htmlContent = _buildVendorTableHtml(_vendorList);
-            if (_currentPageIndex == vendorPageIndex) _reloadEditorContent(_pages[vendorPageIndex]);
-          }
-        });
-      }
-    });
-
-    _memberSubscription = Supabase.instance.client
-        .from('project_members')
-        .stream(primaryKey: ['id'])
-        .eq('project_id', widget.projectId)
-        .listen((List<Map<String, dynamic>> data) async {
-      final fullData = await Supabase.instance.client
-          .from('project_members')
-          .select('*, team_members(*)')
-          .eq('project_id', widget.projectId);
-
-      final List<Map<String, dynamic>> newData = List<Map<String, dynamic>>.from(fullData);
-
-      if (mounted) {
-        setState(() {
-          _memberList = newData;
-          int memberPageIndex = _pages.indexWhere((p) => p.id == '5');
-          if (memberPageIndex != -1) {
-            _pages[memberPageIndex].htmlContent = _buildMemberTableHtml(_memberList);
-            if (_currentPageIndex == memberPageIndex) _reloadEditorContent(_pages[memberPageIndex]);
-          }
-        });
-      }
-    });
-  }
-
-  // --- HELPER GENERATOR HTML ---
-  String _buildVendorTableHtml(List<Map<String, dynamic>> vendors) {
-    StringBuffer rows = StringBuffer();
-    if (vendors.isEmpty) {
-      rows.write("<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>");
-    } else {
-      for (var v in vendors) {
-        final d = v['vendors'] ?? {};
-        String cat = (d['vendor_category'] ?? d['category'] ?? '-');
-        String nam = (d['vendor_name'] ?? d['name'] ?? '-');
-        String con = (d['phone'] ?? d['contact'] ?? '-');
-        rows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
-      }
-    }
-    return """
-      <h2 style="text-align: center; color: #E673B2;">DAFTAR VENDOR</h2><br>
-      <table border="1" style="width: 100%; border-collapse: collapse;">
-        <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">KATEGORI</th><th width="40%">NAMA</th><th width="30%">KONTAK</th></tr></thead>
-        <tbody>$rows</tbody>
-      </table>
-      <p><br></p>
-    """;
-  }
-
-  String _buildMemberTableHtml(List<Map<String, dynamic>> members) {
-    StringBuffer rows = StringBuffer();
-    if (members.isEmpty) {
-      rows.write("<tr><td colspan='2' style='text-align:center;'>No Data Found</td></tr>");
-    } else {
-      for (var m in members) {
-        final d = m['team_members'] ?? m;
-        String rol = (d['member_role'] ?? d['role'] ?? '-');
-        String nam = (d['member_name'] ?? d['name'] ?? '-');
-        rows.write("<tr><td>$rol</td><td>$nam</td></tr>");
-      }
-    }
-    return """
-      <h2 style="text-align: center; color: #E673B2;">DAFTAR PETUGAS</h2><br>
-      <table border="1" style="width: 100%; border-collapse: collapse;">
-        <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">TUGAS</th><th width="60%">NAMA</th></tr></thead>
-        <tbody>$rows</tbody>
-      </table>
-      <p><br></p>
-    """;
   }
 
   Future<void> _initializeData() async {
@@ -507,10 +344,39 @@ class GuidebookEditState extends State<GuidebookEdit> {
   }
 
   void _generateDefaultPages() {
+    StringBuffer vendorRows = StringBuffer();
+    if (_vendorList.isEmpty) {
+      vendorRows.write(
+        "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>",
+      );
+    } else {
+      for (var v in _vendorList) {
+        final d = v['vendors'] ?? {};
+        String cat = (d['vendor_category'] ?? d['category'] ?? '-');
+        String nam = (d['vendor_name'] ?? d['name'] ?? '-');
+        String con = (d['phone'] ?? d['contact'] ?? '-');
+        vendorRows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
+      }
+    }
+
+    StringBuffer teamRows = StringBuffer();
+    if (_memberList.isEmpty) {
+      teamRows.write(
+        "<tr><td colspan='2' style='text-align:center;'>Belum ada data petugas</td></tr>",
+      );
+    } else {
+      for (var m in _memberList) {
+        final d = m['team_members'] ?? m;
+        String rol = (d['member_role'] ?? d['role'] ?? '-');
+        String nam = (d['member_name'] ?? d['name'] ?? '-');
+        teamRows.write("<tr><td>$rol</td><td>$nam</td></tr>");
+      }
+    }
+
     _pages = [
       GuidePageModel(
         id: '1',
-        title: "1. Cover",
+        title: "1. Sampul",
         htmlContent: """
           <div style="height: 900px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
             <h2 style="font-size: 32px; margin-bottom: 10px;">$_groomName & $_brideName</h2>
@@ -562,21 +428,31 @@ class GuidebookEditState extends State<GuidebookEdit> {
       GuidePageModel(
         id: '4',
         title: "4. Vendor",
-        htmlContent: _buildVendorTableHtml(_vendorList),
+        htmlContent: """
+          <h2 style="text-align: center; color: #E673B2;">DAFTAR VENDOR</h2><br>
+          <table border="1" style="width: 100%; border-collapse: collapse;">
+            <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">KATEGORI</th><th width="40%">NAMA</th><th width="30%">KONTAK</th></tr></thead>
+            <tbody>$vendorRows</tbody>
+          </table>
+          <p><br></p>
+        """,
       ),
       GuidePageModel(
         id: '5',
-        title: "5. Team Members",
-        htmlContent: _buildMemberTableHtml(_memberList),
+        title: "5. Petugas",
+        htmlContent: """
+          <h2 style="text-align: center; color: #E673B2;">DAFTAR PETUGAS</h2><br>
+          <table border="1" style="width: 100%; border-collapse: collapse;">
+            <thead><tr><th style="background-color: #FFF2F7; padding: 10px;">TUGAS</th><th width="60%">NAMA</th></tr></thead>
+            <tbody>$teamRows</tbody>
+          </table>
+          <p><br></p>
+        """,
       ),
     ];
   }
 
   void _startEditingTitle(GuidePageModel page) {
-    if (['1', '2', '3', '4', '5'].contains(page.id)) {
-      return; 
-    }
-
     setState(() {
       _editingPageId = page.id;
       _titleController.text = page.title;
@@ -599,6 +475,72 @@ class GuidebookEditState extends State<GuidebookEdit> {
     }
   }
 
+  // Split content into page-sized chunks
+  List<String> _splitContentIntoPages(String htmlContent) {
+    // Remove editor CSS
+    String cleanContent = htmlContent
+        .replaceAll(_antiFreezeCss, "")
+        .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
+
+    // Split by block-level elements
+    List<String> chunks = [];
+    final blockPattern = RegExp(r'<(h[1-3]|p|div|table|ul|ol|blockquote)[^>]*>.*?</\1>|<br\s*/?>', dotAll: true);
+    final matches = blockPattern.allMatches(cleanContent);
+    
+    int currentLength = 0;
+    StringBuffer currentChunk = StringBuffer();
+    const int maxCharPerPage = 5500; // Balanced estimate for A4 page
+ 
+    const int imgWeight = 2000;
+    const int tableWeight = 3000;
+
+    for (var match in matches) {
+      String element = match.group(0) ?? '';
+      String lower = element.toLowerCase();
+      int elementLength = element.length;
+
+      if (lower.contains("<img")) {
+        elementLength += imgWeight;
+      }
+
+      if (lower.contains("<table")) {
+        elementLength += tableWeight;
+      }
+      
+      // If element is too long or current chunk exceeds max, start new page
+      // Cek apakah perlu halaman baru
+      if (currentLength + elementLength > maxCharPerPage && currentChunk.length > 0) {
+        chunks.add(currentChunk.toString());
+        currentChunk = StringBuffer();
+        currentLength = 0;
+      }
+
+      currentChunk.write(element);
+      currentLength += elementLength;
+    }
+    
+    // Add remaining content
+    if (currentChunk.length > 0) {
+      String chunk = currentChunk.toString().trim();
+      if (chunk.isNotEmpty) {
+        chunks.add(chunk);
+      }
+    }
+    
+    // Filter out empty chunks and trim each chunk
+    chunks = chunks.where((chunk) => chunk.trim().isNotEmpty).map((chunk) => chunk.trim()).toList();
+    
+    // If no chunks were created, return original content as single chunk
+    if (chunks.isEmpty) {
+      String trimmedContent = cleanContent.trim();
+      if (trimmedContent.isNotEmpty) {
+        chunks.add(trimmedContent);
+      }
+    }
+    
+    return chunks;
+  }
+
   Future<void> _downloadPdfJs() async {
     setState(() => _isSaving = true);
     try {
@@ -613,23 +555,30 @@ class GuidebookEditState extends State<GuidebookEdit> {
       fullHtml.write("<html><head>$_pdfCss</head><body>");
       fullHtml.write("<div id='pdf-root'>");
 
-      for (var page in _pages) {
-        String cleanContent = page.htmlContent
-            .replaceAll(_antiFreezeCss, "")
-            .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
-
-        // Hapus juga CSS read-only saat download
-        cleanContent = cleanContent.replaceAll(RegExp(r'<style class="read-only-css">.*?</style>', dotAll: true), '');
-
-        fullHtml.write('<div class="pdf-page">');
-        if (page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
-          fullHtml.write(
-            '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>',
-          );
+      // Generate PDF pages with split content
+      for (int pageIdx = 0; pageIdx < _pages.length; pageIdx++) {
+        var page = _pages[pageIdx];
+        
+        // Split content into page-sized chunks
+        List<String> contentChunks = _splitContentIntoPages(page.htmlContent);
+        
+        // Generate separate pdf-page div for each chunk
+        for (int chunkIdx = 0; chunkIdx < contentChunks.length; chunkIdx++) {
+          fullHtml.write('<div class="pdf-page">');
+          
+          // Add background only to first chunk of each page
+          if (chunkIdx == 0 && page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
+            fullHtml.write(
+              '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>',
+            );
+          }
+          
+          // Wrap content with page-content div (includes padding)
+          fullHtml.write('<div class="page-content">${contentChunks[chunkIdx]}</div>');
+          fullHtml.write('</div>');
         }
-        fullHtml.write('<div class="page-content">$cleanContent</div>');
-        fullHtml.write('</div>');
       }
+      
       fullHtml.write("</div></body></html>");
 
       final element = html.DivElement()
@@ -662,22 +611,12 @@ class GuidebookEditState extends State<GuidebookEdit> {
 
   Future<void> _saveProjectToDb({bool silent = false}) async {
     try {
-      bool isDefaultPage = ['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id);
-
-      // Hanya ambil teks editor jika bukan halaman default
-      if (!isDefaultPage) {
-        String currentText = await _controller.getText();
-        String cleanContent = currentText
-            .replaceAll(_antiFreezeCss, "")
-            .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '')
-            .replaceAll(RegExp(r'<style class="read-only-css">.*?</style>', dotAll: true), '')
-            .trim();
-        _pages[_currentPageIndex].htmlContent = cleanContent;
-      }
-      // Jika halaman default, kita TIDAK mengupdate _pages.htmlContent dari _controller.getText().
-      // Data htmlContent halaman default akan tetap menggunakan template yang sudah di-update oleh listener.
-      // TETAPI, backgroundUrl & opacity sudah terupdate di state _pages lewat fungsi _pickPageBackground,
-      // jadi saat disimpan ke DB, background baru akan ikut tersimpan.
+      String currentText = await _controller.getText();
+      String cleanContent = currentText
+          .replaceAll(_antiFreezeCss, "")
+          .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '')
+          .trim();
+      _pages[_currentPageIndex].htmlContent = cleanContent;
 
       final List<Map<String, dynamic>> dataToSave = _pages.map((page) => page.toJson()).toList();
 
@@ -696,12 +635,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
   Future<void> _changePage(int newIndex) async {
     if (newIndex == _currentPageIndex) return;
     
-    bool isPrevPageDefault = ['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id);
-    
-    if (!isPrevPageDefault) {
-      String txt = await _controller.getText();
-      _pages[_currentPageIndex].htmlContent = txt;
-    }
+    String txt = await _controller.getText();
+    _pages[_currentPageIndex].htmlContent = txt;
 
     setState(() {
       _currentPageIndex = newIndex;
@@ -718,12 +653,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
   }
 
   void _addNewPage() async {
-    bool isCurrentPageDefault = ['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id);
-    
-    if (!isCurrentPageDefault) {
-      String currentText = await _controller.getText();
-      _pages[_currentPageIndex].htmlContent = currentText;
-    }
+    String currentText = await _controller.getText();
+    _pages[_currentPageIndex].htmlContent = currentText;
 
     setState(() {
       var newPage = GuidePageModel(
@@ -749,24 +680,11 @@ class GuidebookEditState extends State<GuidebookEdit> {
       bgCss = """<style id="page-bg">body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; background-image: url('$encodedBg'); background-size: cover; background-position: center; opacity: ${page.backgroundOpacity}; }</style>""";
     }
 
-   
-    String readOnlyCss = "";
-    if (['1', '2', '3', '4', '5'].contains(page.id)) {
-      readOnlyCss = """
-        <style class="read-only-css">
-          .note-editable { 
-            pointer-events: none !important; 
-          }
-        </style>
-      """;
-    }
-
     String clean = page.htmlContent
-      .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '')
-      .replaceAll(RegExp(r'<style class="read-only-css">.*?</style>', dotAll: true), '');
+      .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '');
 
     Future.delayed(const Duration(milliseconds: 50), () {
-      _controller.setText(_antiFreezeCss + bgCss + readOnlyCss + clean);
+      _controller.setText(_antiFreezeCss + bgCss + clean);
     });
   }
 
@@ -1132,16 +1050,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                 child: Row(
                                   children: [
                                     Text("Editing: ${_pages[_currentPageIndex].title}", style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xffE673B2))),
-                                    if (isDefaultPage) 
-                                      const Padding(
-                                        padding: EdgeInsets.only(left: 8.0),
-                                        child: Chip(
-                                          label: Text("Read Only", style: TextStyle(fontSize: 10, color: Colors.white)),
-                                          backgroundColor: Colors.grey,
-                                          padding: EdgeInsets.zero,
-                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                      ),
                                     const Spacer(),
                                     IconButton(icon: const Icon(Icons.remove, size: 16), onPressed: _zoomOut),
                                     Text("${(_zoomLevel * 100).toInt()}%", style: const TextStyle(fontSize: 12)),
@@ -1257,30 +1165,25 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                   ],
                                 ),
 
-                                // --- BAGIAN TOOLS EDITING (DISABLED JIKA DEFAULT PAGE) ---
-                                Opacity(
-                                  opacity: isDefaultPage ? 0.5 : 1.0,
-                                  child: IgnorePointer(
-                                    ignoring: isDefaultPage,
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        _buildHeader("Font Style", scaleFactor),
-                                        Container(
-                                          width: double.infinity,
-                                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                                          margin: const EdgeInsets.only(bottom: 10),
-                                          decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(4)),
-                                          child: DropdownButtonHideUnderline(
-                                            child: DropdownButton<String>(
-                                              value: _currentFont,
-                                              isDense: true,
-                                              isExpanded: true,
-                                              items: ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Verdana', 'Sans-Serif']
-                                                  .map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
-                                              onChanged: _changeFont,
-                                            ),
-                                          ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildHeader("Font Style", scaleFactor),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      margin: const EdgeInsets.only(bottom: 10),
+                                      decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(4)),
+                                      child: DropdownButtonHideUnderline(
+                                        child: DropdownButton<String>(
+                                          value: _currentFont,
+                                          isDense: true,
+                                          isExpanded: true,
+                                          items: ['Arial', 'Courier New', 'Georgia', 'Times New Roman', 'Verdana', 'Sans-Serif']
+                                              .map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
+                                          onChanged: _changeFont,
+                                        ),
+                                      ),
                                         ),
                                         Container(
                                           width: double.infinity,
@@ -1339,8 +1242,6 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                         const Divider(height: 30),
                                       ],
                                     ),
-                                  ),
-                                ),
 
                                 // --- TOMBOL SAVE / DOWNLOAD / BACK (SELALU ENABLED) ---
                                 SizedBox(

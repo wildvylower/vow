@@ -40,7 +40,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
     _searchController.dispose();
     super.dispose();
   }
-
+//function utk fetch user role
   Future<void> _fetchUserRole() async {
     final user = _supabase.auth.currentUser;
     if (user != null) {
@@ -58,12 +58,13 @@ class _VendorsScreenState extends State<VendorsScreen> {
     }
   }
 
+//funtion utk fetch vendors
   Future<void> _fetchVendors() async {
     try {
       setState(() => _isLoading = true);
       final user = _supabase.auth.currentUser;
       if (user == null) return;
-
+      //caritau dl managernya
       final profile =
           await _supabase
               .from('profiles')
@@ -79,7 +80,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
         setState(() => _isLoading = false);
         return;
       }
-
+      //ambil data vendors berdasarkan manager_id
       final data = await _supabase
           .from('vendors')
           .select()
@@ -99,6 +100,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
     }
   }
 
+//utk search
   void _applyFilter() {
     setState(() {
       _filteredVendors =
@@ -117,6 +119,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
     });
   }
 
+//delete vendor
   Future<void> _deleteVendor(String id, String name) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -173,7 +176,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                       ),
                       const SizedBox(width: 10),
                       ElevatedButton(
-                        onPressed: () => Navigator.pop(context, true),
+                        onPressed: () => Navigator.pop(context, true), //kirim nilai true ke confirm
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xffDE6060),
                           elevation: 0,
@@ -196,7 +199,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
             ),
           ),
     );
-
+//kl confirm true, delete
     if (confirm == true) {
       try {
         await _supabase.from('vendors').delete().eq('id', id);
@@ -214,6 +217,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
     }
   }
 
+//open vendor form dialog
   Future<void> _openVendorDialog({Map<String, dynamic>? vendor}) async {
     final result = await showDialog<bool>(
       context: context,
@@ -221,13 +225,13 @@ class _VendorsScreenState extends State<VendorsScreen> {
     );
     if (result == true) _fetchVendors();
   }
-
+//launch email vendor
   Future<void> _launchEmail(String? email) async {
     if (email == null || email.isEmpty) return;
     final Uri uri = Uri(scheme: 'mailto', path: email);
     if (await canLaunchUrl(uri)) await launchUrl(uri);
   }
-
+//launch wa vendor
   Future<void> _launchWA(String? phone) async {
     if (phone == null || phone.isEmpty) return;
     String number = phone.replaceAll(RegExp(r'\D'), '');
@@ -316,7 +320,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                             ),
                           ),
                         ),
-                        if (canManage) ...[
+                        if (canManage) ...[ //kl manager bs add vendor
                           const SizedBox(width: 16),
                           CustomButton(
                             label: 'Add Vendor',
@@ -356,7 +360,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
       ),
     );
   }
-
+//grid vendor
   Widget _buildVendorGrid(double scale, bool isMobile, bool canManage) {
     if (_filteredVendors.isEmpty) {
       return const Center(child: Text("No vendors found."));
@@ -370,13 +374,13 @@ class _VendorsScreenState extends State<VendorsScreen> {
         crossAxisSpacing: 15 * scale,
         mainAxisSpacing: 15 * scale,
       ),
-      itemCount: _filteredVendors.length,
+      itemCount: _filteredVendors.length,//jmlh item sebanyak yg muncul di filter
       itemBuilder: (context, index) {
         return _buildVendorCard(_filteredVendors[index], scale, canManage);
       },
     );
   }
-
+//template card vendor
   Widget _buildVendorCard(
     Map<String, dynamic> vendor,
     double scale,
@@ -450,7 +454,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xffE673B2).withOpacity(0.1),
+                      color: const Color.fromARGB(255, 247, 188, 220),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -547,7 +551,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
       ),
     );
   }
-
+//template info vendor
   Widget _buildInfo(IconData icon, String? value, double scale) {
     return Row(
       children: [
@@ -569,7 +573,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
   }
 }
 
-// --- FORM DIALOG ---
+// form dialog
 class VendorFormDialog extends StatefulWidget {
   final Map<String, dynamic>? vendor;
   const VendorFormDialog({super.key, this.vendor});
@@ -590,7 +594,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
 
   List<String> _categoryOptions = [];
   String? _selectedCategory;
-  bool _loadingCategories = true;
+  
   bool isSubmitting = false;
   bool get isEditing => widget.vendor != null;
   bool get _isFormValid =>
@@ -600,7 +604,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
       phoneController.value.nsn.isNotEmpty;
 
   @override
-  void initState() {
+  void initState() { 
     super.initState();
     _fetchCategories();
     nameController = TextEditingController(text: widget.vendor?['name']);
@@ -638,7 +642,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
     notesController.dispose();
     super.dispose();
   }
-
+//fetch kategori vendor
   Future<void> _fetchCategories() async {
     try {
       final List<String> presetCategories = [
@@ -659,35 +663,35 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         'EFFECT',
         'PHOTOBOOTH',
       ];
-      final response = await _supabase.from('vendors').select('category');
+      final response = await _supabase.from('vendors').select('category'); //ambil data kategori dr supabase
       if (mounted) {
-        final Set<String> uniqueCats = {};
-        uniqueCats.addAll(presetCategories);
+        final Set<String> uniqueCats = {}; //set supaya tdk ada kategori dobel
+        uniqueCats.addAll(presetCategories); //masukkan preset
         for (var item in response) {
           if (item['category'] != null)
-            uniqueCats.add(item['category'] as String);
+            uniqueCats.add(item['category'] as String);  //masukkan vendor yg ada di db
         }
         setState(() {
-          _categoryOptions = uniqueCats.toList()..sort();
-          _loadingCategories = false;
+          _categoryOptions = uniqueCats.toList()..sort(); //ganti dr set ke list dan sort
+          
         });
       }
     } catch (e) {
       setState(() {
-        _categoryOptions = ['VENUE', 'CATERING', 'OTHER'];
-        _loadingCategories = false;
+        _categoryOptions = ['VENUE', 'CATERING', 'OTHER']; //fallback kl error pake kategori standar sj
+        
       });
     }
   }
-
+//function utk save vendor
   Future<void> _saveVendor() async {
     if (!_isFormValid) return;
 
     setState(() => isSubmitting = true);
     try {
-      final user = _supabase.auth.currentUser;
+      final user = _supabase.auth.currentUser; //ambil user skrg
       String managerId = '';
-      if (user != null) {
+      if (user != null) { //utk ambil manager id, supaya vendor terhubung dgn managernya
         final data =
             await _supabase
                 .from('profiles')
@@ -709,7 +713,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
         'created_by': managerId,
         'owner_id': managerId,
       };
-
+//kl user edit vendor nnt update, kl tidak insert data baru
       if (isEditing) {
         await _supabase
             .from('vendors')
@@ -736,7 +740,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
       if (mounted) setState(() => isSubmitting = false);
     }
   }
-
+//ui form dialog
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
@@ -831,7 +835,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                   SizedBox(width: 10),
                   Expanded(
                     child: Theme(
-                      data: Theme.of(context).copyWith(
+                      data: Theme.of(context).copyWith( //utk menyesuaikan tema phone input 
                         dialogTheme: const DialogTheme(
                           backgroundColor: Colors.white,
                           surfaceTintColor: Colors.transparent,
@@ -926,8 +930,8 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                       backgroundColor: const Color(0xffE673B2),
                       disabledBackgroundColor: const Color(
                         0xffE673B2,
-                      ).withOpacity(0.5),
-                      disabledForegroundColor: Colors.white.withOpacity(0.7),
+                      ).withValues(alpha :0.5),
+                      disabledForegroundColor: Colors.white.withValues(alpha :0.7),
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 24,
@@ -942,7 +946,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
                             ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(
+                              child: CircularProgressIndicator( //loading
                                 color: Colors.white,
                                 strokeWidth: 2,
                               ),
@@ -964,7 +968,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
       ),
     );
   }
-
+//template label text
   Widget _labelText(String text, double scale) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5),
@@ -978,6 +982,7 @@ class _VendorFormDialogState extends State<VendorFormDialog> {
     );
   }
 
+//template input text
   Widget _inputText(TextEditingController c, String h, double s) {
     return TextFormField(
       controller: c,

@@ -43,7 +43,10 @@ class _OverviewState extends State<Overview> {
         _initProjectStream();
       });
     }
+    _initProjectStream();
   }
+
+ 
 
   Future<void> _fetchUserRole() async {
     final user = supabase.auth.currentUser;
@@ -136,6 +139,7 @@ class _OverviewState extends State<Overview> {
     }
 
     // --- STREAM UTAMA: PROJECT DATA (Event, Client, Payment) ---
+    // Menggunakan _projectStream yang dapat di-refresh manual setelah update
     // Menggunakan _projectStream yang dapat di-refresh manual setelah update
     return StreamBuilder(
       stream: _projectStream,
@@ -1147,6 +1151,13 @@ class _editEventState extends State<editEvent> {
           })
           .eq('id', widget.projectData['id']);
 
+      // Small delay to ensure database write completes
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      if (mounted) {
+        widget.onSaveSuccess?.call();
+        Navigator.pop(context, true);
+      }
       // Small delay to ensure database write completes
       await Future.delayed(const Duration(milliseconds: 300));
 

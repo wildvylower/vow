@@ -28,21 +28,21 @@ enum statusOptions { toDo, inProgress, completed, overdue }
 class _TaskTabState extends State<TaskTab> {
   filterOptions selectedSort = filterOptions.all;
   String searchQuery = "";
-  String currentUserRole = 'TIM_INTERNAL_WO'; // Default role
+  String currentUserRole = 'TIM_INTERNAL_WO'; // default role
 
   final supabase = Supabase.instance.client;
 
-  // 1. Variabel Stream untuk menyimpan state koneksi data
+  // variabel stream untuk menyimpan state koneksi data
   Stream<List<Map<String, dynamic>>>? _taskStream;
 
   @override
   void initState() {
     super.initState();
     _fetchUserRole();
-    _initStream(); // Load stream pertama kali
+    _initStream(); // load stream pertama kali
   }
 
-  // 2. Fungsi Init Stream (Refresh Logic)
+  // untuk refresh stream setiap ada perubahan data
   void _initStream() {
     setState(() {
       _taskStream = supabase
@@ -53,6 +53,7 @@ class _TaskTabState extends State<TaskTab> {
     });
   }
 
+//fetch user role dari tabel profiles
   Future<void> _fetchUserRole() async {
     final user = supabase.auth.currentUser;
     if (user != null) {
@@ -64,14 +65,14 @@ class _TaskTabState extends State<TaskTab> {
               .maybeSingle();
       if (mounted && data != null) {
         setState(() {
-          currentUserRole = data['role'] ?? 'TIM_INTERNAL_WO';
+          currentUserRole = data['role'] ?? 'CLIENT'; 
         });
       }
     }
   }
 
-  // --- CRUD ACTIONS (Updated with _initStream() for Auto Refresh) ---
-
+  
+//function utk save task
   Future<void> _saveTask({
     String? id,
     required String title,
@@ -87,8 +88,9 @@ class _TaskTabState extends State<TaskTab> {
         'description': description,
         'due_date': dueDate?.toIso8601String(),
         'status': _mapStatusToDb(status),
+        'priority': _mapPriorityToDb(priority),
       };
-
+      //kalo data blm ada insert, kalo ada update
       if (id == null) {
         await supabase.from('tasks').insert(data);
         if (mounted) {
@@ -104,7 +106,7 @@ class _TaskTabState extends State<TaskTab> {
           ).showSnackBar(const SnackBar(content: Text("Task updated!")));
         }
       }
-      // REFRESH SETELAH SAVE
+      // refresh setelah save
       _initStream();
     } catch (e) {
       if (mounted) {
@@ -115,6 +117,7 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
+//function utk delete task
   Future<void> _deleteTask(String id) async {
     try {
       await supabase.from('tasks').delete().eq('id', id);
@@ -123,7 +126,7 @@ class _TaskTabState extends State<TaskTab> {
           context,
         ).showSnackBar(const SnackBar(content: Text("Task deleted!")));
       }
-      // REFRESH SETELAH DELETE
+      // refresh setelah delete
       _initStream();
     } catch (e) {
       if (mounted) {
@@ -133,7 +136,7 @@ class _TaskTabState extends State<TaskTab> {
       }
     }
   }
-
+//function utk duplicate task
   Future<void> _duplicateTask(Map<String, dynamic> item) async {
     try {
       await supabase.from('tasks').insert({
@@ -148,7 +151,7 @@ class _TaskTabState extends State<TaskTab> {
           context,
         ).showSnackBar(const SnackBar(content: Text("Task duplicated!")));
       }
-      // REFRESH SETELAH DUPLICATE
+      //refresh setelah duplicate
       _initStream();
     } catch (e) {
       if (mounted) {
@@ -158,7 +161,7 @@ class _TaskTabState extends State<TaskTab> {
       }
     }
   }
-
+//function utk start task
   Future<void> _startTask(String id, String picName) async {
     try {
       await supabase
@@ -178,7 +181,7 @@ class _TaskTabState extends State<TaskTab> {
           ),
         );
       }
-      // REFRESH SETELAH START
+      // refresh
       _initStream();
     } catch (e) {
       if (mounted) {
@@ -188,7 +191,7 @@ class _TaskTabState extends State<TaskTab> {
       }
     }
   }
-
+//function utk complete task
   Future<void> _markAsCompleted(String id) async {
     try {
       await supabase
@@ -207,7 +210,7 @@ class _TaskTabState extends State<TaskTab> {
           ),
         );
       }
-      // REFRESH SETELAH COMPLETE
+      // refresh
       _initStream();
     } catch (e) {
       if (mounted) {
@@ -217,7 +220,7 @@ class _TaskTabState extends State<TaskTab> {
       }
     }
   }
-
+//mapping status antara ui dan db
   String _mapStatusToDb(String uiStatus) {
     switch (uiStatus.toUpperCase()) {
       case 'TO DO':
@@ -232,7 +235,7 @@ class _TaskTabState extends State<TaskTab> {
         return 'todo';
     }
   }
-
+//mapping status antara db dan ui
   String _mapStatusToUi(String? dbStatus) {
     final st = (dbStatus ?? 'todo').toLowerCase();
     switch (st) {
@@ -249,6 +252,37 @@ class _TaskTabState extends State<TaskTab> {
     }
   }
 
+  //mapping priority antara ui dan db
+  String _mapPriorityToDb(String priorityUi) {
+    switch (priorityUi.toUpperCase()) {
+      case 'HIGH':
+        return 'high';
+      case 'MEDIUM':
+        return 'medium';
+      case 'LOW':
+        return 'low';
+      default:
+        return 'high';
+    }
+    
+  }
+
+  //mapping priority antara db dan ui
+  String _mapPriorityToUi(String priorityDb) {
+    final pr= (priorityDb ?? 'high').toLowerCase();
+    switch (pr) {
+      case 'high':
+        return 'HIGH';
+      case 'medium':
+        return 'MEDIUM';
+      case 'low':
+        return 'LOW';
+      default:
+        return 'HIGH';
+    }
+  }
+
+//build ui
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
@@ -264,7 +298,7 @@ class _TaskTabState extends State<TaskTab> {
 
           return Column(
             children: [
-              // HEADER
+              // header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -287,7 +321,7 @@ class _TaskTabState extends State<TaskTab> {
                       ),
                     ),
                   },
-                  // Tombol New Task hanya untuk Manager
+                  // button new task hanya utk manager
                   if (isManager) ...[
                     const SizedBox(width: 10),
                     addButton(scaleFactor, isMobile),
@@ -296,10 +330,10 @@ class _TaskTabState extends State<TaskTab> {
               ),
               const SizedBox(height: 20),
 
-              // TABLE CONTENT
+              //table content
               Expanded(
                 child: StreamBuilder(
-                  stream: _taskStream, // Menggunakan variabel stream
+                  stream: _taskStream, 
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -313,13 +347,15 @@ class _TaskTabState extends State<TaskTab> {
 
                           String currentStatusDb = t['status'] ?? 'todo';
                           String statusUi = _mapStatusToUi(currentStatusDb);
+                          String priorityUi =
+                              _mapPriorityToUi(t['priority'] ?? 'high');
 
                           if (dateRaw != null) {
                             dateUi = DateFormat(
                               'dd MMM yyyy',
                             ).format(DateTime.parse(dateRaw));
 
-                            // Check Overdue (Logic visual saja)
+                            // check overdue
                             if (currentStatusDb == 'todo') {
                               final due = DateTime.parse(dateRaw);
                               if (due.isBefore(
@@ -339,7 +375,7 @@ class _TaskTabState extends State<TaskTab> {
                             'completed_by': t['completed_by'] ?? '-',
                             'deadline': dateUi,
                             'deadline_raw': dateRaw,
-                            'priority': 'High',
+                            'priority': priorityUi,
                             'status': statusUi,
                           };
                         }).toList();
@@ -353,7 +389,7 @@ class _TaskTabState extends State<TaskTab> {
                           final matchSearch =
                               title.contains(query) || desc.contains(query);
 
-                          bool matchFilter = true;
+                          bool matchFilter = true; //kl all tampilkan semua
                           final st = item['status'];
                           if (selectedSort == filterOptions.todo) {
                             matchFilter = st == 'TO DO';
@@ -437,7 +473,7 @@ class _TaskTabState extends State<TaskTab> {
       isMobile: isMobile,
     );
   }
-
+//table task
   Widget taskTable(
     double scale,
     bool isMobile,
@@ -445,17 +481,14 @@ class _TaskTabState extends State<TaskTab> {
   ) {
     final effectiveScale = isMobile ? 1.0 : scale;
 
-    // 3. PENTING: Pass currentUserRole ke getColumnList
-    // Ini memastikan logic di projectTaskTable.dart berjalan:
-    // jika userRole == 'client', kolom 'Actions' TIDAK ditambahkan.
+    // pass current user role agar kolom action sesuai role
     final columnModel = getColumnList(
       context,
       effectiveScale,
       userRole: currentUserRole,
     );
 
-    // 3. PENTING: Pass currentUserRole ke getTaskTableData
-    // Ini memastikan baris data juga tidak merender tombol action untuk client.
+    // pass current user role jg ke table datanya supaya tdk ada action data kl client
     final rowData = getTaskTableData(
       context: context,
       effectiveScale: effectiveScale,
@@ -511,7 +544,7 @@ class _TaskTabState extends State<TaskTab> {
         }
       },
     );
-
+  //table styling
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -520,8 +553,9 @@ class _TaskTabState extends State<TaskTab> {
         color: Colors.white,
       ),
       clipBehavior: Clip.hardEdge,
+      //taruh column dan row dari data model.
       child: FlutterDataTable(
-        columnModel: columnModel,
+        columnModel: columnModel, 
         headerHeight: 50,
         tableDecoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
         rowsData: rowData,
@@ -531,7 +565,7 @@ class _TaskTabState extends State<TaskTab> {
   }
 }
 
-// --- DIALOGS (TIDAK ADA PERUBAHAN) ---
+// start task dialog
 class StartTaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -640,7 +674,7 @@ class _StartTaskDialogState extends State<StartTaskDialog> {
                   ElevatedButton(
                     onPressed: () {
                       if (_formKey.currentState!.validate()) {
-                        widget.onConfirm(_nameController.text);
+                        widget.onConfirm(_nameController.text); 
                         Navigator.pop(context);
                       }
                     },
@@ -674,6 +708,7 @@ class _StartTaskDialogState extends State<StartTaskDialog> {
   }
 }
 
+//task dialog
 class TaskDialog extends StatefulWidget {
   final double scale;
   final bool isMobile;
@@ -727,6 +762,12 @@ class _TaskDialogState extends State<TaskDialog> {
       } else if (st.toUpperCase() == 'OVERDUE') {
         selectedStatus = statusOptions.overdue;
       }
+      String pr = widget.initialData!['priority'] ?? 'high';
+      if (pr.toUpperCase() == 'MEDIUM') {
+        selectedPriority = priorityOptions.medium;
+      } else if (pr.toUpperCase() == 'LOW') {
+        selectedPriority = priorityOptions.low;
+      } 
     }
   }
 
@@ -745,13 +786,18 @@ class _TaskDialogState extends State<TaskDialog> {
     if (selectedStatus == statusOptions.completed) statusStr = 'COMPLETED';
     if (selectedStatus == statusOptions.overdue) statusStr = 'OVERDUE';
 
+    String priorityStr = 'HIGH';
+    if (selectedPriority == priorityOptions.high) priorityStr = 'HIGH';
+    if (selectedPriority == priorityOptions.medium) priorityStr = 'MEDIUM';
+    if (selectedPriority == priorityOptions.low) priorityStr = 'LOW';
+
     widget.onSave(
       id: widget.initialData?['id'],
       title: taskName.text,
       description: taskDescription.text,
       dueDate: selectedDate,
       status: statusStr,
-      priority: 'High',
+      priority: priorityStr,
     );
     Navigator.pop(context);
   }
@@ -1030,7 +1076,7 @@ class _TaskDialogState extends State<TaskDialog> {
     child: child,
   );
 }
-
+//complete task dialog
 class CompleteTaskDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;
@@ -1132,6 +1178,7 @@ class CompleteTaskDialog extends StatelessWidget {
   }
 }
 
+//delete task dialog
 class DeleteTaskDialog extends StatelessWidget {
   final double scale;
   final bool isMobile;

@@ -13,6 +13,7 @@ class Login extends StatefulWidget {
   State<Login> createState() => LoginState();
 }
 
+// class login ui
 class LoginState extends State<Login> {
   late TextEditingController emailController;
   late TextEditingController passwordController;
@@ -48,16 +49,16 @@ class LoginState extends State<Login> {
     try {
       final supabase = Supabase.instance.client;
 
-      // 2. Login ke Supabase Auth
+      // Supabase mengecek email dan password dari supaabase auth
       final AuthResponse res = await supabase.auth.signInWithPassword(
-        email: emailController.text.trim(),
+        email: emailController.text.trim(), //trim utk buang spasi
         password: passwordController.text.trim(),
       );
-
-      final User? user = res.user;
+      // ambil data user kalo ada.
+      final User? user = res.user; 
 
       if (user != null) {
-        // 3. Ambil Data Role dari Tabel 'profiles'
+        // ambil data role dari tabel profiles
         final data =
             await supabase
                 .from('profiles')
@@ -68,7 +69,7 @@ class LoginState extends State<Login> {
         final String userRole = data?['role'] ?? 'client';
 
         if (mounted) {
-          // 4. Arahkan Berdasarkan Role
+          // arahkan ke sidebar sesuai role dengan passing userRole
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -77,51 +78,55 @@ class LoginState extends State<Login> {
           );
         }
       }
+      // kalo gagal login
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Login Gagal: ${e.message}')));
+        ).showSnackBar(SnackBar(content: Text('Login Gagal: ${e.message}'))); //tampilkan pesan error
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $e')));
+        ).showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $e'))); //kalo bukan error krn auth pesan errornya itu
       }
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false); //loading selesai
     }
   }
 
+// fungsi utk buka whatsapp
   Future<void> _launchWhatsApp() async {
     const String phoneNumber = '6281227670029';
     const String message =
         'Hello! I would like to request an account for the VOW system. \n Email: \n Name: \n Company:';
     final Uri url = Uri.parse(
-      'https://wa.me/$phoneNumber?text=${Uri.encodeComponent(message)}',
+      'https://wa.me/$phoneNumber?text=${Uri.encodeComponent(message)}', //url utk langsung ke nomor dan isi pesan
     );
 
     if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      throw Exception('Could not launch $url');
+      throw Exception('Could not launch $url'); //kalo gagal buka whatsapp
     }
   }
 
+//build ui login
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
 
-    return Scaffold(
+    return Scaffold( 
       backgroundColor: const Color(0xffF799BB),
       body: SafeArea(
         child: SizedBox(
           width: double.infinity,
-          child: LayoutBuilder(
+          child: LayoutBuilder( //utk tentuin constraints ukuran layar
             builder: (context, constraints) {
               final availableWidth = constraints.maxWidth;
+              // skala untuk ukuran ui, kalau mobile normal tdk perlu diperkecil, kalau bukan mobile cek dulu dia berapa persen ukurannya dan batasi supaya tidak lbh kecil dari 0.75 dan tidak lebih besar dari 1.0
               final scaleFactor =
-                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
-
+                  isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0); 
+              // kolom login fields dll
               return Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +134,7 @@ class LoginState extends State<Login> {
                   Center(
                     child: Container(
                       width:
-                          isMobile ? availableWidth * 0.9 : 400 * scaleFactor,
+                          isMobile ? availableWidth * 0.9 : 400 * scaleFactor, //kalo mobile 90% layar, kalo bukan discale dari ukuran standar
                       padding: EdgeInsets.all(20 * scaleFactor),
                       decoration: BoxDecoration(
                         color: Colors.white,
@@ -140,7 +145,7 @@ class LoginState extends State<Login> {
                           Text(
                             'Welcome!',
                             style: TextStyle(
-                              fontSize: isMobile ? 24 : 24 * scaleFactor,
+                              fontSize:  24 * scaleFactor,
                               fontWeight: FontWeight.bold,
                               color: Colors.black,
                             ),
@@ -149,24 +154,23 @@ class LoginState extends State<Login> {
                           Text(
                             'Please login to continue!',
                             style: TextStyle(
-                              fontSize: isMobile ? 16 : 16 * scaleFactor,
+                              fontSize:  16 * scaleFactor,
                               color: Colors.black,
                             ),
                           ),
                           const SizedBox(height: 20),
 
-                          // --- AUTOFILL GROUP ---
-                          // Membungkus input field agar browser mengenali ini sebagai satu kesatuan form login
+                          //autofill agar kalo user sdh pernah login di browser, bisa muncul rekomendasi email/password
                           AutofillGroup(
                             child: Column(
                               children: [
-                                // INPUT EMAIL
+                                // email input
                                 TextFormField(
                                   controller: emailController,
                                   keyboardType: TextInputType.emailAddress,
                                   autofillHints: const [
                                     AutofillHints.email,
-                                  ], // Hint untuk browser
+                                  ], //hint untuk browser
                                   decoration: InputDecoration(
                                     prefixIcon: Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -174,7 +178,7 @@ class LoginState extends State<Login> {
                                       ),
                                       child: FaIcon(
                                         FontAwesomeIcons.envelope,
-                                        size: isMobile ? 16 : 16 * scaleFactor,
+                                        size: 16 * scaleFactor,
                                         color: const Color(0xffCBC5CF),
                                       ),
                                     ),
@@ -185,7 +189,7 @@ class LoginState extends State<Login> {
                                     hintText: 'Email',
                                     hintStyle: TextStyle(
                                       fontSize:
-                                          isMobile ? 14 : 14 * scaleFactor,
+                                           14 * scaleFactor,
                                       color: const Color(0xffCBC5CF),
                                     ),
                                     filled: true,
@@ -199,11 +203,12 @@ class LoginState extends State<Login> {
                                       borderSide: BorderSide.none,
                                     ),
                                   ),
+                                  textInputAction: TextInputAction.next, // tombol next di keyboard
                                 ),
 
                                 SizedBox(height: 20 * scaleFactor),
 
-                                // INPUT PASSWORD
+                                // password input
                                 TextFormField(
                                   controller: passwordController,
                                   obscureText:
@@ -218,7 +223,7 @@ class LoginState extends State<Login> {
                                       ),
                                       child: FaIcon(
                                         FontAwesomeIcons.key,
-                                        size: isMobile ? 16 : 16 * scaleFactor,
+                                        size: 16 * scaleFactor,
                                         color: const Color(0xffCBC5CF),
                                       ),
                                     ),
@@ -238,20 +243,20 @@ class LoginState extends State<Login> {
                                         _isPasswordVisible
                                             ? FontAwesomeIcons.eye
                                             : FontAwesomeIcons.eyeSlash,
-                                        size: isMobile ? 16 : 16 * scaleFactor,
+                                        size:  16 * scaleFactor,
                                         color: const Color(0xffCBC5CF),
                                       ),
                                       onPressed: () {
                                         setState(() {
                                           _isPasswordVisible =
-                                              !_isPasswordVisible;
+                                              !_isPasswordVisible; //kalo visible jd unvisible, kl unvisible jd visible
                                         });
                                       },
                                     ),
                                     hintText: 'Password',
                                     hintStyle: TextStyle(
                                       fontSize:
-                                          isMobile ? 14 : 14 * scaleFactor,
+                                           14 * scaleFactor,
                                       color: const Color(0xffCBC5CF),
                                     ),
                                     filled: true,
@@ -265,7 +270,7 @@ class LoginState extends State<Login> {
                                       borderSide: BorderSide.none,
                                     ),
                                   ),
-                                  textInputAction: TextInputAction.done,
+                                  textInputAction: TextInputAction.done, // tombol done di keyboard
                                   onFieldSubmitted: (value) {
                                     _signIn();
                                   },
@@ -276,7 +281,7 @@ class LoginState extends State<Login> {
 
                           SizedBox(height: 30 * scaleFactor),
 
-                          // TOMBOL LOGIN
+                          // tombol login
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
@@ -293,7 +298,7 @@ class LoginState extends State<Login> {
                                   ),
                                 ),
                               ),
-                              child:
+                              child: //kalo loading tampilin spinner, kalo tdk loading tampilin teks login
                                   _isLoading
                                       ? SizedBox(
                                         height: 20 * scaleFactor,
@@ -307,7 +312,7 @@ class LoginState extends State<Login> {
                                         'Login',
                                         style: TextStyle(
                                           fontSize:
-                                              isMobile ? 16 : 16 * scaleFactor,
+                                               16 * scaleFactor,
                                           color: Colors.white,
                                         ),
                                       ),
@@ -325,14 +330,14 @@ class LoginState extends State<Login> {
                           Text(
                             'Don\'t have an account?',
                             style: TextStyle(
-                              fontSize: isMobile ? 14 : 14 * scaleFactor,
+                              fontSize:  14 * scaleFactor,
                               color: Colors.black,
                             ),
                           ),
 
                           const SizedBox(height: 10),
 
-                          // TOMBOL REQUEST ACCOUNT
+                          // tombol request account
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
@@ -354,7 +359,7 @@ class LoginState extends State<Login> {
                               child: Text(
                                 'Request Account',
                                 style: TextStyle(
-                                  fontSize: isMobile ? 16 : 16 * scaleFactor,
+                                  fontSize: 16 * scaleFactor,
                                   color: Colors.white,
                                 ),
                               ),

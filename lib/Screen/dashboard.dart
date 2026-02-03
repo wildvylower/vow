@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:vow_web/widgets/header.dart';
 import 'package:super_bullet_list/bullet_list.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';

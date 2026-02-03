@@ -28,7 +28,7 @@ class _SidebarState extends State<Sidebar> {
   int active_index = 0;
   Widget? _customScreen;
   bool menuIsOpen = false;
-  bool _isSettingsExpanded = false; // State untuk dropdown
+  bool _isSettingsExpanded = false; // state untuk dropdown
 
   final List<Map<String, dynamic>> _allNavItems = [
     {'image': 'images/Home.png', 'title': 'Dashboard', 'index': 0},
@@ -39,7 +39,7 @@ class _SidebarState extends State<Sidebar> {
     {
       'image': 'images/Settings.png',
       'title': 'Settings',
-      'index': -1, // Placeholder index
+      'index': -1, // placeholder index
       'children': [
         {'title': 'My Profile', 'index': 5, 'icon': Icons.person},
         {'title': 'Team Management', 'index': 6, 'icon': Icons.group},
@@ -49,7 +49,7 @@ class _SidebarState extends State<Sidebar> {
   ];
 
   List<Map<String, dynamic>> get _navItems {
-    // 1. ROLE CLIENT
+    // menu sidebar jika role == client
     if (widget.userRole == 'CLIENT') {
       return _allNavItems
           .where(
@@ -61,7 +61,7 @@ class _SidebarState extends State<Sidebar> {
           )
           .toList();
     }
-    // 2. ROLE TIM INTERNAL WO
+    // 2. menu sidebar jika role == tim internal
     else if (widget.userRole == 'TIM_INTERNAL_WO') {
       return _allNavItems
           .where(
@@ -70,11 +70,11 @@ class _SidebarState extends State<Sidebar> {
           .toList();
     }
 
-    // 3. ROLE MANAGER (Default)
+    // jika role manager tampilkan full menu
     return _allNavItems;
   }
 
-  // Fungsi callback untuk navigasi
+  // fungsi callback untuk navigasi
   void navigateToScreen(Widget screen, {int? menuIndex}) {
     setState(() {
       _customScreen = screen;
@@ -84,7 +84,7 @@ class _SidebarState extends State<Sidebar> {
     });
   }
 
-  // Mendapatkan screen berdasarkan index
+  // get screen berdasarkan index
   Widget _getScreen() {
     if (_customScreen != null) {
       return _customScreen!;
@@ -104,7 +104,7 @@ class _SidebarState extends State<Sidebar> {
         return const VendorsScreen();
       case 4:
         return const ReportPage();
-      // --- ROUTING SETTINGS ---
+      
       case 5:
         return const MyProfilePage();
       case 6:
@@ -118,7 +118,7 @@ class _SidebarState extends State<Sidebar> {
         );
     }
   }
-
+  //untuk menangani logout, lalu ganti screen kembali ke login
   Future<void> _logout() async {
     await Supabase.instance.client.auth.signOut();
     if (mounted) {
@@ -141,7 +141,8 @@ class _SidebarState extends State<Sidebar> {
             padding:
                 isMobile ? EdgeInsets.zero : const EdgeInsets.only(left: 50),
             child: _getScreen(),
-          ),
+          ), 
+          //layar di samping menu gelap kl menu open
           if (menuIsOpen)
             AnimatedOpacity(
               duration: const Duration(milliseconds: 300),
@@ -151,9 +152,9 @@ class _SidebarState extends State<Sidebar> {
                 child: Container(color: Colors.black),
               ),
             ),
-          GestureDetector(
+          GestureDetector( 
             onTap: () {
-              if (!isMobile) setState(() => menuIsOpen = !menuIsOpen);
+              if (!isMobile) setState(() => menuIsOpen = !menuIsOpen); //toggle sidebar utk non mobile
             },
             child: AnimatedContainer(
               duration: Durations.medium4,
@@ -162,7 +163,7 @@ class _SidebarState extends State<Sidebar> {
                 width:
                     menuIsOpen
                         ? (isMobile ? 200 : 250)
-                        : (isMobile ? null : 50),
+                        : (isMobile ? null : 50), //mobile tdk ada sidebar tertutup krn pakai hamburger
                 child:
                     menuIsOpen
                         ? _buildOpenSidebar(isMobile, isTablet)
@@ -175,6 +176,7 @@ class _SidebarState extends State<Sidebar> {
     );
   }
 
+//ui sidebar saat terbuka
   Widget _buildOpenSidebar(bool isMobile, bool isTablet) {
     return ColoredBox(
       color: const Color(0xffF799BB),
@@ -197,7 +199,7 @@ class _SidebarState extends State<Sidebar> {
                 ),
               ),
               const SizedBox(height: 30),
-
+              // daftar navigasi
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(

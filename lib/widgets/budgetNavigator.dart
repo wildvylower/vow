@@ -21,14 +21,15 @@ class Budgetnavigator extends StatefulWidget {
 
 class BudgetState extends State<Budgetnavigator> {
   filterBudget selectedStatus = filterBudget.noFilter;
-  String searchQuery = "";
+  String searchQuery = ""; //default kl user gk search apa apa 
   int budget_index = 0;
 
-  // --- 1. State untuk Stream & Refresh Key ---
+  // state utk stream dan refresh
   Stream<List<Map<String, dynamic>>>? _projectStream;
   Stream<List<Map<String, dynamic>>>? _budgetStream;
-  int _refreshKey = 0; // Key untuk memaksa child widget refresh
+  int _refreshKey = 0; //key utk refresh child widget 
 
+//nav items
   final List<Map<String, dynamic>> _navItems = [
     {'title': 'Details', 'index': 0},
     {'title': 'Invoice', 'index': 1},
@@ -37,29 +38,28 @@ class BudgetState extends State<Budgetnavigator> {
   @override
   void initState() {
     super.initState();
-    _initStream(); // Load awal
+    _initStream(); 
   }
 
-  // --- 2. Logika Init Stream (Refresh Logic) ---
+  // refresh stream
   void _initStream() {
     setState(() {
-      _projectStream = Supabase.instance.client
+      _projectStream = Supabase.instance.client //ambil data project
           .from('projects')
           .stream(primaryKey: ['id'])
           .eq('id', widget.projectId);
 
-      _budgetStream = Supabase.instance.client
+      _budgetStream = Supabase.instance.client //ambil data budget
           .from('budgets')
           .stream(primaryKey: ['id'])
           .eq('project_id', widget.projectId);
 
-      // Increment key agar child widget (Budgets/Invoices) ikut terefresh
+      // increment key agar widget dianggap baru dan direbuild & reset semua state child sehingga terlihat spt refresh
       _refreshKey++;
     });
   }
-
+//menu navigasi
   Widget _buildContent() {
-    // Key ditambahkan agar widget di-rebuild saat _refreshKey berubah
     switch (budget_index) {
       case 0:
         return Budgets(
@@ -80,6 +80,8 @@ class BudgetState extends State<Budgetnavigator> {
     }
   }
 
+
+//ui budget navigator
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveBreakpoints.of(context).isMobile;
@@ -95,21 +97,21 @@ class BudgetState extends State<Budgetnavigator> {
               final scaleFactor =
                   isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
-              // Gunakan variable stream yang sudah di-init
+              
               return StreamBuilder(
-                stream: _projectStream,
-                builder: (context, snapshotProject) {
+                stream: _projectStream, //listen ke perubahan data dan ambil data project terbaru 
+                builder: (context, snapshotProject) { //rebuild ui saat data berubah
                   double limit = 0;
                   if (snapshotProject.hasData &&
                       snapshotProject.data!.isNotEmpty) {
                     limit =
-                        (snapshotProject.data!.first['total_budget_limit'] ?? 0)
+                        (snapshotProject.data!.first['total_budget_limit'] ?? 0) //ambil limit budget
                             .toDouble();
                   }
 
-                  return StreamBuilder(
+                  return StreamBuilder( //listen ke perubahan data budget
                     stream: _budgetStream,
-                    builder: (context, snapshotBudgets) {
+                    builder: (context, snapshotBudgets) { //rebuild ui saat data berubah
                       double totalUsed = 0;
                       double totalPaid = 0;
 
@@ -117,24 +119,24 @@ class BudgetState extends State<Budgetnavigator> {
                         final budgetList = snapshotBudgets.data!;
                         for (var budget in budgetList) {
                           double cost = (budget['actual_cost'] ?? 0).toDouble();
-                          totalUsed += cost;
+                          totalUsed += cost; // total used ditambah actual cost
 
                           String status =
                               (budget['status'] ?? '').toString().toLowerCase();
                           if (status == 'paid') {
-                            totalPaid += cost;
+                            totalPaid += cost; // total paid ditambah actual cost jika status paid
                           }
                         }
                       }
 
                       double percentage =
-                          limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0);
-
+                          limit == 0 ? 0 : (totalUsed / limit).clamp(0.0, 1.0); 
+                      // single child scroll view utk bungkus semua konten spy bs scroll
                       return SingleChildScrollView(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // SUMMARY CARDS
+                            // budget summary cards
                             _budgetSummary(
                               scaleFactor: scaleFactor,
                               isMobile: isMobile,
@@ -143,12 +145,12 @@ class BudgetState extends State<Budgetnavigator> {
                               limit: limit,
                               percentage: percentage,
                               projectId: widget.projectId,
-                              // Pass callback refresh jika limit diedit
+                              // refresh callback
                               onRefresh: _initStream,
                             ),
                             const SizedBox(height: 30),
 
-                            // TAB NAVIGATOR
+                            // navigator details dan invoice
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -163,7 +165,7 @@ class BudgetState extends State<Budgetnavigator> {
 
                             const SizedBox(height: 20),
 
-                            // SEARCH, FILTER, ADD BAR
+                            // search, filter, dan add button
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -198,7 +200,7 @@ class BudgetState extends State<Budgetnavigator> {
 
                             const SizedBox(height: 20),
 
-                            // CONTENT
+                            // konten sesuai navigasi
                             _buildContent(),
                           ],
                         ),
@@ -213,7 +215,7 @@ class BudgetState extends State<Budgetnavigator> {
       ),
     );
   }
-
+//row navbar 
   Widget _buildNavbarRow(double scaleFactor, bool isMobile) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -250,6 +252,7 @@ class BudgetState extends State<Budgetnavigator> {
     );
   }
 
+//filter button
   Widget filterButton(double scale, bool isMobile) {
     return FilterDropdown<filterBudget>(
       selectedValue: selectedStatus,
@@ -266,6 +269,7 @@ class BudgetState extends State<Budgetnavigator> {
     );
   }
 
+//add button
   Widget addButton(double scale, bool isMobile, int budget_index) {
     final effectiveScale = isMobile ? 1.0 : scale;
     final isDetailsPage = budget_index == 0;
@@ -278,17 +282,17 @@ class BudgetState extends State<Budgetnavigator> {
           showDialog(
             context: context,
             builder:
-                (context) => AddBudgetDialog(scale: scale, isMobile: isMobile),
+                (context) => AddBudgetDialog(scale: scale, isMobile: isMobile), //kalo details page dialognya budget dialog
           ).then((result) async {
             if (result != null && result is Map) {
               try {
-                await Supabase.instance.client.from('budgets').insert({
+                await Supabase.instance.client.from('budgets').insert({ //insert data ke budgets database
                   ...result,
                   'project_id': widget.projectId,
                 });
 
-                // --- 3. Refresh Stream setelah Add Sukses ---
-                _initStream();
+                
+                _initStream(); //trigger refresh 
 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -304,8 +308,8 @@ class BudgetState extends State<Budgetnavigator> {
               }
             }
           });
-        } else {
-          showDialog(
+        } else { //kalo pilih invoice
+          showDialog( 
             context: context,
             builder:
                 (context) => InvoiceDialog(
@@ -315,7 +319,7 @@ class BudgetState extends State<Budgetnavigator> {
                   initialData: null,
                 ),
           ).then((_) {
-            // Trigger refresh saat kembali dari Invoice
+            // trigger refresh
             _initStream();
           });
         }
@@ -326,7 +330,7 @@ class BudgetState extends State<Budgetnavigator> {
   }
 }
 
-// --- WIDGET SUMMARY CARDS (4 KARTU) ---
+//budget summary 
 class _budgetSummary extends StatelessWidget {
   final double scaleFactor;
   final bool isMobile;
@@ -335,7 +339,7 @@ class _budgetSummary extends StatelessWidget {
   final double limit;
   final double percentage;
   final String projectId;
-  final VoidCallback onRefresh; // Tambahkan callback ini
+  final VoidCallback onRefresh; 
 
   const _budgetSummary({
     required this.scaleFactor,
@@ -358,6 +362,7 @@ class _budgetSummary extends StatelessWidget {
     );
     final remaining = limit - totalUsed;
 
+//card card kcil summary
     final cardEstimated = _buildDetailBox(
       formatter.format(limit),
       'Total Estimated',
@@ -400,6 +405,7 @@ class _budgetSummary extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              //utk edit limit
               IconButton(
                 onPressed: () async {
                   final result = await showDialog(
@@ -410,7 +416,7 @@ class _budgetSummary extends StatelessWidget {
                           currentLimit: limit,
                         ),
                   );
-                  // Refresh jika limit diupdate
+                  //refresg jika limit update
                   if (result == true) {
                     onRefresh();
                   }
@@ -452,7 +458,7 @@ class _budgetSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 60),
-          if (isMobile)
+          if (isMobile) //kl mobile dibuat row 2 tumpuk
             Column(
               children: [
                 Row(
@@ -472,7 +478,7 @@ class _budgetSummary extends StatelessWidget {
                 ),
               ],
             )
-          else
+          else //kl `desktop dibuat 1  row
             Row(
               children: [
                 Expanded(child: cardEstimated),
@@ -488,7 +494,7 @@ class _budgetSummary extends StatelessWidget {
       ),
     );
   }
-
+//template card kecil kecil 
   Widget _buildDetailBox(
     String value,
     String label,
@@ -527,7 +533,7 @@ class _budgetSummary extends StatelessWidget {
   }
 }
 
-// ... (Class editBudgetLimit tetap sama, tidak perlu diubah karena sudah return true)
+// dialog edit budget limit
 class editBudgetLimit extends StatefulWidget {
   final String projectId;
   final double currentLimit;
@@ -550,6 +556,7 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
     );
   }
 
+//save limit
   Future<void> _saveLimit() async {
     setState(() => _isLoading = true);
     try {
@@ -560,13 +567,17 @@ class _editBudgetLimitState extends State<editBudgetLimit> {
           .update({'total_budget_limit': newLimit})
           .eq('id', widget.projectId);
       if (mounted) {
-        Navigator.pop(context, true); // Return true agar parent refresh
+        Navigator.pop(context, true); 
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text("Budget Limit Updated!")));
       }
     } catch (e) {
-      // Handle error
+       if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Failed to update budget limit")),
+          );
+        }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

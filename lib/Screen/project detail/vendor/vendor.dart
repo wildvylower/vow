@@ -4,8 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:vow_web/widgets/vendorNavigator.dart'; // Import untuk enum
-import 'package:vow_web/widgets/vendorPopUp.dart'; // Import Pop Up
+import 'package:vow_web/widgets/vendorNavigator.dart'; 
+import 'package:vow_web/widgets/vendorPopUp.dart'; 
 
 class VendorPage extends StatefulWidget {
   final String projectId;
@@ -27,17 +27,18 @@ class _VendorPageState extends State<VendorPage> {
   final supabase = Supabase.instance.client;
   String _userRole = 'TIM_INTERNAL_WO';
 
-  // 1. Variable Stream
+  // utk simpan koneksi live ke table di supabase
+
   Stream<List<Map<String, dynamic>>>? _vendorStream;
 
   @override
   void initState() {
     super.initState();
     _fetchUserRole();
-    _initStream(); // 2. Init Stream
+    _initStream(); 
   }
 
-  // 3. Fungsi Init Stream (Refresh Logic)
+  // listen ke perubahan data agar bs auto refresh
   void _initStream() {
     setState(() {
       _vendorStream = supabase
@@ -46,7 +47,7 @@ class _VendorPageState extends State<VendorPage> {
           .eq('project_id', widget.projectId);
     });
   }
-
+  //fetch user role
   Future<void> _fetchUserRole() async {
     final user = supabase.auth.currentUser;
     if (user != null) {
@@ -64,7 +65,7 @@ class _VendorPageState extends State<VendorPage> {
     }
   }
 
-  // Hapus Vendor (Hanya Manager)
+  //remove vendor
   Future<void> _removeVendor(String vendorId) async {
     try {
       await supabase.from('project_vendors').delete().match({
@@ -72,7 +73,7 @@ class _VendorPageState extends State<VendorPage> {
         'vendor_id': vendorId,
       });
 
-      // 4. Refresh Stream setelah delete
+      // refresh stream 
       _initStream();
 
       if (mounted) {
@@ -89,20 +90,20 @@ class _VendorPageState extends State<VendorPage> {
     }
   }
 
-  // Launch WhatsApp
+  //llaunch wa
   Future<void> _launchWA(String? phone) async {
     if (phone == null || phone.isEmpty) return;
     String number = phone.replaceAll(
       RegExp(r'\D'),
       '',
-    ); // Hapus karakter non-angka
+    );//hapus karakter non angka
     final url = Uri.parse("https://wa.me/$number");
     if (await canLaunchUrl(url)) {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     }
   }
 
-  // Launch Email
+  // laun email
   Future<void> _launchEmail(String? email) async {
     if (email == null || email.isEmpty) {
       ScaffoldMessenger.of(
@@ -120,21 +121,21 @@ class _VendorPageState extends State<VendorPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Cek Role Manager
+    // cek role manager
     final bool isManager = _userRole == 'MANAJEMEN_WO';
 
     return StreamBuilder(
       stream:
-          _vendorStream, // 5. Menggunakan variable stream agar bisa di-refresh
+          _vendorStream, //supaya bs auto refresh 
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: CircularProgressIndicator()); // kl data blm ada loading dl
         }
 
-        // 1. Ambil Data Relasi (project_vendors)
+        // ambil data project vendor
         final projectVendors = snapshot.data!;
         final vendorIds =
-            projectVendors.map((e) => e['vendor_id'] as String).toList();
+            projectVendors.map((e) => e['vendor_id'] as String).toList(); 
 
         if (vendorIds.isEmpty) {
           return Center(
@@ -145,7 +146,7 @@ class _VendorPageState extends State<VendorPage> {
           );
         }
 
-        // 2. Ambil Detail Vendor dari tabel 'vendors' berdasarkan ID
+        // ambil data vendor global berdasarkan id sesuai dengan project vendor 
         return FutureBuilder(
           future: supabase
               .from('vendors')
@@ -159,24 +160,24 @@ class _VendorPageState extends State<VendorPage> {
 
             var vendors = List<Map<String, dynamic>>.from(vendorSnap.data!);
 
-            // 3. Filter Lokal (Search & Category)
+            // filter seacrch 
             vendors =
                 vendors.where((v) {
-                  // Search Logic
+                  // search
                   final name = (v['name'] ?? '').toString().toLowerCase();
                   final cat = (v['category'] ?? '').toString().toLowerCase();
                   final query = widget.searchQuery.toLowerCase();
                   final matchSearch =
                       name.contains(query) || cat.contains(query);
 
-                  // Filter Dropdown Logic
+                  // filter dropdown 
                   bool matchFilter = true;
                   if (widget.filter != filterVendor.noFilter) {
                     final filterStr = widget.filter.name.toLowerCase();
-                    // Mapping 'others'
+                    // kategori others
                     if (filterStr == 'others') {
                       matchFilter =
-                          !['venue', 'catering', 'decoration'].contains(cat);
+                          !['venue', 'catering', 'decoration'].contains(cat); //kl bukan venue dll
                     } else {
                       matchFilter = cat == filterStr;
                     }
@@ -193,7 +194,7 @@ class _VendorPageState extends State<VendorPage> {
               );
             }
 
-            // 4. Render Grid Card
+            
             return LayoutBuilder(
               builder: (context, constraints) {
                 final isMobile = ResponsiveBreakpoints.of(context).isMobile;
@@ -201,6 +202,7 @@ class _VendorPageState extends State<VendorPage> {
                 final scaleFactor =
                     isMobile ? 1.0 : (availableWidth / 1200).clamp(0.75, 1.0);
 
+                //pakai gridview agar responsive
                 return GridView.builder(
                   padding: const EdgeInsets.only(bottom: 20),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -226,6 +228,8 @@ class _VendorPageState extends State<VendorPage> {
     );
   }
 
+
+//template vendor card
   Widget _buildVendorCard(
     Map<String, dynamic> vendorData,
     double scale,
@@ -246,7 +250,7 @@ class _VendorPageState extends State<VendorPage> {
           border: Border.all(color: const Color(0xffE0E0E0)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha :0.05),
               blurRadius: 4,
               offset: const Offset(0, 2),
             ),
@@ -255,7 +259,7 @@ class _VendorPageState extends State<VendorPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Image Placeholder
+            // image vendor 
             Container(
               width: 100 * scale,
               height: 100 * scale,
@@ -263,14 +267,14 @@ class _VendorPageState extends State<VendorPage> {
                 color: Colors.grey[200],
                 borderRadius: BorderRadius.circular(8),
                 image: const DecorationImage(
-                  image: AssetImage('images/vendor.png'), // Placeholder
+                  image: AssetImage('images/vendor.png'), 
                   fit: BoxFit.cover,
                 ),
               ),
             ),
             SizedBox(width: 16 * scale),
 
-            // 2. Info Vendor
+            // vendor info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,7 +306,7 @@ class _VendorPageState extends State<VendorPage> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xffE673B2).withOpacity(0.1),
+                      color: const Color(0xffE673B2).withValues(alpha :0.1),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -331,7 +335,7 @@ class _VendorPageState extends State<VendorPage> {
 
                   SizedBox(height: 8 * scale),
 
-                  // Notes
+                  // notes
                   Text(
                     vendorData['notes'] ?? 'No notes.',
                     style: GoogleFonts.montserrat(
@@ -346,11 +350,11 @@ class _VendorPageState extends State<VendorPage> {
               ),
             ),
 
-            // 3. Contact Buttons
+            // cp dan delete button
             Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                if (isManager)
+                if (isManager) //yg bs delete hanya manager
                         IconButton(
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -388,7 +392,7 @@ class _VendorPageState extends State<VendorPage> {
                                             ),
                                           ),
                                           const SizedBox(height: 30),
-                                          // Menggunakan RichText agar nama vendor bisa bold
+                                          
                                           RichText(
                                             text: TextSpan(
                                               style: GoogleFonts.montserrat(
@@ -461,7 +465,7 @@ class _VendorPageState extends State<VendorPage> {
                                                 style: ElevatedButton.styleFrom(
                                                   backgroundColor: const Color(
                                                     0xffDE6060,
-                                                  ), // Merah
+                                                  ),
                                                   foregroundColor: Colors.white,
                                                   elevation: 0,
                                                   padding:
@@ -520,6 +524,7 @@ class _VendorPageState extends State<VendorPage> {
     );
   }
 
+// template info row
   Widget _buildInfo(IconData icon, String? value, double scale) {
     return Row(
       children: [

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:vow_web/Screen/super_admin/super_admin_dashboard.dart';
 
 // Import Dashboard untuk pengecekan sesi
 import 'package:vow_web/widgets/sidebar.dart';
@@ -115,38 +116,29 @@ class AuthGate extends StatelessWidget {
 
         // 2. Jika user sudah login (Session ada)
         if (session != null) {
-          // --- PERBAIKAN DI SINI ---
-          // Kita pakai FutureBuilder lagi untuk ambil 'role' dari tabel profiles
           return FutureBuilder<String>(
             future: _getUserRole(session.user.id),
             builder: (context, roleSnapshot) {
-              // Tampilkan loading saat sedang mengambil data Role
               if (roleSnapshot.connectionState == ConnectionState.waiting) {
                 return const Scaffold(
-                  body: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 10),
-                        Text("Memuat data profil..."),
-                      ],
-                    ),
-                  ),
+                  body: Center(child: CircularProgressIndicator()),
                 );
               }
 
-              // Jika ada error saat ambil role
               if (roleSnapshot.hasError) {
-                return const Scaffold(
-                  body: Center(child: Text("Gagal memuat role user.")),
-                );
+                // Fallback logout jika error role parah
+                Supabase.instance.client.auth.signOut();
+                return const Login();
               }
 
-              final userRole =
-                  roleSnapshot.data ?? 'CLIENT'; // Default fallback
+              final userRole = roleSnapshot.data ?? 'CLIENT';
 
-              // Pass role yang didapat ke Sidebar!
+              // --- MODIFIKASI: Cek Role Super Admin ---
+              if (userRole == 'SUPER_ADMIN') {
+                return const SuperAdminDashboard();
+              }
+
+              // Role lain tetap ke Sidebar
               return Sidebar(userRole: userRole);
             },
           );

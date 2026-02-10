@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vow_web/widgets/sidebar.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
+import 'package:vow_web/Screen/super_admin/super_admin_dashboard.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -69,13 +70,23 @@ class LoginState extends State<Login> {
         final String userRole = data?['role'] ?? 'client';
 
         if (mounted) {
-          // arahkan ke sidebar sesuai role dengan passing userRole
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => Sidebar(userRole: userRole),
-            ),
-          );
+          if (userRole == 'SUPER_ADMIN') {
+            // Jika Super Admin, arahkan ke Dashboard Khusus
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const SuperAdminDashboard(),
+              ),
+            );
+          } else {
+            // Jika User biasa (WO, Client, Staff), arahkan ke Sidebar
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => Sidebar(userRole: userRole),
+              ),
+            );
+          }
         }
       }
       // kalo gagal login

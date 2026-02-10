@@ -1,22 +1,16 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:http/http.dart' as http;
-
-// --- IMPORT KHUSUS WEB & JS ---
 import 'package:universal_html/html.dart' as html;
 import 'package:js/js_util.dart' as js_util;
 
-// --- MODELS ---
+//data model
 class GuidePageModel {
   String id;
   String title;
@@ -31,9 +25,9 @@ class GuidePageModel {
     this.backgroundUrl,
     this.backgroundOpacity = 0.5,
   });
-
+//convert dr json ke model
   factory GuidePageModel.fromJson(Map<String, dynamic> json) {
-    return GuidePageModel(
+    return GuidePageModel( //masukin data dari json ke model
       id: json['id'] ?? DateTime.now().toString(),
       title: json['title'] ?? "Untitled",
       htmlContent: json['html_content'] ?? "",
@@ -44,6 +38,7 @@ class GuidePageModel {
     );
   }
 
+//ubah lg ke json utk disimpan di database
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -53,20 +48,8 @@ class GuidePageModel {
       };
 }
 
-class UploadedImageModel {
-  final String name;
-  final String url;
-  UploadedImageModel({required this.name, required this.url});
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is UploadedImageModel && other.url == url;
-
-  @override
-  int get hashCode => url.hashCode;
-}
-
-// --- MAIN WIDGET ---
+//class utama guidebook
 class GuidebookEdit extends StatefulWidget {
   final String projectId;
   const GuidebookEdit({super.key, required this.projectId});
@@ -76,21 +59,21 @@ class GuidebookEdit extends StatefulWidget {
 }
 
 class GuidebookEditState extends State<GuidebookEdit> {
+  //controller utk menangani html editor dan scroll halaman
   final HtmlEditorController _controller = HtmlEditorController();
   final ScrollController _pageScrollController = ScrollController();
 
-  // Data State
-  List<GuidePageModel> _pages = [];
+ 
+  List<GuidePageModel> _pages = []; //daftar halaman guidebook dan isinya
   int _currentPageIndex = 0;
   bool _isLoading = true;
   bool _isSaving = false;
 
   String? _editingPageId;
   final TextEditingController _titleController = TextEditingController();
-  final FocusNode _titleFocusNode = FocusNode();
+  final FocusNode _titleFocusNode = FocusNode(); //agar tau bagian mana yg aktif menerima input
 
-  // Data Proyek
-  String _projectName = "Wedding Guidebook";
+  // data project yg tergenerate
   String _brideName = "...";
   String _groomName = "...";
   String _brideParents = "...";
@@ -106,19 +89,15 @@ class GuidebookEditState extends State<GuidebookEdit> {
   List<Map<String, dynamic>> _vendorList = [];
   List<Map<String, dynamic>> _memberList = [];
 
-  // Image & Font State
-  List<UploadedImageModel> _uploadedImages = [];
-  UploadedImageModel? _selectedImage;
   String _currentFont = 'Arial';
   String _currentFontSize = '3';
 
-  // Editor Logic
   bool _isEditorVisible = true;
 
-  // CSS Editor
+  // css editor
   final String _antiFreezeCss = """
     <style>
-      ::-webkit-scrollbar { display: none; width: 0px; background: transparent; }
+      ::-webkit-scrollbar { display: none; width: 0px; background: transparent; } 
       html, body { 
         overflow: hidden !important; 
         height: auto !important; 
@@ -147,8 +126,9 @@ class GuidebookEditState extends State<GuidebookEdit> {
       .note-statusbar, .note-resizebar { display: none !important; }
       .note-editor { border: none !important; box-shadow: none !important; }
       
-      h1 { text-align: center; color: #E673B2; margin-top: 0; }
-      h2 { text-align: center; color: #333; }
+
+      h1 { text-align: center; color: #E673B2;  0; }
+      h2 { text-alignmargin-top:: center; color: #333; }
       h3 { text-align: center; color: #666; }
       p { text-align: center; margin: 5px 0; }
       
@@ -249,6 +229,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
     </style>
   """;
 
+//ukuran kertas dan default zoom
   double _zoomLevel = 1.0;
   final double _a4Width = 794.0;
   final double _a4Height = 1123.0;
@@ -266,20 +247,19 @@ class GuidebookEditState extends State<GuidebookEdit> {
     _pageScrollController.dispose();
     super.dispose();
   }
-
+//mengambil data dari database supabase
   Future<void> _initializeData() async {
     try {
       await initializeDateFormatting('id_ID', null);
 
-      final projectData = await Supabase.instance.client
+      final projectData = await Supabase.instance.client //projects
           .from('projects')
           .select('*')
           .eq('id', widget.projectId)
           .maybeSingle();
 
-      if (projectData != null) {
+      if (projectData != null) { //kalo data project tdk null isi data ke variabel
         setState(() {
-          _projectName = projectData['project_name'] ?? "Wedding Guidebook";
           _groomName = projectData['groom_name'] ?? "Groom";
           _brideName = projectData['bride_name'] ?? "Bride";
           _groomParents = projectData['groom_parents'] ?? "...";
@@ -290,39 +270,39 @@ class GuidebookEditState extends State<GuidebookEdit> {
           _receptionTime = projectData['reception_time'] ?? "...";
           _phone = projectData['client_phone'] ?? "...";
           _email = projectData['client_email'] ?? "...";
-
+          //kl event date tidak null, format tanggalna
           if (projectData['event_date'] != null) {
             try {
               DateTime dt = DateTime.parse(projectData['event_date']);
               _formattedDate = DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(dt);
             } catch (e) {
-              _formattedDate = projectData['event_date'];
+              _formattedDate = projectData['event_date']; //kl gbs yaudah
             }
           }
         });
-
+        //kalo data guidebook sdh ada di database
         if (projectData['guidebook_content'] != null) {
-          final List<dynamic> jsonList = projectData['guidebook_content'];
+          final List<dynamic> jsonList = projectData['guidebook_content']; 
           if (jsonList.isNotEmpty) {
             setState(() {
-              _pages = jsonList.map((e) => GuidePageModel.fromJson(e)).toList();
+              _pages = jsonList.map((e) => GuidePageModel.fromJson(e)).toList(); //convert json ke model
               _isLoading = false;
             });
             Future.delayed(const Duration(seconds: 1), () {
-              _reloadEditorContent(_pages[0]);
+              _reloadEditorContent(_pages[0]); //load konten halaman pertama
             });
             return;
           }
         }
       }
-
+      //jika data guidebook kosong, ambil data vendor dan member utk generate halaman default
       final vendors = await Supabase.instance.client
-          .from('project_vendors')
-          .select('*, vendors(*)')
-          .eq('project_id', widget.projectId);
+          .from('project_vendors') //dr table project_vendors ambil semua data
+          .select('*, vendors(*)')//lalu ambil jg data dr vendors yang terhubung dgn foreign key
+          .eq('project_id', widget.projectId); //
 
       if (vendors != null) {
-        _vendorList = List<Map<String, dynamic>>.from(vendors);
+        _vendorList = List<Map<String, dynamic>>.from(vendors);  //ambil vendorList
       }
 
       final members = await Supabase.instance.client
@@ -342,23 +322,23 @@ class GuidebookEditState extends State<GuidebookEdit> {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
+  //funvtion generate default page
   void _generateDefaultPages() {
     StringBuffer vendorRows = StringBuffer();
     if (_vendorList.isEmpty) {
-      vendorRows.write(
-        "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>",
+      vendorRows.write( //kl vendor kosong
+        "<tr><td colspan='3' style='text-align:center;'>Belum ada data vendor</td></tr>", 
       );
     } else {
-      for (var v in _vendorList) {
+      for (var v in _vendorList) { //kl ada isinya ambil datanya
         final d = v['vendors'] ?? {};
         String cat = (d['vendor_category'] ?? d['category'] ?? '-');
         String nam = (d['vendor_name'] ?? d['name'] ?? '-');
         String con = (d['phone'] ?? d['contact'] ?? '-');
-        vendorRows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>");
+        vendorRows.write("<tr><td>$cat</td><td>$nam</td><td>$con</td></tr>"); //masukkan ke table
       }
     }
-
+  //
     StringBuffer teamRows = StringBuffer();
     if (_memberList.isEmpty) {
       teamRows.write(
@@ -372,7 +352,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
         teamRows.write("<tr><td>$rol</td><td>$nam</td></tr>");
       }
     }
-
+    
+    //halama default
     _pages = [
       GuidePageModel(
         id: '1',
@@ -452,6 +433,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
     ];
   }
 
+  //ganti judul halaman
   void _startEditingTitle(GuidePageModel page) {
     setState(() {
       _editingPageId = page.id;
@@ -462,6 +444,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
+//simpan judul halaman
   void _saveTitle() {
     if (_editingPageId != null) {
       int idx = _pages.indexWhere((p) => p.id == _editingPageId);
@@ -475,25 +458,25 @@ class GuidebookEditState extends State<GuidebookEdit> {
     }
   }
 
-  // Split content into page-sized chunks
+  // split konten menjadi beberapa halaman utk pdf
   List<String> _splitContentIntoPages(String htmlContent) {
-    // Remove editor CSS
+    //membersihkan html dari css supaya bersih saat disimpan
     String cleanContent = htmlContent
         .replaceAll(_antiFreezeCss, "")
         .replaceAll(RegExp(r'<style.*?>.*?</style>', dotAll: true), '');
 
-    // Split by block-level elements
     List<String> chunks = [];
     final blockPattern = RegExp(r'<(h[1-3]|p|div|table|ul|ol|blockquote)[^>]*>.*?</\1>|<br\s*/?>', dotAll: true);
-    final matches = blockPattern.allMatches(cleanContent);
+    final matches = blockPattern.allMatches(cleanContent); //pecah konten berdasar block element
     
     int currentLength = 0;
     StringBuffer currentChunk = StringBuffer();
-    const int maxCharPerPage = 5500; // Balanced estimate for A4 page
+    const int maxCharPerPage = 5500; //maksimal karakter per halaman
  
-    const int imgWeight = 2000;
-    const int tableWeight = 3000;
+    const int imgWeight = 2000; //weight tambahan gambar
+    const int tableWeight = 3000; //weight tambahan table
 
+    //kalo ada elemen yg ada gambarnya, tambahkan weight. table jg
     for (var match in matches) {
       String element = match.group(0) ?? '';
       String lower = element.toLowerCase();
@@ -507,8 +490,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
         elementLength += tableWeight;
       }
       
-      // If element is too long or current chunk exceeds max, start new page
-      // Cek apakah perlu halaman baru
+      // kalo elemen melebihi batas, buat halaman baru
       if (currentLength + elementLength > maxCharPerPage && currentChunk.length > 0) {
         chunks.add(currentChunk.toString());
         currentChunk = StringBuffer();
@@ -519,7 +501,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
       currentLength += elementLength;
     }
     
-    // Add remaining content
+    // tambahkan sisa elemen ke chunk kl ada
     if (currentChunk.length > 0) {
       String chunk = currentChunk.toString().trim();
       if (chunk.isNotEmpty) {
@@ -527,10 +509,10 @@ class GuidebookEditState extends State<GuidebookEdit> {
       }
     }
     
-    // Filter out empty chunks and trim each chunk
+    // filter dan membersihkan chuck agar tdk ada spasi kosong
     chunks = chunks.where((chunk) => chunk.trim().isNotEmpty).map((chunk) => chunk.trim()).toList();
     
-    // If no chunks were created, return original content as single chunk
+    // kl gagal membagi, masukkan seluruh konten sebagai 1 halaman
     if (chunks.isEmpty) {
       String trimmedContent = cleanContent.trim();
       if (trimmedContent.isNotEmpty) {
@@ -541,46 +523,51 @@ class GuidebookEditState extends State<GuidebookEdit> {
     return chunks;
   }
 
+
+  //download pdf menggunakan js
   Future<void> _downloadPdfJs() async {
     setState(() => _isSaving = true);
     try {
+      //kl bukana halaman default, simpan isinya lalu simpan ke model halaman
       if (!['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id)) {
         String currentText = await _controller.getText();
         _pages[_currentPageIndex].htmlContent = currentText;
       }
       
-      await _saveProjectToDb(silent: true);
+      await _saveProjectToDb(silent: true); /// simpan project ke database
 
+      //buat html lengkap utk pdf 
       StringBuffer fullHtml = StringBuffer();
       fullHtml.write("<html><head>$_pdfCss</head><body>");
       fullHtml.write("<div id='pdf-root'>");
 
-      // Generate PDF pages with split content
+      // proses setiap halaman
       for (int pageIdx = 0; pageIdx < _pages.length; pageIdx++) {
         var page = _pages[pageIdx];
         
-        // Split content into page-sized chunks
+        // pecah content menjadi beberapa chunk halaman kl kepanjangan 
         List<String> contentChunks = _splitContentIntoPages(page.htmlContent);
         
-        // Generate separate pdf-page div for each chunk
+        //generate setiap chunk sebagai halaman pdf
         for (int chunkIdx = 0; chunkIdx < contentChunks.length; chunkIdx++) {
           fullHtml.write('<div class="pdf-page">');
           
-          // Add background only to first chunk of each page
+          
           if (chunkIdx == 0 && page.backgroundUrl != null && page.backgroundUrl!.isNotEmpty) {
             fullHtml.write(
               '<div class="page-bg" style="background-image: url(\'${page.backgroundUrl}\'); opacity: ${page.backgroundOpacity};"></div>',
             );
           }
           
-          // Wrap content with page-content div (includes padding)
+          // komten dimasukkan ke halaman
           fullHtml.write('<div class="page-content">${contentChunks[chunkIdx]}</div>');
           fullHtml.write('</div>');
         }
       }
       
-      fullHtml.write("</div></body></html>");
+      fullHtml.write("</div></body></html>"); //tutup html
 
+      //buat elemen html tersembunyi utk proses pdf
       final element = html.DivElement()
         ..id = 'print-container'
         ..style.position = 'absolute'
@@ -590,12 +577,12 @@ class GuidebookEditState extends State<GuidebookEdit> {
         ..innerHtml = fullHtml.toString();
 
       html.document.body!.append(element);
-
+      //panggil fungsi js utk download pdf
       js_util.callMethod(html.window, 'downloadPdfFromHtml', [
         fullHtml.toString(),
         'Guidebook_${widget.projectId}.pdf',
       ]);
-
+      //hapus elemen tersembunyi setelah 3 detik
       Future.delayed(const Duration(seconds: 3), () {
         element.remove();
         if (mounted) {
@@ -609,17 +596,19 @@ class GuidebookEditState extends State<GuidebookEdit> {
     }
   }
 
+
+  //save project ke database
   Future<void> _saveProjectToDb({bool silent = false}) async {
     try {
-      String currentText = await _controller.getText();
-      String cleanContent = currentText
+      String currentText = await _controller.getText(); //ambil konten dr editor
+      String cleanContent = currentText //dibersihkan dr css
           .replaceAll(_antiFreezeCss, "")
           .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '')
           .trim();
-      _pages[_currentPageIndex].htmlContent = cleanContent;
-
+      _pages[_currentPageIndex].htmlContent = cleanContent; //simpan ke halaman yg aktif
+      //ubah semua halaman ke json utk disimpan di database
       final List<Map<String, dynamic>> dataToSave = _pages.map((page) => page.toJson()).toList();
-
+      //update data di supabase
       await Supabase.instance.client
           .from('projects')
           .update({'guidebook_content': dataToSave}).eq('id', widget.projectId);
@@ -632,39 +621,46 @@ class GuidebookEditState extends State<GuidebookEdit> {
     }
   }
 
+ //ganti halaman
   Future<void> _changePage(int newIndex) async {
-    if (newIndex == _currentPageIndex) return;
+    if (newIndex == _currentPageIndex) return; //jika halaman sama, tdk perlu ganti
     
+    //simpan konten halaman saat ini sebelum ganti
     String txt = await _controller.getText();
     _pages[_currentPageIndex].htmlContent = txt;
 
+    //ganti halaman dan sembunyikan editor sementara
     setState(() {
       _currentPageIndex = newIndex;
       _isEditorVisible = false;
     });
+
+    //tunggu sebentar dan tampilkan kembali editor dengan konten halaman baru
     await Future.delayed(const Duration(milliseconds: 100));
     setState(() {
       _isEditorVisible = true;
     });
+
     _reloadEditorContent(_pages[newIndex]);
     Future.delayed(const Duration(milliseconds: 300), () {
       _controller.setFocus();
     });
   }
 
+  //tambah halaman baru
   void _addNewPage() async {
-    String currentText = await _controller.getText();
-    _pages[_currentPageIndex].htmlContent = currentText;
+    String currentText = await _controller.getText(); //simpan konten halaman saat ini 
+    _pages[_currentPageIndex].htmlContent = currentText; //ke model halaman
 
     setState(() {
-      var newPage = GuidePageModel(
+      var newPage = GuidePageModel( //buat object halaman baru
         id: DateTime.now().toString(),
         title: "Page ${_pages.length + 1}",
       );
-      _pages.add(newPage);
-      _currentPageIndex = _pages.length - 1;
-      _controller.setText(_antiFreezeCss + "<p><br></p>");
-      _startEditingTitle(newPage);
+      _pages.add(newPage); //tambahkan ke daftar halaman
+      _currentPageIndex = _pages.length - 1; //pindah ke halaman baru
+      _controller.setText(_antiFreezeCss + "<p><br></p>"); //set konten kosong di editor
+      _startEditingTitle(newPage); //mulai edit judul halaman baru
     });
 
     Future.delayed(const Duration(milliseconds: 300), () {
@@ -672,14 +668,16 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
+  //muat ulang konten editor dengan background dan css
   void _reloadEditorContent(GuidePageModel page) {
     String bgCss = "";
     if (page.backgroundUrl != null) {
-    
+      //siapkan css background, ambil url bg dan buat cssnya
       String encodedBg = page.backgroundUrl!;
       bgCss = """<style id="page-bg">body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; background-image: url('$encodedBg'); background-size: cover; background-position: center; opacity: ${page.backgroundOpacity}; }</style>""";
     }
 
+    //bersihkan html dr css bg lama
     String clean = page.htmlContent
       .replaceAll(RegExp(r'<style id="page-bg">.*?</style>', dotAll: true), '');
 
@@ -688,13 +686,15 @@ class GuidebookEditState extends State<GuidebookEdit> {
     });
   }
 
+  //fungsi utk upload gambar
   Future<void> _pickImage() async {
+    //pilih gambar dari galeri
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
     if (image != null) {
-      try {
+      try { //baca bytes gambar dan buat nama file unik, tipe file, lalu simpan ke supabase storage
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Uploading...")));
-        final bytes = await image.readAsBytes();
+        final bytes = await image.readAsBytes(); 
         final fileExt = image.name.split('.').last;
         final fileName = 'img_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
         final filePath = '${widget.projectId}/$fileName';
@@ -706,8 +706,8 @@ class GuidebookEditState extends State<GuidebookEdit> {
               fileOptions: FileOptions(contentType: contentType),
             );
 
+        //dapatkan url publik gambar yg diupload
         String imageUrl = Supabase.instance.client.storage.from('image guidebook').getPublicUrl(filePath);
-        // Do not encode the URL here; storing an already-encoded URL can break access.
         debugPrint('Uploaded image URL: $imageUrl');
         _insertHtmlImage(imageUrl);
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -716,7 +716,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
       }
     }
   }
-
+  //masukkan tag img ke editor
   void _insertHtmlImage(String url) {
     _controller.insertHtml('<img src="$url" draggable="false" style="max-width: 100%; cursor: pointer;" /><br/>');
   }
@@ -739,13 +739,13 @@ class GuidebookEditState extends State<GuidebookEdit> {
             );
 
         String bgUrl = Supabase.instance.client.storage.from('image guidebook').getPublicUrl(filePath);
-        // Keep raw public URL (no extra encoding).
+    
         debugPrint('Uploaded background URL: $bgUrl');
         setState(() {
-          _pages[_currentPageIndex].backgroundUrl = bgUrl;
+          _pages[_currentPageIndex].backgroundUrl = bgUrl; //simpan bg url ke model halaman
         });
         
-        // Panggil reload untuk menerapkan background baru + CSS ReadOnly (jika perlu)
+        // panggil reload untuk menerapkan background baru
         _reloadEditorContent(_pages[_currentPageIndex]);
         
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -755,14 +755,15 @@ class GuidebookEditState extends State<GuidebookEdit> {
     }
   }
 
+  //ubah opacity background
   void _updateOpacity(double val) {
     setState(() {
-      _pages[_currentPageIndex].backgroundOpacity = val;
+      _pages[_currentPageIndex].backgroundOpacity = val; //simpan value opacity ke model halaman
     });
   }
 
   void _applyOpacityChange(double val) async {
-    // Hanya simpan teks jika bukan default page. Background akan terapply lewat _reloadEditorContent.
+    // hnya simpan teks jika bukan default page. Background akan terapply lewat _reloadEditorContent.
     if (!['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id)) {
        String txt = await _controller.getText();
        _pages[_currentPageIndex].htmlContent = txt;
@@ -770,37 +771,40 @@ class GuidebookEditState extends State<GuidebookEdit> {
     _reloadEditorContent(_pages[_currentPageIndex]);
   }
 
+  //hapus background halaman
   void _removePageBackground() async {
     setState(() {
-      _pages[_currentPageIndex].backgroundUrl = null;
+      _pages[_currentPageIndex].backgroundUrl = null; //hapus bg url di model halaman
     });
     if (!['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id)) {
-       String txt = await _controller.getText();
+       String txt = await _controller.getText();  //simpan konten halaman saat ini
        _pages[_currentPageIndex].htmlContent = txt;
     }
-    _reloadEditorContent(_pages[_currentPageIndex]);
+    _reloadEditorContent(_pages[_currentPageIndex]); //reload editor utk menghapus bg
   }
 
+  //fungsi insert table
   Future<void> _insertTable() async {
     if (['1', '2', '3', '4', '5'].contains(_pages[_currentPageIndex].id)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Cannot edit default pages")));
       return;
     }
-
+     
     int? rows;
     int? cols;
-    String txt = await _controller.getText();
+    String txt = await _controller.getText(); //simpan konten halaman saat ini
     setState(() {
-      _pages[_currentPageIndex].htmlContent = txt;
+      _pages[_currentPageIndex].htmlContent = txt; //ke model halaman
       _isEditorVisible = false;
     });
-
+    //tampilkan dialog utk input rows dan cols
     await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
         final r = TextEditingController(text: '3');
         final c = TextEditingController(text: '3');
+        //dialog insert table
         return Dialog(
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
@@ -844,16 +848,16 @@ class GuidebookEditState extends State<GuidebookEdit> {
         );
       },
     );
-
+    //jika rows dan cols valid, buat table html dan masukkan ke editor
     if (rows != null) {
       StringBuffer sb = StringBuffer();
       sb.write('<p><br></p>');
       sb.write('<p><br></p><table border="1" style="width: 100%; border-collapse: collapse;">');
       for (int i = 0; i < rows!; i++) {
-        sb.write('<tr>');
+        sb.write('<tr>'); //baris
         for (int j = 0; j < cols!; j++) {
           if (i == 0) {
-            sb.write('<th style="background-color: #FFF2F7; padding: 10px;">Header</th>');
+            sb.write('<th style="background-color: #FFF2F7; padding: 10px;">Header</th>'); //header
           } else {
             sb.write('<td style="padding: 10px;">Data</td>');
           }
@@ -868,19 +872,20 @@ class GuidebookEditState extends State<GuidebookEdit> {
       _isEditorVisible = true;
     });
   }
-
+  //fungsi zoom in, out, reset
   void _zoomIn() => setState(() => _zoomLevel = (_zoomLevel + 0.1).clamp(0.5, 2.0));
   void _zoomOut() => setState(() => _zoomLevel = (_zoomLevel - 0.1).clamp(0.5, 2.0));
   void _resetZoom() => setState(() => _zoomLevel = 1.0);
-  void _execCmd(String cmd, [String? arg]) => _controller.execCommand(cmd, argument: arg);
+  void _execCmd(String cmd, [String? arg]) => _controller.execCommand(cmd, argument: arg); //fungsi eksekusi command editor
 
+  //fungsi ganti font dan size
   void _changeFont(String? font) {
     if (font != null) {
       setState(() => _currentFont = font);
       _execCmd('fontName', font);
     }
   }
-
+  //fungsi ganti size
   void _changeFontSize(String? size) {
     if (size != null) {
       setState(() => _currentFontSize = size);
@@ -904,6 +909,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
         final String currentPageId = _pages.isNotEmpty ? _pages[_currentPageIndex].id : '';
         final bool isDefaultPage = ['1', '2', '3', '4', '5'].contains(currentPageId);
 
+        //tdk available di mobile
         if (isMobile) {
           return const Material(child: Center(child: Text("Desktop Only")));
         }
@@ -917,7 +923,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // 1. KIRI: PAGE LIST
+                        // kiri page list
                         Container(
                           width: 280 * scaleFactor,
                           color: Colors.white,
@@ -1034,7 +1040,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                           ),
                         ),
 
-                        // 2. TENGAH: EDITOR
+                        // 2.editor tengah
                         Expanded(
                           child: Column(
                             children: [
@@ -1076,7 +1082,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                           color: Colors.white,
                                           boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10)],
                                         ),
-                                        child: Listener(
+                                        child: Listener( //kl scroll pake mouse wheel
                                           onPointerSignal: (event) {
                                             if (event is PointerScrollEvent) {
                                               final newOffset = _pageScrollController.offset + event.scrollDelta.dy;
@@ -1101,11 +1107,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                                   callbacks: Callbacks(
                                                     onChangeContent: (String? content) {},
                                                   ),
-                                                  htmlToolbarOptions: isDefaultPage
-                                                      ? const HtmlToolbarOptions(
-                                                          toolbarPosition: ToolbarPosition.custom, 
-                                                        )
-                                                      : const HtmlToolbarOptions(
+                                                  htmlToolbarOptions: const HtmlToolbarOptions(
                                                           toolbarPosition: ToolbarPosition.custom,
                                                         ),
                                                   otherOptions: const OtherOptions(height: 800),
@@ -1125,7 +1127,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                           ),
                         ),
 
-                        // 3. KANAN: TOOLBAR
+                        //  toolbar kanan
                         Container(
                           width: 300 * scaleFactor,
                           decoration: const BoxDecoration(
@@ -1137,7 +1139,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // --- BAGIAN BACKGROUND (SELALU AKTIF) ---
+                                
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -1243,7 +1245,7 @@ class GuidebookEditState extends State<GuidebookEdit> {
                                       ],
                                     ),
 
-                                // --- TOMBOL SAVE / DOWNLOAD / BACK (SELALU ENABLED) ---
+                                // -tombol tombol
                                 SizedBox(
                                   width: double.infinity,
                                   child: ElevatedButton.icon(

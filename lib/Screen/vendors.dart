@@ -52,7 +52,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
               .maybeSingle();
       if (mounted && data != null) {
         setState(() {
-          _userRole = data['role'] ?? 'TIM_INTERNAL_WO';
+          _userRole = data['role'] ?? 'CLIENT';
         });
       }
     }

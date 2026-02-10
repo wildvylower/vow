@@ -731,6 +731,8 @@ class TaskDialog extends StatefulWidget {
     required this.onSave,
   });
 
+  
+
   @override
   State<TaskDialog> createState() => _TaskDialogState();
 }
@@ -769,6 +771,11 @@ class _TaskDialogState extends State<TaskDialog> {
         selectedPriority = priorityOptions.low;
       } 
     }
+
+    if (widget.initialData != null) {
+      // Biarkan tetap Custom jika sedang mengedit agar tidak menimpa data yang sudah ada
+      selectedTemplate = 'Custom'; 
+    }
   }
 
   @override
@@ -801,6 +808,42 @@ class _TaskDialogState extends State<TaskDialog> {
     );
     Navigator.pop(context);
   }
+
+ final Map<String, Map<String, String>> taskOptions = {
+  'Custom': {'name': '', 'desc': ''},
+
+  'Planning & Consultation': {
+    'name': 'Perencanaan dan Konsultasi Pernikahan',
+    'desc': 'Diskusi konsep, tema, timeline, dan anggaran bersama klien.'
+  },
+
+  'Vendor Management': {
+    'name': 'Koordinasi dan Pengelolaan Vendor',
+    'desc': 'Mengatur komunikasi, jadwal, dan kesiapan seluruh vendor yang terlibat.'
+  },
+
+  'Budget & Administration': {
+    'name': 'Pengelolaan Anggaran dan Administrasi',
+    'desc': 'Mencatat transaksi, mengatur pembayaran, dan menyimpan dokumen kontrak.'
+  },
+
+  'Event Preparation': {
+    'name': 'Persiapan Teknis Acara',
+    'desc': 'Menyusun rundown, briefing tim, serta memastikan seluruh kebutuhan acara siap.'
+  },
+
+  'Event Day Coordination': {
+    'name': 'Koordinasi Hari H',
+    'desc': 'Mengatur jalannya acara, mengoordinasikan vendor, dan menangani kendala di lokasi.'
+  },
+
+  'Post-Event Handling': {
+    'name': 'Penutupan dan Evaluasi Acara',
+    'desc': 'Menyelesaikan administrasi akhir, evaluasi acara, dan follow-up dengan klien.'
+  },
+};
+
+String selectedTemplate = 'Custom';
 
   @override
   Widget build(BuildContext context) {
@@ -839,6 +882,33 @@ class _TaskDialogState extends State<TaskDialog> {
                 ),
               ),
               SizedBox(height: 30),
+
+              _buildLabel('CHOOSE TASK', effectiveScale),
+              _buildDropdown(
+                DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: selectedTemplate,
+                    isExpanded: true,
+                    items: taskOptions.keys.map((String key) {
+                      return DropdownMenuItem<String>(
+                        value: key,
+                        child: Text(key),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      setState(() {
+                        selectedTemplate = value!;
+                        // Inilah inti dari Scaffolding: Mengisi field otomatis
+                        if (value != 'Custom') {
+                          taskName.text = taskOptions[value]!['name']!;
+                          taskDescription.text = taskOptions[value]!['desc']!;
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ),
+              SizedBox(height: 20),
 
               _buildLabel('TASK NAME', effectiveScale),
               _buildInput(taskName, 'Enter task name', effectiveScale),

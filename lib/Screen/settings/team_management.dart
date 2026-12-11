@@ -60,9 +60,8 @@ class _TeamManagementState extends State<TeamManagement> {
   }) async {
     if (currentOwnerId == null) return;
 
-    const String mySupabaseUrl = 'https://hpzufhjbywxnkzcgjpsr.supabase.co';
-    const String mySupabaseKey =
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU';
+    const String mySupabaseUrl = 'https://khlfonsyuishrddqwvwp.supabase.co';
+    const String mySupabaseKey = 'sb_publishable_XkU3eOF8kefa7qJwngUJJw_GqcnLLrl';
 
     try {
       final url = Uri.parse('$mySupabaseUrl/auth/v1/signup');

@@ -25,6 +25,7 @@ class _DashboardState extends State<Dashboard> {
   String? dropdownValue;
   List<Map<String, dynamic>> projectList = [];
   Map<String, dynamic>? currentProjectData;
+  bool _isLoadingProjects = true;
 
   String _userFullName = '';
 
@@ -61,7 +62,10 @@ class _DashboardState extends State<Dashboard> {
     final supabase = Supabase.instance.client;
     final user = supabase.auth.currentUser;
 
-    if (user == null) return;
+    if (user == null) {
+      if (mounted) setState(() => _isLoadingProjects = false);
+      return;
+    }
 
     try {
       dynamic data;
@@ -72,10 +76,12 @@ class _DashboardState extends State<Dashboard> {
             .select('id, project_name, event_date')
             .eq('linked_client_id', user.id)
             .order('created_at');
-      }
-      else {
+      } else {
         final managerId = await getActiveManagerId();
-        if (managerId.isEmpty) return;
+        if (managerId.isEmpty) {
+          if (mounted) setState(() => _isLoadingProjects = false);
+          return;
+        }
 
         data = await supabase
             .from('projects')
@@ -110,10 +116,12 @@ class _DashboardState extends State<Dashboard> {
             dropdownValue = null;
             currentProjectData = null;
           }
+          _isLoadingProjects = false;
         });
       }
     } catch (e) {
       debugPrint("Error fetching projects: $e");
+      if (mounted) setState(() => _isLoadingProjects = false);
     }
   }
 
@@ -250,7 +258,13 @@ class _DashboardState extends State<Dashboard> {
                                       child: DropdownButton<String>(
                                         value: dropdownValue,
                                         isExpanded: true,
-                                        hint: const Text("Loading..."),
+                                        hint: Text(
+                                          _isLoadingProjects
+                                              ? "Loading..."
+                                              : (projectList.isEmpty
+                                                  ? "Tidak ada data"
+                                                  : "Select Event"),
+                                        ),
                                         icon: FaIcon(
                                           FontAwesomeIcons.chevronDown,
                                           size: 14 * scaleFactor,
@@ -284,8 +298,18 @@ class _DashboardState extends State<Dashboard> {
                           ),
                           SizedBox(height: 20 * scaleFactor),
 
-                          dropdownValue == null
-                              ? const Center(child: Text("No project selected"))
+                          _isLoadingProjects
+                              ? const Center(
+                                child: CircularProgressIndicator(),
+                              )
+                              : dropdownValue == null
+                              ? Center(
+                                child: Text(
+                                  projectList.isEmpty
+                                      ? "Tidak ada data project"
+                                      : "No project selected",
+                                ),
+                              )
                               : StreamBuilder<List<Map<String, dynamic>>>(
                                 stream: Supabase.instance.client
                                     .from('tasks')

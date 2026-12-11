@@ -10,9 +10,8 @@ import 'package:vow_web/widgets/sidebar.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(
-    url: 'https://hpzufhjbywxnkzcgjpsr.supabase.co',
-    anonKey:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhwenVmaGpieXd4bmt6Y2dqcHNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMzMDQxOTcsImV4cCI6MjA3ODg4MDE5N30.NmzK3ve9vdYIF8cg9uIXkGKioHUi4rovOnkOJpuNogU',
+    url: 'https://khlfonsyuishrddqwvwp.supabase.co',
+    anonKey: 'sb_publishable_XkU3eOF8kefa7qJwngUJJw_GqcnLLrl',
   );
   runApp(MyApp());
 }
